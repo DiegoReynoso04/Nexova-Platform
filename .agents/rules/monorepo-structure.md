@@ -18,7 +18,7 @@ scope: always-active
 |---|---|
 | `uis/` | Frontends — todo lo que un humano ve y en lo que hace clic |
 | `services/` | Backend centralizado (FastAPI u otro) — APIs, workers |
-| `data/` | raw → pipelines → process → eval |
+| `data/` | raw → pipelines → process → eval, más `forecasting/`: código de los modelos de predicción entrenados con datos de `raw` (hoy, el de ventas), con su entorno en el `pyproject.toml` de la raíz y sus salidas en `eval/`. No va en `process/`, que es solo librería estándar, entra en la imagen `nexova-pipeline` y lo recorre un test que prohíbe leer CSV (`services/job_runner/tests/test_architecture.py`) |
 | `agents/` | Agentes de IA autónomos/semi-autónomos, uno por subcarpeta |
 | `skills/` | Capacidades reutilizables para agentes (empaquetadas con `SKILL.md`) |
 | `mcps/` | Servidores MCP — acceso en vivo a datos/acciones externas |
