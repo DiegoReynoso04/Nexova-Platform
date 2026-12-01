@@ -53,7 +53,10 @@ if collect_ignore:
     def pytest_report_header() -> list[str]:
         """Un archivo nombrado a mano no lo filtra `collect_ignore`: se recoge y, sin su entorno,
         falla al importar, como siempre."""
-        return [f"tests/pipelines/{name} no se recoge: {_NOT_COLLECTED[name][1]}" for name in collect_ignore]
+        return [
+            f"tests/pipelines/{name} no se recoge al pedir la carpeta: {_NOT_COLLECTED[name][1]}"
+            for name in collect_ignore
+        ]
 
 
 CURRENCY = {"valencia": "EUR", "miami": "USD"}
