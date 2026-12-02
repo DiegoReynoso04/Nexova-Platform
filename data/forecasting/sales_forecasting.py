@@ -229,15 +229,19 @@ def build_features(revenue: pd.Series) -> pd.DataFrame:
     return pd.DataFrame(columns, index=revenue.index)[list(FEATURE_COLUMNS)]
 
 
-def training_data(frame: pd.DataFrame) -> tuple[pd.DataFrame, pd.Series]:
-    """`X_train` e `y_train` (= `z`) solo con los meses de train y solo las filas completas:
-    2018-01..2023-12, 72 filas. El test no interviene en ningún cálculo."""
-    train, _ = split_train_test(frame)
-    revenue = train["revenue_usd"]
+def supervised_rows(revenue: pd.Series) -> tuple[pd.DataFrame, pd.Series]:
+    """Features y target de una serie mensual, solo las filas completas (sin los 24 primeros meses)."""
     features = build_features(revenue)
     target = yoy_log_ratio(revenue)
     complete = features.notna().all(axis=1) & target.notna()
     return features.loc[complete], target.loc[complete]
+
+
+def training_data(frame: pd.DataFrame) -> tuple[pd.DataFrame, pd.Series]:
+    """`X_train` e `y_train` (= `z`) solo con los meses de train y solo las filas completas:
+    2018-01..2023-12, 72 filas. El test no interviene en ningún cálculo."""
+    train, _ = split_train_test(frame)
+    return supervised_rows(train["revenue_usd"])
 
 
 def fit_scaler(features: pd.DataFrame) -> StandardScaler:
@@ -245,3 +249,145 @@ def fit_scaler(features: pd.DataFrame) -> StandardScaler:
     llevará dentro de un `Pipeline` ajustado con las mismas filas; a un árbol no le cambia nada,
     porque una transformación afín creciente conserva el orden de cada feature."""
     return StandardScaler().fit(features)
+
+
+# --- Predicción recursiva, backtest y banda ------------------------------------------------------
+# Funciones puras: el modelo llega como parámetro (cualquier objeto con `predict(X)`, o una función
+# que crea uno sin ajustar) y no hay E/S.
+
+HORIZON = TEST_MONTHS
+WARMUP_MONTHS = 24  # las features de `t` necesitan `y` de `t-24` a `t-1`
+BACKTEST_FIRST_ORIGIN = pd.Timestamp("2020-12-01")
+BACKTEST_LAST_ORIGIN = pd.Timestamp("2022-12-01")
+HORIZON_GROUPS = ((1, 6), (7, 12), (13, 18), (19, 24))
+BAND_QUANTILES = (0.10, 0.90)
+
+
+def _next_month(month: pd.Timestamp, steps: int = 1) -> pd.Timestamp:
+    return pd.Timestamp(month) + pd.DateOffset(months=steps)
+
+
+def _months_between(start: pd.Timestamp, end: pd.Timestamp) -> int:
+    return (end.year - start.year) * 12 + end.month - start.month
+
+
+def recursive_forecast(model, history: pd.Series, start: pd.Timestamp, horizon: int) -> pd.Series:
+    """Predice `horizon` meses desde `start`, de uno en uno. Las features de cada mes salen de la
+    historia real **anterior a `start`** y de las predicciones ya hechas; cualquier valor de
+    `history` desde `start` en adelante se descarta antes de empezar, así que pasar la serie completa
+    no cambia nada. Reconstruye cada mes con `ŷ_t = y_{t-12} · exp(ẑ_t)`, donde `y_{t-12}` es real
+    o predicho según el caso. Lanza `SalesDataError` si la historia no llega hasta el mes anterior a
+    `start`, tiene menos de 24 meses o tiene nulos."""
+    start = pd.Timestamp(start)
+    _require_monthly(history)
+    past = history.loc[history.index < start]
+    if past.empty or past.index[-1] != _next_month(start, -1):
+        raise SalesDataError(f"la historia tiene que llegar hasta {_next_month(start, -1):%Y-%m}")
+    if len(past) < WARMUP_MONTHS or past.iloc[-WARMUP_MONTHS:].isna().any():
+        raise SalesDataError(f"hacen falta {WARMUP_MONTHS} meses completos antes de {start:%Y-%m}")
+
+    values = [float(value) for value in past.iloc[-WARMUP_MONTHS:]]
+    months = pd.date_range(start, periods=horizon, freq="MS")
+    predictions = []
+    for month in months:
+        # Solo los 24 meses anteriores (reales o predichos) y el mes `t` vacío: build_features no lo lee.
+        window = pd.Series([*values[-WARMUP_MONTHS:], np.nan],
+                           index=pd.date_range(end=month, periods=WARMUP_MONTHS + 1, freq="MS"))
+        row = build_features(window).iloc[[-1]]
+        growth = float(np.asarray(model.predict(row))[0])
+        prediction = values[-12] * float(np.exp(growth))
+        values.append(prediction)
+        predictions.append(prediction)
+    return pd.Series(predictions, index=months, name="forecast_usd")
+
+
+def backtest_residuals(
+    make_model,
+    revenue: pd.Series,
+    first_origin: pd.Timestamp = BACKTEST_FIRST_ORIGIN,
+    last_origin: pd.Timestamp = BACKTEST_LAST_ORIGIN,
+    max_horizon: int = HORIZON,
+) -> pd.DataFrame:
+    """Backtest walk-forward **solo con train**: para cada origen mensual, ajusta un modelo nuevo
+    (`make_model()`) con los meses hasta el origen, predice de forma recursiva hasta el final de la
+    serie (como mucho `max_horizon` meses) y guarda `residual = log(y / ŷ)` por horizonte. Lanza
+    `SalesDataError` si la serie incluye algún mes posterior a 2023-12."""
+    _require_monthly(revenue)
+    end = revenue.index[-1]
+    if end > TRAIN_END:
+        raise SalesDataError(f"el backtest solo usa train: la serie llega a {end:%Y-%m} (máximo {TRAIN_END:%Y-%m})")
+    records = []
+    for origin in pd.date_range(first_origin, last_origin, freq="MS"):
+        horizon = min(max_horizon, _months_between(origin, end))
+        if horizon < 1:
+            continue
+        history = revenue.loc[:origin]
+        X, y = supervised_rows(history)
+        model = make_model().fit(X, y)
+        forecast = recursive_forecast(model, history, _next_month(origin), horizon)
+        for step, (month, predicted) in enumerate(forecast.items(), start=1):
+            actual = float(revenue.loc[month])
+            records.append({"origin": origin, "month": month, "horizon": step, "actual": actual,
+                            "forecast": predicted, "residual": float(np.log(actual / predicted))})
+    return pd.DataFrame.from_records(records, columns=["origin", "month", "horizon", "actual", "forecast", "residual"])
+
+
+def prediction_band(
+    residuals: pd.DataFrame,
+    groups: tuple[tuple[int, int], ...] = HORIZON_GROUPS,
+    quantiles: tuple[float, float] = BAND_QUANTILES,
+) -> pd.DataFrame:
+    """Cuantiles de los residuos (en log) por grupo de horizonte, uno por horizonte de 1 al final del
+    último grupo. `q_low_raw`/`q_high_raw` son los del grupo; `q_low`/`q_high` se ajustan para que la
+    banda nunca se estreche al alargar el horizonte (mínimo y máximo acumulados). Cuantiles de numpy
+    con interpolación lineal."""
+    rows = []
+    for first, last in groups:
+        values = residuals.loc[residuals["horizon"].between(first, last), "residual"].to_numpy(float)
+        if values.size == 0:
+            raise SalesDataError(f"no hay residuos para los horizontes {first}-{last}")
+        low, high = np.quantile(values, quantiles)
+        rows += [{"horizon": h, "group": f"{first}-{last}", "n_residuals": int(values.size),
+                  "q_low_raw": float(low), "q_high_raw": float(high)} for h in range(first, last + 1)]
+    band = pd.DataFrame.from_records(rows).set_index("horizon")
+    band["q_low"] = band["q_low_raw"].cummin()
+    band["q_high"] = band["q_high_raw"].cummax()
+    return band
+
+
+def apply_band(forecast: pd.Series, band: pd.DataFrame) -> pd.DataFrame:
+    """Límites en USD: `ŷ · exp(q_low)` y `ŷ · exp(q_high)` con los cuantiles de cada horizonte."""
+    horizons = np.arange(1, len(forecast) + 1)
+    return pd.DataFrame({
+        "low": forecast.to_numpy() * np.exp(band.loc[horizons, "q_low"].to_numpy()),
+        "high": forecast.to_numpy() * np.exp(band.loc[horizons, "q_high"].to_numpy()),
+    }, index=forecast.index)
+
+
+class _SingleTree:
+    """Un árbol del bosque con los pasos previos del `Pipeline` (el escalado), para predecir solo."""
+
+    def __init__(self, preprocessing, tree) -> None:
+        self.preprocessing = preprocessing
+        self.tree = tree
+
+    def predict(self, X: pd.DataFrame) -> np.ndarray:
+        return self.tree.predict(self.preprocessing.transform(X))
+
+
+def tree_models(pipeline) -> list[_SingleTree]:
+    """Cada árbol de un `Pipeline(..., RandomForestRegressor)` ajustado, como modelo independiente."""
+    preprocessing, forest = pipeline[:-1], pipeline[-1]
+    return [_SingleTree(preprocessing, tree) for tree in forest.estimators_]
+
+
+def ensemble_band(models, history: pd.Series, start: pd.Timestamp, horizon: int,
+                  quantiles: tuple[float, float] = BAND_QUANTILES) -> pd.DataFrame:
+    """Banda de comparación: la recursión completa con cada modelo (p. ej. cada árbol) y, mes a mes,
+    los cuantiles de esas trayectorias. Solo mide cuánto discrepan los árboles entre sí: no incluye
+    el ruido del propio ingreso ni se contrasta fuera de muestra."""
+    paths = pd.concat([recursive_forecast(model, history, start, horizon) for model in models], axis=1)
+    return pd.DataFrame({
+        "low": paths.quantile(quantiles[0], axis=1),
+        "high": paths.quantile(quantiles[1], axis=1),
+    })
