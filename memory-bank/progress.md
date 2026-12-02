@@ -4,6 +4,20 @@ Estado vivo del proyecto. Cada entrada nueva se añade **arriba**, con fecha, y 
 
 ---
 
+## 2026-12-02 — Modelo de predicción de ventas: modelo, evaluación del test, gráfico y documentación
+
+**Estado: hecho en la rama `feature/sales-forecast-model` (7 commits sobre `ecf71a5`), sin push ni PR (la PR es el paso siguiente, con el OK del usuario).** Estudio de viabilidad para Finanzas (briefing en `docs/sales-forecasting/briefing.md`); análisis completo en `docs/sales-forecasting/analysis.md`.
+
+- **Entorno:** proyecto uv virtual en la raíz (`pyproject.toml` + `uv.lock`: pandas, numpy, scikit-learn, matplotlib; pytest solo de desarrollo; autorizadas el 2026-12-01, XGBoost no). No cambia los locks de `data/pipelines` ni de `services/api`.
+- **Código:** `data/forecasting/sales_forecasting.py` (carga y validación con política de nulos por columna, split 96/24 meses, target `log(y_t/y_{t-12})`, features causales, predicción recursiva, backtest, banda, referencias y métricas, todo puro); capas finas `scripts/train_sales_forecast.py`, `scripts/evaluate_sales_forecast.py` y `scripts/plot_sales_forecast.py`; salidas versionadas en `data/eval/sales_forecasting/` (`predictions.csv`, `training_summary.json`, `metrics.json`, `forecast_test.png`; sin `.joblib`).
+- **Congelación:** rejilla, features, target y banda fijados en `43647cf` antes de evaluar el test (la rejilla se amplió antes porque el primer óptimo, `max_depth=3`, estaba en el extremo; óptimo final `max_depth=2`). La evaluación (`f3921c9`) no reentrena y se niega si `predictions.csv` no es el congelado.
+- **Resultado (test 2024-01..2025-12, recursivo a 24 meses):** MAE 32.645 USD/mes, MAPE 3,45 %, RMSE 4,08 % de la media, R² («K2», suposición) 0,794, Gini 0,886; banda oficial 21 de 24 meses. Gana a «2023 × crecimiento medio de train» en 7 de 8 métricas y pierde en el sesgo absoluto; ventaja pequeña y no contrastada estadísticamente (sin Diebold-Mariano, decisión del usuario). PSI de `z` 0,356, percentil 32 de la referencia sin cambio; PSI por línea de negocio no calculable (solo `consolidated`).
+- **Tests:** `tests/pipelines/test_sales_forecast.py`, 53 con `-W error` (split 8/2, ausencia de fuga con mutantes, recursión, banda, métricas a mano). `tests/pipelines/conftest.py` deja fuera de la recogida el archivo cuyo entorno falta.
+- **No verificado:** `test_pipeline.py` no se pudo ejecutar desde el commit 5 (Windows App Control bloquea `_whenever` en el venv de `data/pipelines`; Docker no estaba en marcha). Última ejecución en verde, 12 passed, con el árbol de `df36cae`; desde entonces no cambió ni `conftest.py` ni `data/pipelines`.
+- **Sin cambios de negocio:** `projectbrief.md` no se toca (estudio de viabilidad, no una herramienta entregada).
+
+---
+
 ## 2026-11-25 — README raíz como presentación del proyecto
 
 **Estado: hecho** (cambio del usuario, solo documental; rama `docs/readme-portfolio`).

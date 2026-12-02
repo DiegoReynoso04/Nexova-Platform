@@ -8,15 +8,59 @@ Code for the **forecasting models** trained on data from `data/raw` (rule `.agen
 
 "Sales forecasting model" ticket. Brief: [`docs/sales-forecasting/briefing.md`](../../docs/sales-forecasting/briefing.md) (in Spanish). Laura (CEO) wants to know whether revenue for the coming months can be predicted before committing budget to an executive dashboard (§1). It is a feasibility study, not a deployed tool.
 
-**Status (2026-12-02):** loading, validation, missing-value handling, split, features, recursive forecast, backtest, band, baselines and metrics, with their tests; training and evaluation scripts, `predictions.csv`, `training_summary.json` and `metrics.json`. **The grid, the features and the band were fixed in commit 43647cf, before the test was evaluated.** Pending: chart and analysis (`docs/sales-forecasting/analysis.md`).
+**Status (2026-12-02):** loading, validation, missing-value handling, split, features, recursive forecast, backtest, band, baselines and metrics, with their tests; training and evaluation scripts, `predictions.csv`, `training_summary.json` and `metrics.json`. **The grid, the features and the band were fixed in commit 43647cf, before the test was evaluated.** Chart in `data/eval/sales_forecasting/forecast_test.png` and analysis in [`docs/sales-forecasting/analysis.md`](../../docs/sales-forecasting/analysis.md) (in Spanish).
 
 | Piece | Where |
 |---|---|
 | Reusable logic (this module) | `data/forecasting/sales_forecasting.py` |
-| Scripts, thin layers: training and evaluation (no refitting) | `scripts/train_sales_forecast.py` and `scripts/evaluate_sales_forecast.py` |
+| Scripts, thin layers: training, evaluation and chart (the last two without refitting) | `scripts/train_sales_forecast.py`, `scripts/evaluate_sales_forecast.py` and `scripts/plot_sales_forecast.py` |
 | Tests (8/2 split and no leakage) | `tests/pipelines/test_sales_forecast.py` |
 | Dataset | `data/raw/nexova_sales.csv` (synthetic, deterministic, no personal data) |
-| Outputs: `predictions.csv`, `training_summary.json` (training diagnostics) and `metrics.json` (done); chart (pending) | `data/eval/sales_forecasting/` |
+| Outputs: `predictions.csv`, `training_summary.json` (training diagnostics), `metrics.json` and `forecast_test.png` | `data/eval/sales_forecasting/` |
+
+### Results on the test period (2024-01..2025-12)
+
+**For Finance:** yes, it is feasible. Forecasting 24 months in a row without seeing any actual data from those months, the model is off by about **USD 32,600 a month on average (3.45 %)**, and its confidence band contains the actual revenue in **21 of the 24 months**. The advantage over a simple rule ("each month of 2023 × the 2016–2023 mean growth") is small (3.45 % against 3.76 % mean error) and has not been tested statistically. What makes the forecast possible is the regularity of the series: a stable seasonality and a year-over-year growth that alternates, which the simple rule also exploits.
+
+![Recursive 2024–2025 forecast with its P10–P90 band against the actual values](../eval/sales_forecasting/forecast_test.png)
+
+[`forecast_test.png`](../eval/sales_forecasting/forecast_test.png): 2022–2023 of train as context, the test actuals, the forecast and the official band. The tree band is not drawn (see below). The figures come from [`metrics.json`](../eval/sales_forecasting/metrics.json) (model from commit 43647cf, unrounded); full analysis in [`docs/sales-forecasting/analysis.md`](../../docs/sales-forecasting/analysis.md) (in Spanish).
+
+| | RMSE % of the mean | MAPE | MAE (USD) | Bias (USD / %) | K2 (R²) | Gini |
+|---|---|---|---|---|---|---|
+| **Model (RF, recursive over 24 months)** | **4.08** | **3.45 %** | **32,645** | −10,981 / −1.14 % | **0.794** | **0.886** |
+| Baseline "repeat 2023" | 7.31 | 6.01 % | 57,329 | −51,541 / −5.37 % | 0.341 | 0.676 |
+| Baseline "2023 × mean training growth" | 4.50 | 3.76 % | 35,368 | +8,381 / +0.87 % | 0.750 | 0.838 |
+
+Against "2023 × mean growth", the model wins on 7 of 8 metrics and loses on absolute bias. **The advantage has not been tested statistically; with 24 months the test would have little power.**
+
+#### What each metric measures
+
+- **MSE (1,534 million USD²):** mean of the squared errors. It punishes the worst months hard, but it is in USD² and does not read as money.
+- **RMSE as % of the mean (4.08 %):** the square root of the MSE (USD 39,165) divided by the test mean revenue (USD 959,363). A "typical" error that weighs the months with large misses more. An "MSE in %" makes no sense: the MSE is in USD².
+- **MAE (USD 32,645):** how far off each month is on average, whatever the sign.
+- **MAPE (3.45 %):** the same, as a % of each month's revenue.
+- **Bias (USD −10,981, −1.14 %):** whether it overshoots or falls short on average. The model falls slightly short, the prudent side for budgeting.
+- **K2 Score (0.794):** **assumption**: taken as R², the share of the month-to-month variation in revenue that the forecast explains. The ticket says "K2 Score", which is not a standard metric; to be confirmed with the tech lead.
+- **Normalised Gini (0.886):** whether the forecast ranks the months from highest to lowest like the actuals (1 = perfect order, −1 = reversed). It tells whether it spots the weak months, such as August, even when the level is off.
+- **PSI:** whether the test data look like the training data (see below).
+
+**Why a low MSE is not enough:**
+
+- It is in USD²: it cannot be compared with a budget.
+- It does not separate bias from spread: a model that always falls short and one that is right on average but swings can have the same MSE. That is why bias is reported separately.
+- It does not reveal memorisation: a low MSE on train can be learnt noise. Train, CV and test have to be compared. Here, the RMSE of `z` is 0.0337 in-sample, 0.0450 in CV and 0.0416 on the recursive test: train 25 % below CV and the test at the CV level, with no strong sign of memorisation.
+- It does not say whether the weak months are ranked correctly: the Gini measures that.
+
+#### PSI
+
+- **`revenue_usd`, train against test: 5.52.** It is driven by the trend (the test sits above almost all of train) and by the ε of the empty bins: 6 of the 10 training bins are empty in the test, and each one adds ≈ 0.69 (≈ 4.1 in total). It does not measure a change in behaviour; that is why the target is `z`.
+- **`z`, train against test: 0.356.** This is the relevant one. With no real change at all, 24 months against 84 give 0.817 on average (10,000 resamples of train, `random_state=42`): the observed value sits at the **32nd percentile** of that reference. No change in growth. The usual thresholds (0.1 and 0.25) do not apply with 24 points: 99 % of the no-change samples already exceed 0.1.
+- **By business line: cannot be computed.** The CSV only has `consolidated` rows; `metrics.json` reports it as `null` with the reason.
+
+#### Band coverage
+
+The official P10–P90 band (80 % nominal) contains the actual value in **21 of 24 months (87.5 %)**. With 24 months that is to be expected: if the band covered exactly 80 %, 21 or more months would fall inside 26 % of the time. Outside are 2024-10 (below) and 2025-08 and 2025-11 (above). The tree band covers only **15 of 24 (62.5 %)**: it is too narrow, because a forest's trees are correlated, which is why it is not the official band and is not in the chart.
 
 ### Environment
 
@@ -27,9 +71,10 @@ uv sync                                                        # creates or upda
 uv run python -m pytest tests/pipelines/test_sales_forecast.py # from the root
 uv run python scripts/train_sales_forecast.py                  # trains and writes predictions.csv and training_summary.json
 uv run python scripts/evaluate_sales_forecast.py               # measures the test and writes metrics.json
+uv run python scripts/plot_sales_forecast.py                   # draws forecast_test.png from predictions.csv and metrics.json
 ```
 
-The evaluation does not refit: it reads `predictions.csv` and refuses to run if it is not the one from commit 43647cf (SHA-256 with line endings normalised to LF).
+The chart is reproducible (Agg backend and a PNG without variable metadata: two runs give the same file). The evaluation does not refit: it reads `predictions.csv` and refuses to run if it is not the one from commit 43647cf (SHA-256 with line endings normalised to LF).
 
 `python -m pytest`, because Windows Application Control may block `pytest.exe`. `uv run pytest tests/pipelines/` also works: that folder's `conftest.py` leaves `test_pipeline.py` out of collection without Prefect, and says so in the header.
 
