@@ -1,0 +1,24 @@
+{
+  "description": "Diagnóstico del ajuste del modelo de predicción de ventas; todo calculado solo con train.",
+  "random_state": 42,
+  "n_estimators": 500,
+  "train_rows": 72,
+  "train_rows_first_month": "2018-01",
+  "train_rows_last_month": "2023-12",
+  "grid_combinations": 45,
+  "best_params": {
+    "max_depth": 2,
+    "max_features": 1.0,
+    "min_samples_leaf": 2
+  },
+  "cv": "TimeSeriesSplit(n_splits=4, test_size=12) sobre las filas de entrenamiento; RMSE = raíz del MSE medio de los folds",
+  "rmse_z_in_sample_train": 0.033650925712721345,
+  "rmse_z_cv_train": 0.04502716184906617,
+  "rmse_z_cv_train_folds": [
+    0.04403128287488083,
+    0.04866161717630703,
+    0.03887565235460995,
+    0.04787230945870771
+  ],
+  "rmse_z_cv_train_mean_baseline": 0.05657338573837202
+}

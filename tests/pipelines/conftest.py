@@ -2,15 +2,22 @@
 
 Sin `__init__.py` en `tests/` ni en `tests/pipelines/` (a propósito): con él, `tests` sería un
 paquete que choca con `data/pipelines/tests` (`from tests.support import ...`) y rompería sus
-tests. Sin una configuración de pytest en la raíz, el comando lleva la ruta explícita:
+tests. El `pyproject.toml` de la raíz no configura pytest, así que el comando lleva la ruta explícita:
 
     python -m pytest tests/pipelines/test_pipeline.py
 
 Los tests llaman a las tasks con `.fn`: la función de Python, sin motor, sin servidor de Prefect,
 sin base de datos y sin red. Prefect tiene que estar instalado (el venv de `data/pipelines` o la
 imagen `nexova-pipeline:dev`), porque `pipeline.py` lo importa.
+
+Esta carpeta tiene también `test_sales_forecast.py` (modelo de predicción de ventas), que corre con
+el entorno de la raíz (`uv run python -m pytest tests/pipelines/test_sales_forecast.py`). Cada
+entorno tiene solo las dependencias de su archivo, así que aquí no se recoge el archivo cuyo entorno
+falta y la cabecera de pytest lo dice. Con Prefect instalado, `pipeline` se importa como siempre (si
+le falta otra dependencia, falla alto como antes).
 """
 
+import importlib.util
 import sys
 from collections.abc import Callable, Iterable
 from datetime import UTC, date, datetime
@@ -26,8 +33,31 @@ for _path in (ROOT / "packages" / "shared", ROOT / "data" / "process", ROOT / "d
         sys.path.remove(str(_path))
     sys.path.insert(0, str(_path))
 
-import pipeline  # noqa: E402
+# Qué entorno es: el de `data/pipelines` (Prefect) o el de la raíz (pandas, numpy y scikit-learn).
+HAS_PIPELINE_ENV = importlib.util.find_spec("prefect") is not None
+HAS_FORECAST_ENV = all(importlib.util.find_spec(name) is not None for name in ("pandas", "numpy", "sklearn"))
+# Mensajes en ASCII: la consola de Windows rompe las tildes de la cabecera de pytest.
+_NOT_COLLECTED = {
+    "test_pipeline.py": (HAS_PIPELINE_ENV, "sin Prefect en este entorno; usa el venv de data/pipelines"),
+    "test_sales_forecast.py": (HAS_FORECAST_ENV, "sin pandas/numpy/scikit-learn; usa `uv run` desde la raiz"),
+}
+collect_ignore = [name for name, (available, _) in _NOT_COLLECTED.items() if not available]
+
+if HAS_PIPELINE_ENV:
+    import pipeline  # noqa: E402
 from weekly_performance import ExtractedEvent, QualityCounts, TransformResult, TransformStats  # noqa: E402
+
+
+if collect_ignore:
+
+    def pytest_report_header() -> list[str]:
+        """Un archivo nombrado a mano no lo filtra `collect_ignore`: se recoge y, sin su entorno,
+        falla al importar, como siempre."""
+        return [
+            f"tests/pipelines/{name} no se recoge al pedir la carpeta: {_NOT_COLLECTED[name][1]}"
+            for name in collect_ignore
+        ]
+
 
 CURRENCY = {"valencia": "EUR", "miami": "USD"}
 # Solo el inbound y la variación llevan `inbound_order_id`; la salida y la escasez, `outbound_order_id`.
@@ -39,7 +69,7 @@ def code_under_test_is_the_repo() -> None:
     """Falla alto si `pipeline` o `weekly_performance` salen de otra copia (p. ej. la de la imagen)."""
     import weekly_performance  # noqa: PLC0415
 
-    for module in (pipeline, weekly_performance):
+    for module in ((pipeline,) if HAS_PIPELINE_ENV else ()) + (weekly_performance,):
         assert Path(module.__file__).resolve().is_relative_to(ROOT), f"{module.__name__} no sale del repositorio"
 
 

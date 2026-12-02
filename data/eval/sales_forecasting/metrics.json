@@ -1,0 +1,249 @@
+{
+  "description": "Métricas sobre el test (2024-01..2025-12) del modelo de predicción de ventas de Nexova.",
+  "model_commit": "43647cf",
+  "predictions_sha256_lf": "6611290568ad48801616fe548644456985e880fe85908b9e2c75d12e18b3bf8e",
+  "evaluation": "recursiva a 24 meses desde 2023-12 (predicción de predictions.csv); sin reentrenar",
+  "test_period": {
+    "first_month": "2024-01",
+    "last_month": "2025-12",
+    "months": 24
+  },
+  "test_mean_revenue_usd": 959363.2474999999,
+  "best_params": {
+    "max_depth": 2,
+    "max_features": 1.0,
+    "min_samples_leaf": 2
+  },
+  "definitions": {
+    "mse_usd2": "Media de (pred − real)², en USD².",
+    "rmse_usd": "Raíz del MSE, en USD.",
+    "rmse_pct_of_mean": "RMSE / media del real del test × 100. Un «MSE en %» no tiene sentido (el MSE está en USD²); por eso el error relativo se da como RMSE en % de la media.",
+    "mae_usd": "Media de |pred − real|, en USD.",
+    "mape_pct": "Media de |pred − real| / real × 100.",
+    "bias_usd": "Media de pred − real, en USD: > 0 si la predicción se pasa, < 0 si se queda corta.",
+    "bias_pct": "bias_usd / media del real del test × 100.",
+    "k2_score_r2": "«K2 Score», tomado como el coeficiente de determinación R² = 1 − SS_res / SS_tot, con la media del propio real del test (suposición, ver assumptions).",
+    "normalized_gini": "Gini(real, pred) / Gini(real, real); Gini con los meses ordenados por predicción descendente y desempate estable por fecha. 1 = mismo orden que el real, −1 = orden inverso. Solo mide el orden, no el nivel.",
+    "psi": "Σ (a − e) · ln(a / e) sobre 10 bins por deciles de la distribución esperada (train), con los extremos abiertos, cada bin cerrado por la derecha y ε = 1e-4 en los bins vacíos (sin renormalizar).",
+    "band_coverage_pct": "% de meses del test con el real dentro de la banda, límites incluidos.",
+    "rmse_z": "RMSE de z = log(y_t / y_{t-12}). Dentro de muestra y en CV: predicción de un paso sobre filas de train. En el test: el ẑ que el modelo predijo dentro de la recursión, log(ŷ_t / base_t), frente al z real; en 2025 la base del modelo es su predicción de 2024 y la del real, el real de 2024."
+  },
+  "assumptions": [
+    "K2 Score = R² (coeficiente de determinación). El ticket dice «K2 Score»; no hay una métrica estándar con ese nombre y se toma R², pendiente de confirmar con el tech lead.",
+    "PSI por línea de negocio no calculable: data/raw/nexova_sales.csv solo trae filas business_line = consolidated, así que no hay mezcla de líneas que comparar entre train y test. No se inventan datos.",
+    "Evaluación principal recursiva a 24 meses desde 2023-12: es la única que responde a la pregunta del briefing (predecir los próximos meses sin conocerlos). La evaluación de un paso, que usaría valores reales del test como features, no forma parte de estas métricas.",
+    "Las referencias solo usan train: «repetir 2023» repite los 12 meses de 2023 en 2024 y en 2025; «2023 × crecimiento medio de train» multiplica cada mes de 2023 por exp(k · z̄), con z̄ la media de los 84 z de train y k = 1 en 2024 y 2 en 2025."
+  ],
+  "model": {
+    "mse_usd2": 1533867457.2283125,
+    "rmse_usd": 39164.619967878054,
+    "rmse_pct_of_mean": 4.082355673926112,
+    "mae_usd": 32644.518749999992,
+    "mape_pct": 3.4466224281408824,
+    "bias_usd": -10981.01624999998,
+    "bias_pct": -1.1446150640662291,
+    "abs_bias_usd": 10981.01624999998,
+    "k2_score_r2": 0.7943698639342833,
+    "normalized_gini": 0.8855825850837766
+  },
+  "baselines": {
+    "repeat_2023": {
+      "mse_usd2": 4913574059.171505,
+      "rmse_usd": 70096.89051000412,
+      "rmse_pct_of_mean": 7.306605781769238,
+      "mae_usd": 57328.5708333333,
+      "mape_pct": 6.013292411910479,
+      "bias_usd": -51541.07749999996,
+      "bias_pct": -5.372425682796439,
+      "abs_bias_usd": 51541.07749999996,
+      "k2_score_r2": 0.3412866948868193,
+      "normalized_gini": 0.6755803994520253
+    },
+    "mean_growth_2023": {
+      "mse_usd2": 1867833913.2627,
+      "rmse_usd": 43218.44413283176,
+      "rmse_pct_of_mean": 4.504909297438119,
+      "mae_usd": 35367.70956403521,
+      "mape_pct": 3.7575198568351085,
+      "bias_usd": 8381.000376916543,
+      "bias_pct": 0.8736003175811197,
+      "abs_bias_usd": 8381.000376916543,
+      "k2_score_r2": 0.7495983502861426,
+      "normalized_gini": 0.8382705188485287
+    }
+  },
+  "beats_baseline": {
+    "baseline": "mean_growth_2023",
+    "wins": [
+      "mse_usd2",
+      "rmse_usd",
+      "rmse_pct_of_mean",
+      "mae_usd",
+      "mape_pct",
+      "k2_score_r2",
+      "normalized_gini"
+    ],
+    "loses": [
+      "abs_bias_usd"
+    ],
+    "ties": [],
+    "beats_on_every_metric": false,
+    "comparison": {
+      "mse_usd2": {
+        "model": 1533867457.2283125,
+        "baseline": 1867833913.2627,
+        "better": "lower",
+        "winner": "model"
+      },
+      "rmse_usd": {
+        "model": 39164.619967878054,
+        "baseline": 43218.44413283176,
+        "better": "lower",
+        "winner": "model"
+      },
+      "rmse_pct_of_mean": {
+        "model": 4.082355673926112,
+        "baseline": 4.504909297438119,
+        "better": "lower",
+        "winner": "model"
+      },
+      "mae_usd": {
+        "model": 32644.518749999992,
+        "baseline": 35367.70956403521,
+        "better": "lower",
+        "winner": "model"
+      },
+      "mape_pct": {
+        "model": 3.4466224281408824,
+        "baseline": 3.7575198568351085,
+        "better": "lower",
+        "winner": "model"
+      },
+      "abs_bias_usd": {
+        "model": 10981.01624999998,
+        "baseline": 8381.000376916543,
+        "better": "lower",
+        "winner": "baseline"
+      },
+      "k2_score_r2": {
+        "model": 0.7943698639342833,
+        "baseline": 0.7495983502861426,
+        "better": "higher",
+        "winner": "model"
+      },
+      "normalized_gini": {
+        "model": 0.8855825850837766,
+        "baseline": 0.8382705188485287,
+        "better": "higher",
+        "winner": "model"
+      }
+    }
+  },
+  "beats_repeat_2023": {
+    "baseline": "repeat_2023",
+    "wins": [
+      "mse_usd2",
+      "rmse_usd",
+      "rmse_pct_of_mean",
+      "mae_usd",
+      "mape_pct",
+      "abs_bias_usd",
+      "k2_score_r2",
+      "normalized_gini"
+    ],
+    "loses": [],
+    "ties": [],
+    "beats_on_every_metric": true,
+    "comparison": {
+      "mse_usd2": {
+        "model": 1533867457.2283125,
+        "baseline": 4913574059.171505,
+        "better": "lower",
+        "winner": "model"
+      },
+      "rmse_usd": {
+        "model": 39164.619967878054,
+        "baseline": 70096.89051000412,
+        "better": "lower",
+        "winner": "model"
+      },
+      "rmse_pct_of_mean": {
+        "model": 4.082355673926112,
+        "baseline": 7.306605781769238,
+        "better": "lower",
+        "winner": "model"
+      },
+      "mae_usd": {
+        "model": 32644.518749999992,
+        "baseline": 57328.5708333333,
+        "better": "lower",
+        "winner": "model"
+      },
+      "mape_pct": {
+        "model": 3.4466224281408824,
+        "baseline": 6.013292411910479,
+        "better": "lower",
+        "winner": "model"
+      },
+      "abs_bias_usd": {
+        "model": 10981.01624999998,
+        "baseline": 51541.07749999996,
+        "better": "lower",
+        "winner": "model"
+      },
+      "k2_score_r2": {
+        "model": 0.7943698639342833,
+        "baseline": 0.3412866948868193,
+        "better": "higher",
+        "winner": "model"
+      },
+      "normalized_gini": {
+        "model": 0.8855825850837766,
+        "baseline": 0.6755803994520253,
+        "better": "higher",
+        "winner": "model"
+      }
+    }
+  },
+  "band_coverage": {
+    "official_residual_band_pct": 87.5,
+    "trees_band_pct": 62.5,
+    "expected_pct": 80.0,
+    "months": 24
+  },
+  "psi": {
+    "revenue_usd_train_vs_test": 5.523336136349233,
+    "revenue_usd_test_empty_bins": 6,
+    "z_train_vs_test": 0.3559394169905836,
+    "z_test_empty_bins": 0,
+    "z_no_shift_reference": {
+      "method": "remuestreo con reemplazo de 24 valores de los 84 z de train, comparados con train con el mismo PSI",
+      "repetitions": 10000,
+      "random_state": 42,
+      "n_actual": 24,
+      "m_expected": 84,
+      "mean": 0.8165206072667195,
+      "median": 0.8685316556088677,
+      "p90": 1.6224593364212674,
+      "p95": 1.741846215338605,
+      "share_above_0_10": 0.9912,
+      "share_above_0_25": 0.8177,
+      "observed": 0.3559394169905836,
+      "share_at_or_below_observed": 0.3213,
+      "mean_empty_bins": 0.8086,
+      "asymptotic_approximation": 0.48214285714285715
+    },
+    "thresholds_note": "Los umbrales habituales (0,1 estable, 0,25 cambio importante) suponen muestras grandes. Con 24 meses en 10 bins (2,4 meses esperados por bin) el ruido de muestreo solo ya da un PSI de ese orden: z_no_shift_reference dice cuánto. El PSI de revenue_usd lo domina la tendencia (el test está por encima de casi todo train) y por eso el target es z.",
+    "psi_business_line_mix": null,
+    "psi_business_line_mix_reason": "El CSV solo trae filas business_line = consolidated: no hay mezcla de líneas que comparar entre train y test."
+  },
+  "memorization_check": {
+    "rmse_z_in_sample_train": 0.033650925712721345,
+    "rmse_z_cv_train": 0.04502716184906617,
+    "rmse_z_test_recursive": 0.04160954246619995,
+    "rmse_z_test_recursive_h1_12": 0.032123456604711303,
+    "ratio_in_sample_to_cv": 0.7473472528764156,
+    "ratio_in_sample_to_test": 0.8087309717490042,
+    "note": "Dentro de muestra y CV son de un paso sobre train; el test es recursivo (ver definitions.rmse_z). En h 1–12 la base de ẑ y la del z real es la misma (el real de 2023)."
+  }
+}

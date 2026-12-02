@@ -1,0 +1,28 @@
+[project]
+name = "nexova-sales-forecasting"
+version = "0.1.0"
+requires-python = ">=3.11"
+# Ticket «Modelo de predicción de ventas» (scripts/train_sales_forecast.py).
+# Dependencias autorizadas por el usuario el 2026-12-01; rangos acotados a las
+# versiones probadas. numpy va explícita porque el código la importa; con
+# requires-python >= 3.11, uv.lock resuelve dos numpy (2.4.6 para 3.11 y 2.5.5
+# para >= 3.12), igual que en services/api.
+dependencies = [
+    "matplotlib>=3.11.2,<3.12",
+    "numpy>=2.4.6,<2.6",
+    "pandas>=3.1.2,<3.2",
+    "scikit-learn>=1.9.1,<1.10",
+]
+
+[tool.uv]
+# Proyecto virtual: solo dependencias, sin construir ni instalar un paquete
+# (como data/pipelines). Sin [tool.uv.workspace]: data/pipelines y services/api
+# siguen siendo proyectos independientes.
+package = false
+
+# Solo desarrollo: pytest para tests/pipelines/test_sales_forecast.py, mismo
+# rango que services/api y data/pipelines.
+[dependency-groups]
+dev = [
+    "pytest>=9.1,<9.2",
+]
