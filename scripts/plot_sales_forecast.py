@@ -78,7 +78,7 @@ def main() -> int:
         raise SystemExit("metrics.json no es la evaluación de este predictions.csv: ejecuta antes la evaluación")
     predictions = pd.read_csv(PREDICTIONS, parse_dates=["month"]).set_index("month")
     revenue = sf.load_sales(DATASET)["revenue_usd"]
-    context = revenue.loc[CONTEXT_START:sf.TEST_START]  # hasta 2024-01 para que la línea no se corte
+    context = revenue.loc[CONTEXT_START:sf.TRAIN_END]  # solo train: la línea gris acaba en 2023-12
     actual = revenue.loc[sf.TEST_START:]
 
     model = metrics["model"]
