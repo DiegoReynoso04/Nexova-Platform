@@ -1,5 +1,6 @@
 """Entrena el modelo de predicción de ventas de Nexova y escribe la predicción de 2024-01..2025-12
-con su banda en `data/eval/sales_forecasting/predictions.csv`.
+con su banda en `data/eval/sales_forecasting/predictions.csv`, y el diagnóstico del ajuste (solo
+train) en `training_summary.json`, que lee `scripts/evaluate_sales_forecast.py`.
 
 Capa fina sobre `data/forecasting/sales_forecasting.py` (carga, split, features, recursión, backtest
 y banda); aquí solo se elige y se ajusta el modelo, y se escribe la salida. Briefing:
@@ -8,8 +9,8 @@ y banda); aquí solo se elige y se ajusta el modelo, y se escribe la salida. Bri
     uv run python scripts/train_sales_forecast.py
 
 **Este script no lee los valores reales del test** (2024-01..2025-12): ni para ajustar, ni para la
-banda, ni para medir. Las métricas sobre el test son un paso aparte, cuando la rejilla, las features
-y la banda estén congeladas en un commit.
+banda, ni para medir. Las métricas sobre el test son un paso aparte
+(`scripts/evaluate_sales_forecast.py`), sobre el modelo congelado en el commit 43647cf.
 
 Por qué Random Forest y no XGBoost (decisión del plan, aprobada por el usuario):
 
@@ -40,6 +41,7 @@ test.
 
 from __future__ import annotations
 
+import json
 import sys
 from pathlib import Path
 
@@ -105,6 +107,16 @@ def _write_predictions(forecast: pd.Series, band: pd.DataFrame, trees: pd.DataFr
     return path
 
 
+def _write_training_summary(summary: dict) -> Path:
+    """Diagnóstico del ajuste, sin redondear: todo sale de train. La evaluación lo usa para la
+    comprobación de memorización (RMSE de z dentro de muestra y en CV frente al del test)."""
+    OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
+    path = OUTPUT_DIR / "training_summary.json"
+    path.write_text(json.dumps(summary, indent=2, ensure_ascii=False, allow_nan=False) + "\n",
+                    encoding="utf-8", newline="\n")
+    return path
+
+
 def main() -> int:
     frame, missing = sf.load_sales_with_report(DATASET)
     train, _ = sf.split_train_test(frame)  # el test no se usa en este script
@@ -165,6 +177,23 @@ def main() -> int:
     band = sf.prediction_band(residuals)
     trees = sf.ensemble_band(sf.tree_models(model), history, sf.TEST_START, sf.HORIZON)
     path = _write_predictions(forecast, band, trees)
+    in_sample_rmse = float(np.sqrt(np.mean((model.predict(X_train) - y_train.to_numpy()) ** 2)))
+    summary_path = _write_training_summary({
+        "description": "Diagnóstico del ajuste del modelo de predicción de ventas; todo calculado solo con train.",
+        "random_state": RANDOM_STATE,
+        "n_estimators": N_ESTIMATORS,
+        "train_rows": len(X_train),
+        "train_rows_first_month": f"{X_train.index[0]:%Y-%m}",
+        "train_rows_last_month": f"{X_train.index[-1]:%Y-%m}",
+        "grid_combinations": len(search.cv_results_["params"]),
+        "best_params": {key.removeprefix("model__"): value for key, value in search.best_params_.items()},
+        "cv": "TimeSeriesSplit(n_splits=4, test_size=12) sobre las filas de entrenamiento; "
+              "RMSE = raíz del MSE medio de los folds",
+        "rmse_z_in_sample_train": in_sample_rmse,
+        "rmse_z_cv_train": float(np.sqrt(-search.best_score_)),
+        "rmse_z_cv_train_folds": fold_rmse,
+        "rmse_z_cv_train_mean_baseline": float(np.sqrt(np.mean(dummy_rmse ** 2))),
+    })
 
     print(f"\n4. Banda P10–P90 (backtest walk-forward sobre train: {residuals['origin'].nunique()} orígenes "
           f"{sf.BACKTEST_FIRST_ORIGIN:%Y-%m}..{sf.BACKTEST_LAST_ORIGIN:%Y-%m}, {len(residuals)} residuos)")
@@ -180,6 +209,8 @@ def main() -> int:
               f"({np.expm1(group.median()):+.2%})  media {group.mean():+.4f} ({np.expm1(group.mean()):+.2%})")
     print(f"\nEscrito: {path.relative_to(ROOT).as_posix()} ({len(forecast)} meses: predicción, banda oficial "
           "en USD y en log, banda de los árboles)")
+    print(f"Escrito: {summary_path.relative_to(ROOT).as_posix()} (RMSE de z en train: dentro de muestra "
+          f"{in_sample_rmse:.4f}, en CV {np.sqrt(-search.best_score_):.4f})")
     return 0
 
 

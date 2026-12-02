@@ -1,7 +1,9 @@
-"""Modelo de predicción de ventas de Nexova: carga, validación, split 8/2 años y features causales.
+"""Modelo de predicción de ventas de Nexova: carga, validación, split 8/2 años, features causales,
+predicción recursiva, backtest y banda, referencias y métricas.
 
 Briefing: `docs/sales-forecasting/briefing.md` (§2, §4 y §5). Lo usa `scripts/train_sales_forecast.py`
-(capa fina) y lo prueba `tests/pipelines/test_sales_forecast.py`. Sin E/S salvo `load_sales`, que
+y `scripts/evaluate_sales_forecast.py` (capas finas) y lo prueba
+`tests/pipelines/test_sales_forecast.py`. Sin E/S salvo `load_sales`, que
 solo lee el CSV. Entorno: el `pyproject.toml` de la raíz (pandas, numpy, scikit-learn).
 
 Decisiones que fija este módulo (detalle en `data/forecasting/README.es.md`):
@@ -391,3 +393,170 @@ def ensemble_band(models, history: pd.Series, start: pd.Timestamp, horizon: int,
         "low": paths.quantile(quantiles[0], axis=1),
         "high": paths.quantile(quantiles[1], axis=1),
     })
+
+
+# --- Referencias y métricas (paso 5) -------------------------------------------------------------
+# Funciones puras y sin E/S. Los porcentajes salen en puntos porcentuales (8.1 = 8,1 %).
+
+PSI_BINS = 10
+PSI_EPSILON = 1e-4
+
+
+def _last_year(history: pd.Series, start: pd.Timestamp) -> np.ndarray:
+    """Los 12 meses reales anteriores a `start` (de `start-12` a `start-1`)."""
+    start = pd.Timestamp(start)
+    _require_monthly(history)
+    past = history.loc[history.index < start]
+    if past.empty or past.index[-1] != _next_month(start, -1) or len(past) < 12 or past.iloc[-12:].isna().any():
+        raise SalesDataError(f"hacen falta los 12 meses completos anteriores a {start:%Y-%m}")
+    return past.iloc[-12:].to_numpy(dtype=float)
+
+
+def repeat_last_year_forecast(history: pd.Series, start: pd.Timestamp, horizon: int) -> pd.Series:
+    """Referencia «repetir 2023»: cada mes vale lo mismo que ese mes en los 12 meses anteriores a
+    `start`, también en el segundo año. Solo lee la historia anterior a `start`."""
+    last_year = _last_year(history, start)
+    months = pd.date_range(pd.Timestamp(start), periods=horizon, freq="MS")
+    return pd.Series([last_year[i % 12] for i in range(horizon)], index=months, name="repeat_last_year_usd")
+
+
+def mean_growth_forecast(history: pd.Series, start: pd.Timestamp, horizon: int) -> pd.Series:
+    """Referencia «2023 × crecimiento medio de train»: `y_{mes de 2023} · exp(k · z̄)`, con `z̄` la
+    media de `log(y_t / y_{t-12})` en la historia anterior a `start` y `k` = 1 en el primer año y 2
+    en el segundo. Solo lee la historia anterior a `start`."""
+    start = pd.Timestamp(start)
+    last_year = _last_year(history, start)
+    growth = float(yoy_log_ratio(history.loc[history.index < start]).mean())
+    months = pd.date_range(start, periods=horizon, freq="MS")
+    values = [last_year[i % 12] * float(np.exp(growth * (i // 12 + 1))) for i in range(horizon)]
+    return pd.Series(values, index=months, name="mean_growth_usd")
+
+
+def implied_growth(forecast: pd.Series, history: pd.Series) -> pd.Series:
+    """El `ẑ_t = log(ŷ_t / base_t)` de una predicción recursiva, donde `base_t` es el real si
+    `t-12` es anterior al primer mes predicho y la predicción de `t-12` si no. Es el crecimiento que
+    predijo el modelo dentro de la recursión."""
+    past = history.loc[history.index < forecast.index[0]]
+    combined = pd.concat([past, forecast])
+    _require_monthly(combined)
+    return np.log(combined / combined.shift(12)).loc[forecast.index].rename("implied_growth")
+
+
+def _paired(actual, predicted) -> tuple[np.ndarray, np.ndarray]:
+    """Dos vectores 1-D, finitos y del mismo tamaño. Si llegan como `Series`, tienen que tener los
+    mismos meses y se ordenan por fecha (el desempate del Gini depende de ese orden)."""
+    if isinstance(actual, pd.Series) and isinstance(predicted, pd.Series):
+        if not actual.index.sort_values().equals(predicted.index.sort_values()):
+            raise SalesDataError("real y predicción tienen que cubrir los mismos meses")
+        actual = actual.sort_index()
+        predicted = predicted.loc[actual.index]
+    a = np.asarray(actual, dtype=float)
+    p = np.asarray(predicted, dtype=float)
+    if a.ndim != 1 or a.shape != p.shape or a.size == 0:
+        raise SalesDataError("real y predicción tienen que ser vectores del mismo tamaño, no vacíos")
+    if not (np.isfinite(a).all() and np.isfinite(p).all()):
+        raise SalesDataError("real y predicción tienen que ser finitos (sin nulos)")
+    return a, p
+
+
+def mse(actual, predicted) -> float:
+    """Error cuadrático medio, en unidades al cuadrado (USD²)."""
+    a, p = _paired(actual, predicted)
+    return float(np.mean((p - a) ** 2))
+
+
+def rmse(actual, predicted) -> float:
+    """Raíz del MSE, en las unidades de la serie."""
+    return float(np.sqrt(mse(actual, predicted)))
+
+
+def rmse_pct_of_mean(actual, predicted) -> float:
+    """RMSE / media del real × 100. (Un «MSE en %» no tiene sentido: el MSE está en USD².)"""
+    a, _ = _paired(actual, predicted)
+    return 100 * rmse(actual, predicted) / float(np.mean(a))
+
+
+def mae(actual, predicted) -> float:
+    """Error absoluto medio, en las unidades de la serie."""
+    a, p = _paired(actual, predicted)
+    return float(np.mean(np.abs(p - a)))
+
+
+def mape(actual, predicted) -> float:
+    """Media de |pred − real| / |real| × 100. Falla si algún real es cero."""
+    a, p = _paired(actual, predicted)
+    if (a == 0).any():
+        raise SalesDataError("MAPE sin definir: hay un real igual a cero")
+    return float(100 * np.mean(np.abs(p - a) / np.abs(a)))
+
+
+def bias(actual, predicted) -> float:
+    """Media de pred − real: > 0 si la predicción se pasa, < 0 si se queda corta."""
+    a, p = _paired(actual, predicted)
+    return float(np.mean(p - a))
+
+
+def bias_pct(actual, predicted) -> float:
+    """El sesgo en % de la media del real."""
+    a, _ = _paired(actual, predicted)
+    return 100 * bias(actual, predicted) / float(np.mean(a))
+
+
+def r2(actual, predicted) -> float:
+    """Coeficiente de determinación: `1 − SS_res / SS_tot`, con la media del propio real. Se
+    reporta como «K2 Score» (suposición: K2 = R²)."""
+    a, p = _paired(actual, predicted)
+    total = float(np.sum((a - a.mean()) ** 2))
+    if total == 0:
+        raise SalesDataError("R² sin definir: el real es constante")
+    return 1 - float(np.sum((a - p) ** 2)) / total
+
+
+def _gini(actual: np.ndarray, score: np.ndarray) -> float:
+    # Orden por `score` descendente; en un empate va primero la posición más baja (el mes más antiguo).
+    order = np.lexsort((np.arange(actual.size), -score))
+    cumulative = np.cumsum(actual[order]) / actual.sum()
+    return float((cumulative.sum() - (actual.size + 1) / 2) / actual.size)
+
+
+def normalized_gini(actual, predicted) -> float:
+    """`Gini(real, pred) / Gini(real, real)`: 1 si la predicción ordena los meses igual que el real,
+    −1 si los ordena al revés. Solo mide el orden, no el nivel. Desempate estable por fecha."""
+    a, p = _paired(actual, predicted)
+    perfect = _gini(a, a)
+    if perfect == 0:
+        raise SalesDataError("Gini sin definir: el real no permite ordenar los meses")
+    return _gini(a, p) / perfect
+
+
+def psi_bin_counts(expected, actual, bins: int = PSI_BINS) -> tuple[np.ndarray, np.ndarray]:
+    """Cuántos valores de `expected` y de `actual` caen en cada bin del PSI: deciles de `expected`
+    (cuantiles de numpy con interpolación lineal; los bordes repetidos se funden), con los extremos
+    abiertos y cada bin cerrado por la derecha."""
+    e = np.asarray(expected, dtype=float)
+    a = np.asarray(actual, dtype=float)
+    if e.ndim != 1 or a.ndim != 1 or e.size == 0 or a.size == 0:
+        raise SalesDataError("el PSI necesita dos vectores 1-D no vacíos")
+    if not (np.isfinite(e).all() and np.isfinite(a).all()):
+        raise SalesDataError("el PSI necesita valores finitos (sin nulos)")
+    edges = np.unique(np.quantile(e, np.linspace(0, 1, bins + 1)[1:-1]))
+    return tuple(np.bincount(np.searchsorted(edges, values, side="left"), minlength=edges.size + 1)
+                 for values in (e, a))
+
+
+def psi(expected, actual, bins: int = PSI_BINS, epsilon: float = PSI_EPSILON) -> float:
+    """Population Stability Index de `actual` frente a `expected`: `Σ (a − e) · ln(a / e)` con las
+    proporciones de cada bin de `psi_bin_counts`. Un bin vacío vale `epsilon` en vez de 0 (sin
+    renormalizar): con pocos puntos, cada bin vacío suma ≈ 0,69 al PSI."""
+    e_counts, a_counts = psi_bin_counts(expected, actual, bins)
+    e_share, a_share = (np.where(counts == 0, epsilon, counts / counts.sum()) for counts in (e_counts, a_counts))
+    return float(np.sum((a_share - e_share) * np.log(a_share / e_share)))
+
+
+def band_coverage(actual, low, high) -> float:
+    """% de meses con el real dentro de la banda, límites incluidos."""
+    a, lo = _paired(actual, low)
+    _, hi = _paired(actual, high)
+    if (lo > hi).any():
+        raise SalesDataError("la banda tiene algún límite inferior por encima del superior")
+    return float(100 * np.mean((a >= lo) & (a <= hi)))

@@ -8,15 +8,15 @@ Code for the **forecasting models** trained on data from `data/raw` (rule `.agen
 
 "Sales forecasting model" ticket. Brief: [`docs/sales-forecasting/briefing.md`](../../docs/sales-forecasting/briefing.md) (in Spanish). Laura (CEO) wants to know whether revenue for the coming months can be predicted before committing budget to an executive dashboard (§1). It is a feasibility study, not a deployed tool.
 
-**Status (2026-12-02):** loading, validation, missing-value handling, split, features, recursive forecast, backtest and band, with their tests; training script and `predictions.csv`. **The grid, the features and the band are fixed before the test is evaluated.** Pending: test metrics (`metrics.json`), chart and analysis (`docs/sales-forecasting/analysis.md`).
+**Status (2026-12-02):** loading, validation, missing-value handling, split, features, recursive forecast, backtest, band, baselines and metrics, with their tests; training and evaluation scripts, `predictions.csv`, `training_summary.json` and `metrics.json`. **The grid, the features and the band were fixed in commit 43647cf, before the test was evaluated.** Pending: chart and analysis (`docs/sales-forecasting/analysis.md`).
 
 | Piece | Where |
 |---|---|
 | Reusable logic (this module) | `data/forecasting/sales_forecasting.py` |
-| Training script, thin layer | `scripts/train_sales_forecast.py` |
+| Scripts, thin layers: training and evaluation (no refitting) | `scripts/train_sales_forecast.py` and `scripts/evaluate_sales_forecast.py` |
 | Tests (8/2 split and no leakage) | `tests/pipelines/test_sales_forecast.py` |
 | Dataset | `data/raw/nexova_sales.csv` (synthetic, deterministic, no personal data) |
-| Outputs: `predictions.csv` (done); chart and `metrics.json` (pending) | `data/eval/sales_forecasting/` |
+| Outputs: `predictions.csv`, `training_summary.json` (training diagnostics) and `metrics.json` (done); chart (pending) | `data/eval/sales_forecasting/` |
 
 ### Environment
 
@@ -25,8 +25,11 @@ The **root** uv project (`pyproject.toml` + `uv.lock`): pandas, numpy, scikit-le
 ```bash
 uv sync                                                        # creates or updates .venv at the root
 uv run python -m pytest tests/pipelines/test_sales_forecast.py # from the root
-uv run python scripts/train_sales_forecast.py                  # trains and writes predictions.csv
+uv run python scripts/train_sales_forecast.py                  # trains and writes predictions.csv and training_summary.json
+uv run python scripts/evaluate_sales_forecast.py               # measures the test and writes metrics.json
 ```
+
+The evaluation does not refit: it reads `predictions.csv` and refuses to run if it is not the one from commit 43647cf (SHA-256 with line endings normalised to LF).
 
 `python -m pytest`, because Windows Application Control may block `pytest.exe`. `uv run pytest tests/pipelines/` also works: that folder's `conftest.py` leaves `test_pipeline.py` out of collection without Prefect, and says so in the header.
 
@@ -72,6 +75,8 @@ uv run python scripts/train_sales_forecast.py                  # trains and writ
 
 ### How the absence of leakage is tested
 
-`tests/pipelines/test_sales_forecast.py` (39 tests): changing revenue from month `t` onwards changes no feature up to `t`; corrupting the test period (×1000, nulls or flipped sign) changes neither `X_train`, `y_train` nor the scaler, which sees 72 rows; no feature is a CSV column. The three leakage tests were checked against leaky mutants (unshifted window, `active_contracts` as a feature, features and scaler over the whole series): each one makes the suite fail.
+`tests/pipelines/test_sales_forecast.py` (53 tests): changing revenue from month `t` onwards changes no feature up to `t`; corrupting the test period (×1000, nulls or flipped sign) changes neither `X_train`, `y_train` nor the scaler, which sees 72 rows; no feature is a CSV column. The three leakage tests were checked against leaky mutants (unshifted window, `active_contracts` as a feature, features and scaler over the whole series): each one makes the suite fail.
 
 For the model, with a small fixed forest: corrupting the test (×1000 or nulls) changes neither the recursive forecast nor either band; the forecast reads no actual value after 2023-12; the backtest uses training months only; the band does not narrow with the horizon; two runs give identical forecasts. Mutants: a recursion that reads the actual test value makes 5 tests fail, and a band without the monotone adjustment makes the band test fail.
+
+For the metrics: cases worked by hand (MSE, RMSE, MAE, MAPE, bias, R², normalised Gini and PSI), Gini 1 for the perfect order and −1 for the reverse one, Gini ties broken by date whatever the row order, PSI 0 for a distribution against itself and bins open at both ends; the baselines do not change when the test is corrupted. Mutants: reversing the Gini tie-break and changing the PSI empty-bin ε each make one test fail.

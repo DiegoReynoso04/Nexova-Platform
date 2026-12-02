@@ -8,15 +8,15 @@ Código de los **modelos de predicción** entrenados con datos de `data/raw` (re
 
 Ticket «Modelo de predicción de ventas». Briefing: [`docs/sales-forecasting/briefing.md`](../../docs/sales-forecasting/briefing.md). Laura (CEO) quiere saber si se pueden predecir los ingresos de los próximos meses antes de comprometer presupuesto en un dashboard ejecutivo (§1). Es un estudio de viabilidad, no una herramienta desplegada.
 
-**Estado (2026-12-02):** carga, validación, tratamiento de nulos, split, features, predicción recursiva, backtest y banda, con sus tests; script de entrenamiento y `predictions.csv`. **La rejilla, las features y la banda quedan fijadas antes de evaluar el test.** Pendiente: métricas del test (`metrics.json`), gráfico y análisis (`docs/sales-forecasting/analysis.md`).
+**Estado (2026-12-02):** carga, validación, tratamiento de nulos, split, features, predicción recursiva, backtest, banda, referencias y métricas, con sus tests; scripts de entrenamiento y de evaluación, `predictions.csv`, `training_summary.json` y `metrics.json`. **La rejilla, las features y la banda quedaron fijadas en el commit 43647cf, antes de evaluar el test.** Pendiente: gráfico y análisis (`docs/sales-forecasting/analysis.md`).
 
 | Pieza | Dónde |
 |---|---|
 | Lógica reutilizable (este módulo) | `data/forecasting/sales_forecasting.py` |
-| Script de entrenamiento, capa fina | `scripts/train_sales_forecast.py` |
+| Scripts, capas finas: entrenamiento y evaluación (sin reentrenar) | `scripts/train_sales_forecast.py` y `scripts/evaluate_sales_forecast.py` |
 | Tests (split 8/2 y ausencia de fuga) | `tests/pipelines/test_sales_forecast.py` |
 | Dataset | `data/raw/nexova_sales.csv` (sintético, determinista, sin datos personales) |
-| Salidas: `predictions.csv` (hecho); gráfico y `metrics.json` (pendientes) | `data/eval/sales_forecasting/` |
+| Salidas: `predictions.csv`, `training_summary.json` (diagnóstico de train) y `metrics.json` (hechos); gráfico (pendiente) | `data/eval/sales_forecasting/` |
 
 ### Entorno
 
@@ -25,8 +25,11 @@ El proyecto de uv de la **raíz** (`pyproject.toml` + `uv.lock`): pandas, numpy,
 ```bash
 uv sync                                                        # crea o actualiza .venv en la raíz
 uv run python -m pytest tests/pipelines/test_sales_forecast.py # desde la raíz
-uv run python scripts/train_sales_forecast.py                  # entrena y escribe predictions.csv
+uv run python scripts/train_sales_forecast.py                  # entrena y escribe predictions.csv y training_summary.json
+uv run python scripts/evaluate_sales_forecast.py               # mide el test y escribe metrics.json
 ```
+
+La evaluación no reentrena: lee `predictions.csv` y se niega si no es el del commit 43647cf (SHA-256 con los finales de línea normalizados a LF).
 
 `python -m pytest`, porque el Control de aplicaciones de Windows puede bloquear `pytest.exe`. `uv run pytest tests/pipelines/` también funciona: el `conftest.py` de esa carpeta no recoge `test_pipeline.py` sin Prefect, y lo dice en la cabecera.
 
@@ -72,6 +75,8 @@ uv run python scripts/train_sales_forecast.py                  # entrena y escri
 
 ### Cómo se prueba la ausencia de fuga
 
-`tests/pipelines/test_sales_forecast.py` (39 tests): cambiar los ingresos desde un mes `t` en adelante no cambia ninguna feature hasta `t`; corromper el test (×1000, nulos o signo cambiado) no cambia `X_train`, `y_train` ni el escalado, que ve 72 filas; ninguna feature es una columna del CSV. Los tres tests de fuga se comprobaron contra mutantes con fuga (ventana sin desplazar, `active_contracts` como feature, features y escalado con toda la serie): los tres hacen fallar la suite.
+`tests/pipelines/test_sales_forecast.py` (53 tests): cambiar los ingresos desde un mes `t` en adelante no cambia ninguna feature hasta `t`; corromper el test (×1000, nulos o signo cambiado) no cambia `X_train`, `y_train` ni el escalado, que ve 72 filas; ninguna feature es una columna del CSV. Los tres tests de fuga se comprobaron contra mutantes con fuga (ventana sin desplazar, `active_contracts` como feature, features y escalado con toda la serie): los tres hacen fallar la suite.
 
 Para el modelo, con un bosque pequeño y fijo: corromper el test (×1000 o nulos) no cambia ni la predicción recursiva ni las dos bandas; la predicción no lee ningún valor real posterior a 2023-12; el backtest solo usa meses de train; la banda no se estrecha con el horizonte; dos ejecuciones dan predicciones idénticas. Mutantes: una recursión que lee el valor real del test hace fallar 5 tests, y una banda sin el ajuste monótono hace fallar el de la banda.
+
+Para las métricas, casos calculados a mano (MSE, RMSE, MAE, MAPE, sesgo, R², Gini normalizado y PSI), Gini 1 con el orden perfecto y −1 con el inverso, desempate del Gini por fecha sea cual sea el orden de las filas, PSI 0 de una distribución consigo misma y bins abiertos por los extremos; las referencias no cambian al corromper el test. Mutantes: invertir el desempate del Gini y cambiar el ε de los bins vacíos del PSI hacen fallar un test cada uno.

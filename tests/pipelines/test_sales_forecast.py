@@ -421,3 +421,127 @@ def test_d_two_runs_give_identical_predictions(sales: pd.DataFrame, clean_run) -
             pd.testing.assert_series_equal(again[key], clean_run[key], check_exact=True)
         else:
             pd.testing.assert_frame_equal(again[key], clean_run[key], check_exact=True)
+
+
+# --- Métricas y referencias (paso 5) -------------------------------------------------------------
+# Casos calculados a mano: real 100, 200, 300 y 400; predicción 110, 190, 330 y 370.
+
+ACTUAL = pd.Series([100.0, 200.0, 300.0, 400.0], index=_months("2024-01-01", "2024-04-01"))
+PREDICTED = pd.Series([110.0, 190.0, 330.0, 370.0], index=ACTUAL.index)
+
+
+def test_error_metrics_match_a_case_worked_by_hand() -> None:
+    # Errores pred − real: +10, −10, +30, −30. Media del real: 250.
+    assert sf.mse(ACTUAL, PREDICTED) == pytest.approx(500.0)
+    assert sf.rmse(ACTUAL, PREDICTED) == pytest.approx(500.0 ** 0.5)
+    assert sf.rmse_pct_of_mean(ACTUAL, PREDICTED) == pytest.approx(100 * 500.0 ** 0.5 / 250)
+    assert sf.mae(ACTUAL, PREDICTED) == pytest.approx(20.0)
+    assert sf.mape(ACTUAL, PREDICTED) == pytest.approx(100 * (0.1 + 0.05 + 0.1 + 0.075) / 4)
+    assert sf.bias(ACTUAL, PREDICTED) == pytest.approx(0.0)
+    # SS_res = 2000; SS_tot = 150² + 50² + 50² + 150² = 50000.
+    assert sf.r2(ACTUAL, PREDICTED) == pytest.approx(1 - 2000 / 50000)
+
+
+def test_bias_is_prediction_minus_actual_in_usd_and_in_percent_of_the_actual_mean() -> None:
+    over = ACTUAL + 5
+    assert sf.bias(ACTUAL, over) == pytest.approx(5.0)
+    assert sf.bias_pct(ACTUAL, over) == pytest.approx(2.0)
+    assert sf.bias(ACTUAL, ACTUAL - 5) == pytest.approx(-5.0)
+
+
+def test_metrics_reject_misaligned_months_nulls_and_a_zero_actual_in_mape() -> None:
+    with pytest.raises(sf.SalesDataError, match="mismos meses"):
+        sf.mse(ACTUAL, PREDICTED.set_axis(_months("2025-01-01", "2025-04-01")))
+    with pytest.raises(sf.SalesDataError, match="finitos"):
+        sf.mae(ACTUAL, PREDICTED.where(PREDICTED > 120))
+    with pytest.raises(sf.SalesDataError, match="cero"):
+        sf.mape(ACTUAL.where(ACTUAL > 100, 0.0), PREDICTED)
+
+
+def test_normalized_gini_is_1_for_the_perfect_order_and_minus_1_for_the_reverse_one() -> None:
+    assert sf.normalized_gini(ACTUAL, ACTUAL) == pytest.approx(1.0)
+    assert sf.normalized_gini(ACTUAL, ACTUAL * 10 + 3) == pytest.approx(1.0)  # solo cuenta el orden
+    assert sf.normalized_gini(ACTUAL, -ACTUAL) == pytest.approx(-1.0)
+
+
+def test_normalized_gini_matches_a_case_worked_by_hand() -> None:
+    # Orden por predicción descendente: 0.4, 0.3, 0.2, 0.1 → real 2, 3, 4, 1 (total 10).
+    # Acumulado 0.2, 0.5, 0.9, 1.0 → Gini = (2.6 − 5/2) / 4 = 0.025.
+    # Perfecto: real 4, 3, 2, 1 → acumulado 0.4, 0.7, 0.9, 1.0 → (3.0 − 2.5) / 4 = 0.125.
+    actual = pd.Series([1.0, 2.0, 3.0, 4.0], index=ACTUAL.index)
+    predicted = pd.Series([0.1, 0.4, 0.3, 0.2], index=ACTUAL.index)
+    assert sf.normalized_gini(actual, predicted) == pytest.approx(0.025 / 0.125)
+
+
+def test_normalized_gini_breaks_ties_by_date_whatever_the_row_order() -> None:
+    """Con empates en la predicción, va primero el mes más antiguo: el resultado no depende del
+    orden de las filas. Predicción constante sobre un real creciente: real 1, 2, 3, 4 →
+    (0.1 + 0.3 + 0.6 + 1.0 − 2.5) / 4 = −0.125, entre 0.125 → −1."""
+    actual = pd.Series([1.0, 2.0, 3.0, 4.0], index=ACTUAL.index)
+    tied = pd.Series(7.0, index=ACTUAL.index)
+    assert sf.normalized_gini(actual, tied) == pytest.approx(-1.0)
+    shuffled = [2, 0, 3, 1]
+    assert sf.normalized_gini(actual.iloc[shuffled], tied.iloc[shuffled]) == pytest.approx(-1.0)
+    partly_tied = pd.Series([0.5, 0.9, 0.5, 0.2], index=ACTUAL.index)
+    assert sf.normalized_gini(actual.iloc[shuffled], partly_tied.iloc[shuffled]) == pytest.approx(
+        sf.normalized_gini(actual, partly_tied))
+
+
+def test_psi_of_a_distribution_against_itself_is_zero(sales: pd.DataFrame) -> None:
+    revenue = sales["revenue_usd"]
+    assert sf.psi(revenue, revenue) == 0.0
+    assert sf.psi(np.arange(1.0, 11.0), np.arange(1.0, 11.0)) == 0.0
+
+
+def test_psi_matches_a_case_worked_by_hand() -> None:
+    """Deciles de 1..10 (interpolación lineal): 1.9, 2.8, …, 9.1, con los extremos abiertos: cada
+    valor esperado cae en su propio bin (10 % en cada uno). El real pone la mitad en el primero y la
+    otra mitad en el último; los otros 8 bins quedan vacíos y valen ε = 1e-4."""
+    expected = np.arange(1.0, 11.0)
+    actual = np.array([1.0] * 5 + [10.0] * 5)
+    eps = 1e-4
+    by_hand = 2 * (0.5 - 0.1) * np.log(0.5 / 0.1) + 8 * (eps - 0.1) * np.log(eps / 0.1)
+    assert sf.psi(expected, actual) == pytest.approx(by_hand)
+
+
+def test_psi_bins_are_open_at_both_ends() -> None:
+    """Un valor fuera del rango esperado cae en el primer o el último bin, no se pierde."""
+    expected = np.arange(1.0, 11.0)
+    assert sf.psi(expected, np.array([-1e9, 1e9, *expected[1:-1]])) == pytest.approx(0.0)
+
+
+def test_band_coverage_counts_the_months_inside_the_band_including_the_limits() -> None:
+    low = pd.Series([90.0, 200.0, 310.0, 350.0], index=ACTUAL.index)  # el 3.º se queda fuera
+    high = pd.Series([110.0, 250.0, 330.0, 400.0], index=ACTUAL.index)  # 2.º y 4.º, justo en el límite
+    assert sf.band_coverage(ACTUAL, low, high) == pytest.approx(75.0)
+
+
+def test_the_baselines_are_built_from_2023_and_the_training_growth(sales: pd.DataFrame) -> None:
+    revenue = sales["revenue_usd"]
+    revenue_2023 = revenue.loc["2023-01-01":"2023-12-01"].to_numpy()
+    repeat = sf.repeat_last_year_forecast(revenue, sf.TEST_START, sf.HORIZON)
+    assert repeat.index.equals(_months("2024-01-01", "2025-12-01"))
+    np.testing.assert_array_equal(repeat.to_numpy(), np.concatenate([revenue_2023, revenue_2023]))
+
+    train_growth = sf.yoy_log_ratio(revenue.loc[:sf.TRAIN_END]).mean()  # media de los 84 z de train
+    growth = sf.mean_growth_forecast(revenue, sf.TEST_START, sf.HORIZON)
+    np.testing.assert_allclose(growth.loc["2024"].to_numpy(), revenue_2023 * np.exp(train_growth))
+    np.testing.assert_allclose(growth.loc["2025"].to_numpy(), revenue_2023 * np.exp(2 * train_growth))
+
+
+@pytest.mark.parametrize("corruption", ["scale", "nan"])
+def test_corrupting_the_test_changes_neither_baseline(sales: pd.DataFrame, corruption: str) -> None:
+    bad = sales["revenue_usd"].copy()
+    test_months = bad.index >= sf.TEST_START
+    bad[test_months] = bad[test_months] * 1000 if corruption == "scale" else np.nan
+    for build in (sf.repeat_last_year_forecast, sf.mean_growth_forecast):
+        pd.testing.assert_series_equal(build(bad, sf.TEST_START, sf.HORIZON),
+                                       build(sales["revenue_usd"], sf.TEST_START, sf.HORIZON))
+
+
+def test_the_implied_growth_of_a_recursive_forecast_is_the_growth_the_model_predicted(sales: pd.DataFrame) -> None:
+    """En 2025 el año anterior es la predicción de 2024, no el real: `ẑ_t = log(ŷ_t / base_t)`."""
+    forecast = sf.recursive_forecast(ConstantGrowth(0.05), sales["revenue_usd"], sf.TEST_START, 24)
+    growth = sf.implied_growth(forecast, sales["revenue_usd"])
+    assert growth.index.equals(forecast.index)
+    np.testing.assert_allclose(growth.to_numpy(), 0.05)
