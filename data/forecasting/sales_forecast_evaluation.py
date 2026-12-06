@@ -18,7 +18,7 @@ Método y criterios: `data/eval/evaluation_report.md` (escritos antes de calcula
 from __future__ import annotations
 
 import math
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 
 import numpy as np
@@ -53,6 +53,9 @@ ESTIMATOR_TOLERANCE = 0.17  # dos errores estándar relativos de σ̂_e (secció
 MIN_AGREEING_FOLDS = 4
 PERMUTATION_REPEATS = 30
 RANDOM_STATE = 42
+# Versión cruzada de la prueba de la acción (reporte, aclaración 13.3, posterior a los resultados):
+# H_k sale de los otros cuatro folds, con importancia negativa en al menos tres.
+CROSS_MIN_FOLDS = 3
 
 LABELS = ("underfitting", "overfitting", "bien ajustado")
 ACTIONS = ("drop_harmful_features", "min_samples_leaf_4", "add_z_lag_24", "max_depth_3", "none")
@@ -398,6 +401,47 @@ def harmful_features(importance: pd.DataFrame, min_folds: int = MIN_AGREEING_FOL
     `min_folds` folds. Una importancia de 0 (la feature no se usa) no cuenta."""
     negative = (importance < 0).sum(axis=0)
     return tuple(feature for feature in importance.columns if negative[feature] >= min_folds)
+
+
+def cross_harmful_features(importance: pd.DataFrame,
+                           min_folds: int = CROSS_MIN_FOLDS) -> dict[int, tuple[str, ...]]:
+    """H_k para cada fold k: las features con importancia negativa en al menos `min_folds` de los
+    **otros** folds. La importancia medida en el bloque de validación de k no interviene en H_k, así
+    que la selección no se puntúa con el mismo bloque con el que después se mide."""
+    return {int(fold): harmful_features(importance.drop(index=fold), min_folds) for fold in importance.index}
+
+
+def cross_validate_without(make_model: MakeModel, X: pd.DataFrame, y: pd.Series, folds: Sequence[Fold],
+                           dropped: Mapping[int, Sequence[str]]) -> tuple[list, pd.DataFrame]:
+    """Como `cross_validate`, pero el modelo del fold k se ajusta y predice sin las columnas
+    `dropped[k]` (un conjunto por fold). Con conjuntos vacíos da exactamente `cross_validate`."""
+    missing = [fold.number for fold in folds if fold.number not in dropped]
+    if missing:
+        raise ValueError(f"folds sin columnas a quitar: {missing}")
+    models, parts = [], []
+    for fold in folds:
+        removed = list(dropped[fold.number])
+        unknown = sorted(set(removed) - set(X.columns))
+        if unknown:
+            raise ValueError(f"columnas desconocidas en el fold {fold.number}: {unknown}")
+        if len(set(removed)) == X.shape[1]:
+            raise ValueError(f"el fold {fold.number} se quedaría sin ninguna feature")
+        fold_models, predictions = cross_validate(make_model, X.drop(columns=removed), y, [fold])
+        models += fold_models
+        parts.append(predictions)
+    return models, pd.concat(parts, ignore_index=True)
+
+
+def fit_errors(predictions: pd.DataFrame) -> dict:
+    """E_val, E_tr y G de la sección 9 a partir de la tabla de `cross_validate`: E_val es la raíz del
+    MSE medio de los bloques de validación y E_tr, la media del RMSE de train de cada fold."""
+    error = predictions["z_hat"] - predictions["z"]
+    rmse = (error ** 2).groupby([predictions["role"], predictions["fold"]]).mean() ** 0.5
+    validation = rmse.loc["validation"].sort_index()
+    e_val = pooled_rmse(validation.to_numpy())
+    e_tr = float(rmse.loc["train"].mean())
+    return {"e_val": e_val, "e_tr": e_tr, "g": e_val / e_tr,
+            "validation_rmse_by_fold": validation.to_numpy(dtype=float).tolist()}
 
 
 # --- Diagnóstico y acción (secciones 9–11) --------------------------------------------------------

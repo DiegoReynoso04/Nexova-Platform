@@ -2,7 +2,7 @@
 
 Ticket «Evaluación técnica del modelo de predicción de ventas», rama `feature/regression-model-eval`. Modelo evaluado: el congelado en el commit `43647cf` (PR #41), sin cambios. Briefing: [`docs/sales-forecasting/briefing.md`](../../docs/sales-forecasting/briefing.md). Modelo y decisiones: [`docs/sales-forecasting/analysis.md`](../../docs/sales-forecasting/analysis.md).
 
-> **Estado de este documento:** el método y los **criterios de diagnóstico (secciones 9 y 10) se escribieron antes de calcular la validación cruzada y las curvas** (commit `f7864e1`, igual que el modelo se congeló antes de evaluar el test) y no se han cambiado. Los resultados están en `sales_forecasting/fit_diagnosis.json` y `sales_forecasting/learning_curve.png`; dos casos que los criterios no previeron se resolvieron después de ver los números, en la sección 13, fechada. Las respuestas a las tres preguntas siguen pendientes.
+> **Estado de este documento:** el método y los **criterios de diagnóstico (secciones 9 y 10) se escribieron antes de calcular la validación cruzada y las curvas** (commit `f7864e1`, igual que el modelo se congeló antes de evaluar el test) y no se han cambiado. Los resultados están en `sales_forecasting/fit_diagnosis.json` y `sales_forecasting/learning_curve.png`; dos casos que los criterios no previeron y la versión cruzada de la prueba de la acción se decidieron después de ver los números, en la sección 13, fechada. Las respuestas a las tres preguntas siguen pendientes.
 
 ## Respuestas a las tres preguntas del ticket
 
@@ -216,3 +216,38 @@ Por fold se dan los números y la regla que se cumple, sin etiqueta (en el JSON,
 | 5 | 2023 | 0,0479 | 0,0316 | 0,0573 | 1,51 | 0,164 | 4 (ninguna de las tres) | no |
 
 **Fold 1:** S < 0,10 (regla 1) convive con E_tr = 0,0128, muy por debajo de F_low = 0,0305: con 12 filas, el modelo memoriza y no generaliza. No es underfitting en el sentido del ticket.
+
+### 13.3 Prueba de la acción: versión de la sección 11 y versión cruzada
+
+La fila del mapeo (sección 10) para overfitting con H no vacío es **quitar H** (`z_lag_1`, `z_roll_mean_3`, `z_roll_std_12`, `month_cos`). La versión de la sección 11 es **circular**: H se eligió con la importancia medida en los mismos cinco bloques de validación con los que se puntúa la variante. Por eso se añade, **después de ver los resultados**, una versión cruzada que es la que decide:
+
+- **Versión cruzada:** para cada fold k, H_k son las features con importancia por permutación negativa en al menos 3 de los **otros** 4 folds. Se quita H_k, se reentrena con el train del fold k y se mide en su validación.
+- **Aceptación:** la regla de la sección 11 aplicada a la versión cruzada: gana en al menos 4 de 5 folds, la mejora media por parejas supera su error estándar y G baja.
+- **Si la versión cruzada no se acepta,** el reporte dice «la acción medida no mejora el ajuste» y no se propone otra.
+
+Resultados (RMSE de `z` a un paso; base = modelo congelado; mejora = base − variante, positiva si la variante acierta más):
+
+| Fold | Validación | Base | Sección 11 | Mejora | Cruzada | Mejora |
+|---|---|---|---|---|---|---|
+| 1 | 2019 | 0,0750 | 0,0765 | −0,0015 | 0,0772 | −0,0022 |
+| 2 | 2020 | 0,0440 | 0,0422 | +0,0018 | 0,0433 | +0,0007 |
+| 3 | 2021 | 0,0487 | 0,0492 | −0,0005 | 0,0506 | −0,0019 |
+| 4 | 2022 | 0,0389 | 0,0388 | +0,0001 | 0,0390 | −0,0001 |
+| 5 | 2023 | 0,0479 | 0,0482 | −0,0003 | 0,0483 | −0,0004 |
+
+| | Base | Sección 11 | Cruzada |
+|---|---|---|---|
+| E_val | 0,0524 | 0,0527 | 0,0534 |
+| E_tr | 0,0250 | 0,0252 | 0,0254 |
+| G | 2,098 | 2,093 | 2,106 |
+| Folds en que gana | — | 2 de 5 | 1 de 5 |
+| Mejora media (error estándar) | — | −0,00009 (0,00055) | −0,00079 (0,00056) |
+| ¿Se acepta? | — | no | **no** |
+
+**Veredicto: la acción medida no mejora el ajuste.** No se acepta en ninguna de las dos versiones: ni siquiera la circular, que tiene ventaja, gana en más de 2 folds, y la cruzada empeora el error medio y no reduce la brecha (G sube de 2,098 a 2,106). Siguiendo la aclaración, no se propone otra acción. La acción no se aplicó al modelo de producción y el test no se ha leído.
+
+Notas:
+
+- H_k tiene **6 features en cada fold**, frente a las 4 de H: «al menos 3 de 4» es un umbral más laxo que «al menos 4 de 5». Las 4 de H están en todos los H_k; el resto varía por fold (`fit_diagnosis.json`, `action_test.cross.removed`).
+- 4 de 5 folds es una prueba débil (p ≈ 0,19 unilateral con una prueba del signo).
+- H_k de un fold temprano sale de la importancia medida en los bloques de folds posteriores, cuyos modelos entrenaron con el bloque de validación de k: ese bloque no puntúa la selección, pero tampoco es «solo pasado».

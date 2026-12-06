@@ -2398,6 +2398,143 @@
       "month_cos"
     ],
     "action": "drop_harmful_features",
-    "tested": false
+    "tested": true,
+    "accepted": false
+  },
+  "action_test": {
+    "action": "drop_harmful_features",
+    "decided_by": "sección 11 y aclaración 13.3 (el usuario, después de ver los resultados); decide la versión cruzada",
+    "date": "2026-12-06",
+    "base": {
+      "e_val": 0.052405311753655086,
+      "e_tr": 0.02497852562665626,
+      "g": 2.098014612108645,
+      "validation_rmse_by_fold": [
+        0.07497867885779864,
+        0.04403128287488083,
+        0.04866161717630703,
+        0.03887565235460995,
+        0.04787230945870771
+      ]
+    },
+    "section_11": {
+      "version": "sección 11 (H de los 5 folds; circular: H se eligió mirando esos mismos bloques)",
+      "removed": [
+        "z_lag_1",
+        "z_roll_mean_3",
+        "z_roll_std_12",
+        "month_cos"
+      ],
+      "e_val": 0.05268175567368832,
+      "e_tr": 0.02516885248235854,
+      "g": 2.093132998837124,
+      "validation_rmse_by_fold": [
+        0.07649005108336868,
+        0.04219115124844425,
+        0.04919703304597895,
+        0.03879756991386958,
+        0.04817069912464179
+      ],
+      "signature": "la brecha G baja (overfitting)",
+      "g_base": 2.098014612108645,
+      "g_drops": true,
+      "check": {
+        "wins": 2,
+        "folds": 5,
+        "min_wins": 4,
+        "gains": [
+          -0.0015113722255700318,
+          0.001840131626436585,
+          -0.0005354158696719222,
+          7.808244074036796e-05,
+          -0.00029838966593407484
+        ],
+        "mean_gain": -8.539273879981519e-05,
+        "se": 0.0005484375179281027,
+        "signature_moved": true,
+        "accepted": false
+      }
+    },
+    "cross": {
+      "version": "cruzada (H_k: importancia negativa en ≥ 3 de los otros 4 folds)",
+      "removed": {
+        "1": [
+          "z_lag_1",
+          "z_lag_2",
+          "z_roll_mean_3",
+          "z_roll_mean_6",
+          "z_roll_std_12",
+          "month_cos"
+        ],
+        "2": [
+          "z_lag_1",
+          "z_lag_2",
+          "z_roll_mean_3",
+          "z_roll_std_12",
+          "month_sin",
+          "month_cos"
+        ],
+        "3": [
+          "z_lag_1",
+          "z_roll_mean_3",
+          "z_roll_std_3",
+          "z_roll_std_12",
+          "month_sin",
+          "month_cos"
+        ],
+        "4": [
+          "z_lag_1",
+          "z_roll_mean_3",
+          "z_roll_mean_6",
+          "z_roll_std_12",
+          "month_cos",
+          "is_jan_feb"
+        ],
+        "5": [
+          "z_lag_1",
+          "z_roll_mean_3",
+          "z_roll_std_3",
+          "z_roll_std_12",
+          "month_cos",
+          "is_jan_feb"
+        ]
+      },
+      "e_val": 0.053383642092166624,
+      "e_tr": 0.02535420381657471,
+      "g": 2.105514433755097,
+      "validation_rmse_by_fold": [
+        0.07720767158216499,
+        0.04332664775647647,
+        0.05060863773553377,
+        0.03895327630891247,
+        0.04829338784476105
+      ],
+      "signature": "la brecha G baja (overfitting)",
+      "g_base": 2.098014612108645,
+      "g_drops": false,
+      "check": {
+        "wins": 1,
+        "folds": 5,
+        "min_wins": 4,
+        "gains": [
+          -0.0022289927243663438,
+          0.0007046351184043648,
+          -0.001947020559226742,
+          -7.762395430251784e-05,
+          -0.0004210783860533404
+        ],
+        "mean_gain": -0.0007940161011089159,
+        "se": 0.0005606617926522311,
+        "signature_moved": false,
+        "accepted": false
+      }
+    },
+    "accepted": false,
+    "verdict": "la acción medida no mejora el ajuste",
+    "applied_to_production": false,
+    "limitations": [
+      "4 de 5 folds es una prueba débil (p ≈ 0,19 unilateral con una prueba del signo).",
+      "H_k de un fold temprano sale de la importancia medida en los bloques de folds posteriores, cuyos modelos entrenaron con el bloque de validación de k: ese bloque no puntúa la selección, pero no es «solo pasado»."
+    ]
   }
 }

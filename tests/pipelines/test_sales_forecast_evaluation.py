@@ -528,3 +528,75 @@ def test_an_action_is_accepted_only_with_wins_a_mean_gain_above_its_se_and_the_e
     assert ev.action_check(base, variant, min_wins=5, signature_moved=True)["accepted"] is False
     noisy = [0.049, 0.0495, 0.0498, 0.0499, 0.06]  # gana en 4 de 5, pero la media no supera su error estándar
     assert ev.action_check(base, noisy, min_wins=4, signature_moved=True)["accepted"] is False
+
+
+# --- Prueba de la acción, versión cruzada (aclaración 13.3 del reporte) --------------------------
+
+
+def _importance_table() -> pd.DataFrame:
+    return pd.DataFrame({
+        "three_first": [-1e-5, -1e-5, -1e-5, 1e-5, 1e-5],  # negativa en los folds 1, 2 y 3
+        "always": [-1e-5] * 5,
+        "useful": [1e-4] * 5,
+    }, index=[1, 2, 3, 4, 5])
+
+
+def test_h_k_counts_three_of_the_other_four_folds() -> None:
+    cross = ev.cross_harmful_features(_importance_table())
+    assert list(cross) == [1, 2, 3, 4, 5]
+    # Para los folds 1–3, los otros cuatro solo tienen dos negativas; para 4 y 5, tienen tres.
+    assert cross[1] == cross[2] == cross[3] == ("always",)
+    assert cross[4] == cross[5] == ("three_first", "always")
+    assert ev.CROSS_MIN_FOLDS == 3
+
+
+@pytest.mark.parametrize("fold", [1, 2, 3, 4, 5])
+def test_h_k_never_reads_the_importance_of_fold_k_itself(fold: int) -> None:
+    importance = _importance_table()
+    flipped = importance.copy()
+    flipped.loc[fold] = -flipped.loc[fold]  # lo que diga el propio fold k no cuenta
+    assert ev.cross_harmful_features(flipped)[fold] == ev.cross_harmful_features(importance)[fold]
+
+
+def test_dropping_nothing_reproduces_the_plain_cross_validation(rows, folds) -> None:
+    X, y = rows
+    _, plain = ev.cross_validate(small_model, X, y, folds)
+    _, without = ev.cross_validate_without(small_model, X, y, folds, {fold.number: () for fold in folds})
+    pd.testing.assert_frame_equal(without, plain)
+
+
+def test_each_fold_is_trained_and_scored_without_its_own_columns(rows, folds) -> None:
+    X, y = rows
+    dropped = {fold.number: tuple(X.columns[: fold.number]) for fold in folds}  # un conjunto distinto por fold
+    models, predictions = ev.cross_validate_without(small_model, X, y, folds, dropped)
+    for model, fold in zip(models, folds, strict=True):
+        assert list(model.feature_names_in_) == [c for c in X.columns if c not in dropped[fold.number]]
+        _, alone = ev.cross_validate(small_model, X.drop(columns=list(dropped[fold.number])), y, [fold])
+        pd.testing.assert_frame_equal(predictions[predictions["fold"] == fold.number].reset_index(drop=True), alone)
+
+
+def test_dropping_rejects_unknown_columns_missing_folds_and_empty_models(rows, folds) -> None:
+    X, y = rows
+    every = {fold.number: () for fold in folds}
+    with pytest.raises(ValueError, match="desconocidas"):
+        ev.cross_validate_without(small_model, X, y, folds, {**every, 1: ("no_existe",)})
+    with pytest.raises(ValueError, match="sin columnas a quitar"):
+        ev.cross_validate_without(small_model, X, y, folds, {fold.number: () for fold in folds[1:]})
+    with pytest.raises(ValueError, match="ninguna feature"):
+        ev.cross_validate_without(small_model, X, y, folds, {**every, 2: tuple(X.columns)})
+
+
+def test_fit_errors_are_the_pooled_validation_and_the_mean_training_rmse() -> None:
+    months = _months("2020-01", "2020-04")
+    predictions = pd.DataFrame({
+        "fold": [1, 1, 2, 2],
+        "role": ["train", "validation", "train", "validation"],
+        "month": months,
+        "z": [0.0, 0.0, 0.0, 0.0],
+        "z_hat": [0.01, 0.03, 0.02, 0.04],
+    })
+    errors = ev.fit_errors(predictions)
+    assert errors["e_tr"] == pytest.approx(0.015)  # media de 0,01 y 0,02
+    assert errors["e_val"] == pytest.approx(np.sqrt((0.03 ** 2 + 0.04 ** 2) / 2))
+    assert errors["g"] == pytest.approx(errors["e_val"] / errors["e_tr"])
+    assert errors["validation_rmse_by_fold"] == pytest.approx([0.03, 0.04])

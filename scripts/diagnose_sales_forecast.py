@@ -58,6 +58,7 @@ GUARD_RTOL = 1e-9
 DECISION_DATE = "2026-12-06"
 FINAL_LABEL = "overfitting leve (de varianza)"
 G_EXPECTED_RANGE = (1.09, 1.33)  # sección 9: brecha esperable sin sobreajuste con n = 36–60 y p ≈ 5–10
+ACTION_MIN_WINS = 4  # sección 11: al menos 4 de 5 folds (también en la versión cruzada, aclaración 13.3)
 SEEDS = tuple(range(10))
 METRIC_COLUMNS = ("rmse_z", "mae_z", "bias_z", "rmse_usd", "mae_usd", "bias_usd",
                   "rmse_pct_of_mean", "mae_pct_of_mean", "bias_pct_of_mean")
@@ -299,6 +300,55 @@ def _plot(panel: pd.DataFrame, extension: pd.DataFrame, floor: dict, dummy: floa
     plt.close(fig)
 
 
+def _version(name: str, removed, predictions: pd.DataFrame, base: dict) -> dict:
+    """Una variante de la acción frente al modelo congelado en los mismos folds (sección 11)."""
+    errors = ev.fit_errors(predictions)
+    check = ev.action_check(base["validation_rmse_by_fold"], errors["validation_rmse_by_fold"],
+                            min_wins=ACTION_MIN_WINS, signature_moved=bool(errors["g"] < base["g"]))
+    return {"version": name, "removed": removed, **errors, "signature": "la brecha G baja (overfitting)",
+            "g_base": base["g"], "g_drops": bool(errors["g"] < base["g"]), "check": check}
+
+
+def _action_test(X: pd.DataFrame, y: pd.Series, folds: list, predictions: pd.DataFrame, importance: pd.DataFrame,
+                 harmful: tuple[str, ...], action: str, e_val: float, e_tr: float) -> dict:
+    """Prueba de la acción del mapeo (quitar H), solo con train y sin tocar el modelo de producción:
+    la versión de la sección 11 (H de los 5 folds) y la cruzada de la aclaración 13.3 (H_k de los otros
+    cuatro folds, en al menos 3). Decide la cruzada."""
+    if action != "drop_harmful_features":
+        raise SystemExit(f"la fila del mapeo es {action!r}: este script solo prueba «quitar H»")
+    base = ev.fit_errors(predictions)
+    if not (math.isclose(base["e_val"], e_val, rel_tol=GUARD_RTOL)
+            and math.isclose(base["e_tr"], e_tr, rel_tol=GUARD_RTOL)):
+        raise SystemExit("fit_errors no reproduce E_val y E_tr de la validación cruzada: PARA")
+    _, section_11 = ev.cross_validate_without(frozen_model, X, y, folds, {fold.number: harmful for fold in folds})
+    cross_h = ev.cross_harmful_features(importance)
+    _, cross = ev.cross_validate_without(frozen_model, X, y, folds, cross_h)
+    section_11_result = _version("sección 11 (H de los 5 folds; circular: H se eligió mirando esos mismos bloques)",
+                                 list(harmful), section_11, base)
+    cross_result = _version(f"cruzada (H_k: importancia negativa en ≥ {ev.CROSS_MIN_FOLDS} de los otros 4 folds)",
+                            {str(fold): list(features) for fold, features in cross_h.items()}, cross, base)
+    accepted = cross_result["check"]["accepted"]
+    return {
+        "action": action,
+        "decided_by": "sección 11 y aclaración 13.3 (el usuario, después de ver los resultados); decide la versión "
+                      "cruzada",
+        "date": DECISION_DATE,
+        "base": {"e_val": base["e_val"], "e_tr": base["e_tr"], "g": base["g"],
+                 "validation_rmse_by_fold": base["validation_rmse_by_fold"]},
+        "section_11": section_11_result,
+        "cross": cross_result,
+        "accepted": accepted,
+        "verdict": "la acción mejora el ajuste" if accepted else "la acción medida no mejora el ajuste",
+        "applied_to_production": False,
+        "limitations": [
+            f"{ACTION_MIN_WINS} de {len(folds)} folds es una prueba débil (p ≈ 0,19 unilateral con una prueba del "
+            "signo).",
+            "H_k de un fold temprano sale de la importancia medida en los bloques de folds posteriores, cuyos modelos "
+            "entrenaron con el bloque de validación de k: ese bloque no puntúa la selección, pero no es «solo pasado».",
+        ],
+    }
+
+
 def main() -> int:
     summary = json.loads(TRAINING_SUMMARY.read_text(encoding="utf-8"))
     train, _ = sf.split_train_test(sf.load_sales(DATASET))  # el test se descarta aquí
@@ -405,6 +455,8 @@ def main() -> int:
     stability = _stability(model_metrics, dummy_metrics, persistence_metrics, predictions, revenue, panel)
     stability["seeds"] = _seeds(X, y, revenue, folds)
 
+    # 6. Prueba de la acción (sección 11 y aclaración 13.3), sin aplicarla al modelo de producción.
+    action_test = _action_test(X, y, folds, predictions, importance, harmful, action, e_val, e_tr)
 
     result = {
         "description": "Diagnóstico del ajuste del modelo de predicción de ventas (solo train, predicción de un paso). "
@@ -455,7 +507,9 @@ def main() -> int:
         },
         "corrective_action_row": {"label": diagnosis["label"], "final_label": FINAL_LABEL,
                                   "lag24_signal": lag24["signal"],
-                                  "harmful_features": list(harmful), "action": action, "tested": False},
+                                  "harmful_features": list(harmful), "action": action, "tested": True,
+                                  "accepted": action_test["accepted"]},
+        "action_test": action_test,
     }
     DIAGNOSIS.write_text(json.dumps(_clean(result), indent=2, ensure_ascii=False, allow_nan=False) + "\n",
                          encoding="utf-8", newline="\n")
@@ -467,6 +521,12 @@ def main() -> int:
     print(f"(a) r = {lag24['pooled_r']:+.3f} (umbral {lag24['threshold']:.3f}, mismo signo en "
           f"{lag24['same_sign_folds']} folds) → señal {lag24['signal']} · (b) dañinas {list(harmful)} · "
           f"acción de la tabla: {action}")
+    for key in ("section_11", "cross"):
+        version, check = action_test[key], action_test[key]["check"]
+        print(f"Acción {key}: E_val {version['e_val']:.4f} · G {version['g']:.3f} (base {version['g_base']:.3f}) · "
+              f"gana {check['wins']}/{check['folds']} · mejora media {check['mean_gain']:+.5f} (EE {check['se']:.5f}) "
+              f"→ aceptada {check['accepted']}")
+    print(f"Veredicto (versión cruzada): {action_test['verdict']}")
     print(f"Escrito: {DIAGNOSIS.relative_to(ROOT).as_posix()} y {FIGURE.relative_to(ROOT).as_posix()}")
     return 0
 
