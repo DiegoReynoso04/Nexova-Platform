@@ -1,0 +1,58 @@
+# Tests del modelo de predicción de ventas y de su evaluación técnica (entorno uv de la raíz).
+# Solo estos dos archivos: el resto del monorepo no tiene CI todavía (ver AGENTS.md §4).
+# Excepción a la regla de carpetas (CI/CD en infra/): GitHub solo lee los workflows de .github/workflows/.
+name: sales-forecast-tests
+
+on:
+  push:
+    branches: [feature/regression-model-eval]
+    paths:
+      - "data/forecasting/**"
+      - "data/raw/nexova_sales.csv"
+      - "tests/pipelines/conftest.py"
+      - "tests/pipelines/test_sales_forecast*.py"
+      - "pyproject.toml"
+      - "uv.lock"
+      - ".github/workflows/sales-forecast-tests.yml"
+  pull_request:
+    branches: [main]
+    paths:
+      - "data/forecasting/**"
+      - "data/raw/nexova_sales.csv"
+      - "tests/pipelines/conftest.py"
+      - "tests/pipelines/test_sales_forecast*.py"
+      - "pyproject.toml"
+      - "uv.lock"
+      - ".github/workflows/sales-forecast-tests.yml"
+  workflow_dispatch: # para lanzarlo a mano desde la pestaña Actions
+
+permissions:
+  contents: read
+
+concurrency:
+  group: sales-forecast-tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: "0.12.21" # la misma que en local y en la imagen de la API
+          python-version: "3.14.6" # la del .venv de la raíz en local
+
+      - name: Instalar el entorno de la raíz desde uv.lock
+        run: uv sync --frozen
+
+      - name: Tests del modelo y de su evaluación
+        run: >-
+          uv run --frozen python -m pytest
+          tests/pipelines/test_sales_forecast.py
+          tests/pipelines/test_sales_forecast_evaluation.py
+          -W error

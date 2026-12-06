@@ -26,7 +26,8 @@ scope: always-active
 | `packages/` | Código compartido versionable (tipos, SDKs) |
 | `shared/` | Esquemas/plantillas/assets sueltos, no un paquete completo |
 | `docs/` | Arquitectura y decisiones transversales |
-| `infra/` | Docker, Terraform, CI/CD |
+| `infra/` | Docker, Terraform, CI/CD (salvo los workflows de GitHub Actions: ver `.github/`) |
+| `.github/` | Solo los workflows de GitHub Actions, en `.github/workflows/`: GitHub únicamente los lee ahí, así que son la excepción a `infra/` para CI/CD. Cada workflow con las acciones fijadas por SHA, `permissions: contents: read` y un filtro de rutas al subproyecto que prueba. Hoy, `sales-forecast-tests.yml` (tests del modelo de predicción de ventas y de su evaluación) |
 | `scripts/` | Automatización puntual, archivos sueltos |
 | `internal/` | CLIs y herramientas con su propio `package.json`/tests |
 | `audit/` | Solo evidencias de auditorías (hoy, la de rendimiento con Lighthouse): `before/` y `after/`, con una subcarpeta por app y por página (`<app>/<página>/<página>-<modo>.{png,json}`) y el registro de ejecuciones (`runs.md`). En `after/` va además `steps/<paso>/` (`H1`…`H4`, `S1`, `R1`, `R2`), con solo el JSON de la medición tras cada corrección (`<página>-<modo>.json`, sin capturas); la medición final completa va en `after/<app>/<página>/`, igual que el *before*. Se añade el registro de los hallazgos de las skills de agente (`skills-findings.md`, en la raíz de `audit/`). Sin código ni herramientas. El análisis y el informe (`AUDIT.md`, `REPORT.md`) van en la raíz |
