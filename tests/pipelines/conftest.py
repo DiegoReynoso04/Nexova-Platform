@@ -10,8 +10,9 @@ Los tests llaman a las tasks con `.fn`: la función de Python, sin motor, sin se
 sin base de datos y sin red. Prefect tiene que estar instalado (el venv de `data/pipelines` o la
 imagen `nexova-pipeline:dev`), porque `pipeline.py` lo importa.
 
-Esta carpeta tiene también `test_sales_forecast.py` (modelo de predicción de ventas), que corre con
-el entorno de la raíz (`uv run python -m pytest tests/pipelines/test_sales_forecast.py`). Cada
+Esta carpeta tiene también `test_sales_forecast.py` (modelo de predicción de ventas) y
+`test_sales_forecast_evaluation.py` (su evaluación técnica), que corren con el entorno de la raíz
+(`uv run python -m pytest tests/pipelines/test_sales_forecast.py`). Cada
 entorno tiene solo las dependencias de su archivo, así que aquí no se recoge el archivo cuyo entorno
 falta y la cabecera de pytest lo dice. Con Prefect instalado, `pipeline` se importa como siempre (si
 le falta otra dependencia, falla alto como antes).
@@ -40,6 +41,7 @@ HAS_FORECAST_ENV = all(importlib.util.find_spec(name) is not None for name in ("
 _NOT_COLLECTED = {
     "test_pipeline.py": (HAS_PIPELINE_ENV, "sin Prefect en este entorno; usa el venv de data/pipelines"),
     "test_sales_forecast.py": (HAS_FORECAST_ENV, "sin pandas/numpy/scikit-learn; usa `uv run` desde la raiz"),
+    "test_sales_forecast_evaluation.py": (HAS_FORECAST_ENV, "sin pandas/numpy/scikit-learn; usa `uv run` desde la raiz"),
 }
 collect_ignore = [name for name, (available, _) in _NOT_COLLECTED.items() if not available]
 

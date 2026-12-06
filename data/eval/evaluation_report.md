@@ -80,7 +80,7 @@ Coste: con bloques de 12 meses, un agosto atípico mueve mucho el RMSE de su fol
    - **F_high = √2 · σ̂_e:** un modelo que solo conoce la tendencia y la estacionalidad.
 
    Estimadores de `σ_e`:
-   - **(i) Principal: regresión** de `log y` con un efecto por año, una pendiente dentro de cada año y un efecto por mes (8 + 8 + 11 = 27 parámetros, 69 grados de libertad): `σ̂_e = √(SSR / 69)`. Las caídas de agosto y las alzas de enero–febrero que varían de un año a otro quedan en `e`, porque no se pueden predecir.
+   - **(i) Principal: regresión** de `log y` con un efecto por año, una pendiente dentro de cada año y un efecto por mes: 8 + 8 + 11 = 27 columnas, pero las 8 pendientes suman una función del mes, que ya recogen el año y el mes, así que hay 26 parámetros identificables y 70 grados de libertad: `σ̂_e = √(SSR / 70)`. *(Corregido el 2026-12-06 al implementarlo, antes de calcular nada: decía 27 parámetros y 69 grados de libertad. El margen de la sección 9 no cambia: 1/√(2 · 70) ≈ 8,45 %.)* Las caídas de agosto y las alzas de enero–febrero que varían de un año a otro quedan en `e`, porque no se pueden predecir.
    - **(ii) Control: diferencia a 24 meses.** Si el crecimiento alterna exactamente cada año (briefing §4), `z_t − z_{t-24} = e_t − e_{t-12} − e_{t-24} + e_{t-36}` y `σ̂_e² = Var(z_t − z_{t-24}) / 4`, con los 60 meses de 2019-01..2023-12.
 
    Si (ii) se aparta de (i) en más de un 17 % (dos errores estándar relativos de (i), ver sección 9), los criterios se evalúan con los dos y el reporte dice si la etiqueta cambia. Se dan también los residuos de (i) por grupo de meses (agosto, enero–febrero y resto).
@@ -134,7 +134,7 @@ Una diferencia menor que la desviación entre folds dividida por √k (k = núme
 **Por qué esos umbrales:**
 
 - **G = 1,5.** El error dentro de muestra es optimista incluso con un ajuste correcto: para un modelo con `p` grados de libertad efectivos y `n` filas, E_val / E_tr ≈ √((n + p) / (n − p)) (Hastie, Tibshirani y Friedman, *The Elements of Statistical Learning*, §7.4). Con `n` = 36–60 y `p` ≈ 5–10, eso da 1,09–1,33: una brecha por debajo de 1,5 no indica más sobreajuste del esperable. 1,2 separa una brecha pequeña de una moderada.
-- **1,2 · F.** `σ̂_e` con 69 grados de libertad tiene un error relativo de ≈ 1/√(2 · 69) ≈ 8,5 %; dos errores estándar son ≈ 17 %. Un error dentro del 20 % del suelo no se distingue del suelo con estos datos.
+- **1,2 · F.** `σ̂_e` con 70 grados de libertad (69 hasta la corrección de la sección 6) tiene un error relativo de ≈ 1/√(2 · 70) ≈ 8,5 %; dos errores estándar son ≈ 17 %. Un error dentro del 20 % del suelo no se distingue del suelo con estos datos.
 - **0,8 · F_low.** Un error de train un 20 % por debajo del ruido que ni un modelo ideal puede predecir solo se explica memorizando ese ruido.
 - **S = 0,10.** Ganar a la media de `z` por menos de un 10 % es no haber aprendido la estructura de la serie.
 
