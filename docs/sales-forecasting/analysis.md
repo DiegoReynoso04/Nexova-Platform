@@ -6,7 +6,7 @@ Ticket «Modelo de predicción de ventas». Briefing: [`briefing.md`](./briefing
 
 **Respuesta corta:** sí. Prediciendo 24 meses seguidos (2024-01..2025-12) sin ver ningún dato real de esos meses, el error medio es de **32.645 USD/mes (MAPE 3,45 %)** y la banda P10–P90 contiene el real en **21 de 24 meses**. La ventaja frente a la regla sencilla «2023 × crecimiento medio de train» es pequeña (MAPE 3,45 % frente a 3,76 %) y **no está contrastada estadísticamente**. Lo que hace posible la predicción es la regularidad de la serie.
 
-**Evaluación técnica del ajuste** (ticket posterior, rama `feature/regression-model-eval`, solo con train): [`data/eval/evaluation_report.md`](../../data/eval/evaluation_report.md). Diagnóstico: overfitting leve de varianza, concentrado en entrenamientos cortos; con 48–60 meses de train el modelo está en la frontera de bien ajustado, y la acción correctiva del mapeo (quitar 4 features) no mejora la validación, así que el modelo congelado en `43647cf` no cambia. Recomendación: no entrenar ni reentrenar con menos de 36 meses de historia.
+**Evaluación técnica del ajuste** (ticket posterior, rama `feature/regression-model-eval`, solo con train): [`data/eval/evaluation_report.md`](../../data/eval/evaluation_report.md). Diagnóstico: overfitting leve de varianza, concentrado en entrenamientos cortos; con 48–60 meses de train el modelo está en la frontera de bien ajustado, y la acción correctiva del mapeo (quitar 4 features) no mejora la validación, así que el modelo congelado en `43647cf` no cambia. Recomendación: la curva de aprendizaje se aplana a partir de 24 meses; se recomienda un mínimo prudente de 36 meses de historia para entrenar o reentrenar.
 
 ## 1. Cronología y congelación
 

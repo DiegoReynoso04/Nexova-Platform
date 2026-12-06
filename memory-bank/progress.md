@@ -6,7 +6,7 @@ Estado vivo del proyecto. Cada entrada nueva se añade **arriba**, con fecha, y 
 
 ## 2026-12-06 — Evaluación técnica del modelo de predicción de ventas
 
-**Estado: hecho en la rama `feature/regression-model-eval`, con push y CI en verde; la PR a `main` se abre con el OK del usuario sobre su título y descripción.** Solo con train (2018-01..2023-12; el test no se lee) y sin cambiar nada del modelo congelado en `43647cf`. Reporte en `data/eval/evaluation_report.md`.
+**Estado: hecho en la rama `feature/regression-model-eval`, con push y CI en verde; PR a `main` abierta el 2026-12-06, tras el OK del usuario a su título y descripción.** Solo con train (2018-01..2023-12; el test no se lee) y sin cambiar nada del modelo congelado en `43647cf`. Reporte en `data/eval/evaluation_report.md`.
 
 - **Commits:**
   - `f7864e1`: método y criterios (secciones 9–11), antes de calcular nada;
@@ -19,7 +19,7 @@ Estado vivo del proyecto. Cada entrada nueva se añade **arriba**, con fecha, y 
   - Con 48–60 meses, el train está en el suelo de ruido y la validación dentro del 20 % del suelo, en la frontera de bien ajustado.
   - La regla literal da overfitting por un 1,3 % y depende del fold 1 (12 filas).
 - **Estabilidad:** RMSE de validación de 0,0449 ± 0,0045 con los folds 2–5 y de 0,0509 ± 0,0140 con los 5. Las semillas lo mueven ± 0,0002.
-- **Acción:** quitar H no mejora en ninguna versión, y el modelo no se cambia. Se recomienda un mínimo de 36 meses de historia para entrenar o reentrenar.
+- **Acción:** quitar H no mejora en ninguna versión, y el modelo no se cambia. La curva se aplana a partir de 24 meses; se recomienda un mínimo prudente de 36 meses de historia para entrenar o reentrenar.
 - **Decisiones posteriores a ver los números:** el usuario las tomó después de ver los resultados y van fechadas en la sección 13 del reporte (etiqueta global, etiquetas por fold, versión cruzada de la acción y precisión por tamaño). Las secciones 9 y 10 no se cambiaron.
 - **Hipótesis para un ticket futuro (sin probar):** el sesgo cambia de signo con la fase de la alternancia anual en 5 de 5 folds.
 - **Tests:** 112 con `-W error` (53 + 59), en local y en Linux.

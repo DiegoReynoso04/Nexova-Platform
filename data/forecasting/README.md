@@ -130,7 +130,7 @@ For the metrics: cases worked by hand (MSE, RMSE, MAE, MAPE, bias, R², normalis
 
 Ticket «Evaluación técnica del modelo de predicción de ventas» (branch `feature/regression-model-eval`). It answers whether the model frozen in `43647cf` underfits, overfits or is well fitted, how stable it is when the training portion changes, and which corrective action to take. **Training data only (2018-01..2023-12): the test period is not read.** Nothing in the model changes. Report, criteria (written before computing) and later decisions: [`data/eval/evaluation_report.md`](../eval/evaluation_report.md) (in Spanish).
 
-**Result:** mild variance overfitting, concentrated in short training windows (with 48–60 months, the training error sits at the noise floor and the validation error within 20 % of it); the action from the mapping table (dropping 4 features) does not improve validation, so the model is not changed. Recommendation: do not train or retrain with less than 36 months of history.
+**Result:** mild variance overfitting, concentrated in short training windows (with 48–60 months, the training error sits at the noise floor and the validation error within 20 % of it); the action from the mapping table (dropping 4 features) does not improve validation, so the model is not changed. Recommendation: the learning curve flattens from 24 months; a prudent minimum of 36 months of history is recommended for training or retraining.
 
 ![Learning curve: training and validation RMSE of z by number of training months](../eval/sales_forecasting/learning_curve.png)
 

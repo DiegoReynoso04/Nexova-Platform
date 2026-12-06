@@ -130,7 +130,7 @@ Para las métricas, casos calculados a mano (MSE, RMSE, MAE, MAPE, sesgo, R², G
 
 Ticket «Evaluación técnica del modelo de predicción de ventas» (rama `feature/regression-model-eval`). Responde si el modelo congelado en `43647cf` tiene underfitting, overfitting o está bien ajustado, cómo de estable es al cambiar la porción de train y qué acción correctiva tomar. **Solo con train (2018-01..2023-12): el test no se lee.** No cambia nada del modelo. Reporte, criterios (escritos antes de calcular) y decisiones posteriores: [`data/eval/evaluation_report.md`](../eval/evaluation_report.md).
 
-**Resultado:** overfitting leve de varianza, concentrado en entrenamientos cortos (con 48–60 meses, el error de train está en el suelo de ruido y el de validación dentro del 20 % del suelo); la acción del mapeo (quitar 4 features) no mejora la validación y el modelo no se cambia. Recomendación: no entrenar ni reentrenar con menos de 36 meses de historia.
+**Resultado:** overfitting leve de varianza, concentrado en entrenamientos cortos (con 48–60 meses, el error de train está en el suelo de ruido y el de validación dentro del 20 % del suelo); la acción del mapeo (quitar 4 features) no mejora la validación y el modelo no se cambia. Recomendación: la curva de aprendizaje se aplana a partir de 24 meses; se recomienda un mínimo prudente de 36 meses de historia para entrenar o reentrenar.
 
 ![Curva de aprendizaje: RMSE de z en train y validación según los meses de entrenamiento](../eval/sales_forecasting/learning_curve.png)
 

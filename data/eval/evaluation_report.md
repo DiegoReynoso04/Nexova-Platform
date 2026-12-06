@@ -8,7 +8,7 @@ Ticket «Evaluación técnica del modelo de predicción de ventas», rama `featu
 
 1. **¿Underfitting, overfitting o bien ajustado? — Overfitting leve de varianza, concentrado en entrenamientos cortos:** con 48–60 meses el train está en el suelo de ruido (0,0309–0,0316 frente a F_low = 0,0305) y la validación dentro del 20 % del suelo (0,0461–0,0479 frente a 0,0517), en la frontera de bien ajustado; la regla literal da overfitting por un 1,3 % (E_val = 0,0524 frente a 0,0517) y depende del fold 1, que entrena con 12 meses (secciones 13.1 y 13.4).
 2. **¿Qué tan estable es el desempeño si cambia la porción de datos de entrenamiento? — RMSE de validación de 0,0449 ± 0,0045 (CV 10 %) con los folds 2–5 y de 0,0509 ± 0,0140 (CV 28 %) con los 5:** las semillas 0–9 lo mueven ± 0,0002, así que la variación viene de los datos (el fold 1 y la fase de la alternancia anual, 0,0572 en años altos frente a 0,0415 en bajos), no del bosque (sección 8 y `fit_diagnosis.json`, `stability`).
-3. **Si hay un problema, ¿cuál es la acción correctiva específica? — La acción del mapeo (quitar H) no mejora en ninguna versión (la cruzada gana en 1 de 5 folds, con una mejora media de −0,0008), así que no se cambia el modelo;** la recomendación concreta sale de la curva: no entrenar ni reentrenar con menos de 36 meses de historia, porque con 12 y 18 meses la validación empeora un 47 % y un 22 % frente a 36 (secciones 13.3 y 13.4).
+3. **Si hay un problema, ¿cuál es la acción correctiva específica? — La acción del mapeo (quitar H) no mejora en ninguna versión (la cruzada gana en 1 de 5 folds, con una mejora media de −0,0008), así que no se cambia el modelo;** la recomendación concreta sale de la curva: la curva se aplana a partir de 24 meses (con 12 y 18 meses la validación empeora un 47 % y un 22 % frente a 36), y se recomienda un mínimo prudente de 36 meses de historia para entrenar o reentrenar (secciones 13.3 y 13.4).
 
 ---
 
@@ -270,7 +270,7 @@ Las filas de 48 y 60 usan menos bloques que las de 12–36 y no son del todo com
 
 **Lectura anterior, incompleta.** En 13.1 se leyó «E_tr < F_low ⇒ memoriza ruido» sin matizar el tamaño: es cierto para los folds de 36 filas o menos, que pesan en la media de los 5 folds, pero no con 48–60.
 
-**Recomendación que sale de la curva:** no entrenar ni reentrenar con menos de 36 meses de historia; con 12 y 18 la validación empeora un 47 % y un 22 % frente a 36. Entre 24 y 36 la diferencia (3–4 %) es menor que la desviación entre folds, así que 36 es el mínimo prudente, no un punto donde la curva cambie de forma.
+**Recomendación que sale de la curva:** la curva se aplana a partir de 24 meses; se recomienda un mínimo prudente de 36 meses de historia para entrenar o reentrenar. Con 12 y 18 meses la validación empeora un 47 % y un 22 % frente a 36; entre 24 y 36 la diferencia (3–4 %) es menor que la desviación entre folds, y 36 deja margen sobre el punto en que se aplana.
 
 ### 13.5 Observación para un ticket futuro: el sesgo alterna con la fase (sin probar)
 
