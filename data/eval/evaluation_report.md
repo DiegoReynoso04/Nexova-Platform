@@ -2,7 +2,7 @@
 
 Ticket «Evaluación técnica del modelo de predicción de ventas», rama `feature/regression-model-eval`. Modelo evaluado: el congelado en el commit `43647cf` (PR #41), sin cambios. Briefing: [`docs/sales-forecasting/briefing.md`](../../docs/sales-forecasting/briefing.md). Modelo y decisiones: [`docs/sales-forecasting/analysis.md`](../../docs/sales-forecasting/analysis.md).
 
-> **Estado de este documento:** en este commit solo están el método y los **criterios de diagnóstico, escritos antes de calcular la validación cruzada y las curvas** (igual que el modelo se congeló antes de evaluar el test). No contiene ningún resultado nuevo. Las respuestas y la evidencia se añaden en un commit posterior, sin tocar los criterios; si alguno cambiara, se señalará como cambio posterior.
+> **Estado de este documento:** el método y los **criterios de diagnóstico (secciones 9 y 10) se escribieron antes de calcular la validación cruzada y las curvas** (commit `f7864e1`, igual que el modelo se congeló antes de evaluar el test) y no se han cambiado. Los resultados están en `sales_forecasting/fit_diagnosis.json` y `sales_forecasting/learning_curve.png`; dos casos que los criterios no previeron se resolvieron después de ver los números, en la sección 13, fechada. Las respuestas a las tres preguntas siguen pendientes.
 
 ## Respuestas a las tres preguntas del ticket
 
@@ -177,3 +177,42 @@ En la zona intermedia vale la fila de la etiqueta que asigne la regla 4. `z_lag_
 | Script (capa fina; importa `make_pipeline` de `scripts/train_sales_forecast.py`) | `scripts/diagnose_sales_forecast.py` |
 | Resultados y curva | `data/eval/sales_forecasting/fit_diagnosis.json` y `learning_curve.png` |
 | Tests (orden cronológico de los folds, fuga, escalado, ventanas de la curva, suelo con una serie sintética) | `tests/pipelines/test_sales_forecast_evaluation.py` |
+
+## 13. Aclaraciones posteriores a los resultados (2026-12-06)
+
+> Decididas por el autor del ticket **después de ver los números**, no antes. Las secciones 9 y 10 no se cambian: esta sección dice cómo se resuelven dos casos que no previeron. Las cifras salen de `sales_forecasting/fit_diagnosis.json` (claves `final_label`, `diagnosis` y `diagnosis_by_fold`); aquí van redondeadas.
+
+### 13.1 Etiqueta global: «overfitting leve (de varianza)»
+
+**Qué dieron las reglas, al pie de la letra.** Con los 5 folds se cumple la regla 2: E_val = 0,0524 > 1,2 · F_high = 0,0517 y G = 2,10 ≥ 1,5. Pero la confirmación con la curva que pide esa misma regla **no se cumple**: entre `n` = 30 y `n` = 36 la validación baja 0,0015 (de 0,0491 a 0,0476), menos que la desviación entre folds en `n` = 36 (0,0067), y la brecha no se cierra (train pasa de 0,0281 a 0,0283). Una curva plana es la confirmación de la regla 1, y la regla 4 diría «underfitting».
+
+**Decisión.** La etiqueta global es **overfitting leve (de varianza)**. **No se aplica la regla 4**: su «curva plana → underfitting» contradice la definición del ticket (underfitting es fallar incluso en train), y aquí el error de train está *por debajo* del suelo de ruido: E_tr = 0,0250 con los 5 folds y 0,0280 con los folds 2–5, ambos menores que F_low = 0,0305.
+
+**Evidencia:**
+
+- **Memoriza ruido:** E_tr < F_low (0,0250 y 0,0280 frente a 0,0305). Ningún modelo debería bajar del ruido que no se puede predecir sin haber aprendido parte de él.
+- **Brecha por encima de la esperable:** G = 2,10 (5 folds) y 1,61 (folds 2–5), por encima del 1,09–1,33 que da un ajuste correcto con estos tamaños (sección 9).
+- **Features que restan:** las cuatro de H (`z_lag_1`, `z_roll_mean_3`, `z_roll_std_12`, `month_cos`) tienen importancia por permutación negativa en validación en al menos 4 de los 5 folds (medida (b) de la sección 10).
+- **La curva plana con brecha persistente** dice que más datos no lo corrigen *en este rango* de tamaños; no indica sesgo, porque el train no falla.
+
+**Por qué «leve» y por qué está en la frontera:**
+
+- La regla 2 se cumple por un **1,3 %** (0,0524 frente al límite 0,0517).
+- Ese margen **depende del fold 1**, el que entrena con 12 filas: con los folds 2–5, E_val = 0,0450 queda **por debajo** del límite, y la regla 2 no se cumpliría.
+- La confirmación con la curva que la regla 2 pedía **no se cumplió** (`rule_2_curve_confirmation_met: false`).
+
+La etiqueta queda, por tanto, **en la frontera entre «bien ajustado» y «overfitting leve»**: la brecha y el error de train bajo el suelo inclinan hacia el overfitting, y el margen sobre el límite es pequeño y depende de un solo fold.
+
+### 13.2 Etiquetas por fold: no se fuerzan
+
+Por fold se dan los números y la regla que se cumple, sin etiqueta (en el JSON, `label: null`): con un solo bloque de 12 meses, la confirmación con la curva no se puede aplicar fold a fold.
+
+| Fold | Validación | E_val | E_tr | D | G | S | Regla que se cumple | E_tr < F_low |
+|---|---|---|---|---|---|---|---|---|
+| 1 | 2019 | 0,0750 | 0,0128 | 0,0724 | 5,85 | −0,036 | 1 (S < 0,10) | sí |
+| 2 | 2020 | 0,0440 | 0,0236 | 0,0526 | 1,87 | 0,163 | 4 (ninguna de las tres) | sí |
+| 3 | 2021 | 0,0487 | 0,0262 | 0,0627 | 1,86 | 0,224 | 4 (ninguna de las tres) | sí |
+| 4 | 2022 | 0,0389 | 0,0307 | 0,0531 | 1,27 | 0,268 | 3 | no |
+| 5 | 2023 | 0,0479 | 0,0316 | 0,0573 | 1,51 | 0,164 | 4 (ninguna de las tres) | no |
+
+**Fold 1:** S < 0,10 (regla 1) convive con E_tr = 0,0128, muy por debajo de F_low = 0,0305: con 12 filas, el modelo memoriza y no generaliza. No es underfitting en el sentido del ticket.
