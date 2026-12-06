@@ -4,9 +4,33 @@ Estado vivo del proyecto. Cada entrada nueva se añade **arriba**, con fecha, y 
 
 ---
 
+## 2026-12-06 — Evaluación técnica del modelo de predicción de ventas
+
+**Estado: hecho en la rama `feature/regression-model-eval`, con push y CI en verde; PR a `main` abierta el 2026-12-06, tras el OK del usuario a su título y descripción.** Solo con train (2018-01..2023-12; el test no se lee) y sin cambiar nada del modelo congelado en `43647cf`. Reporte en `data/eval/evaluation_report.md`.
+
+- **Commits:**
+  - `f7864e1`: método y criterios (secciones 9–11), antes de calcular nada;
+  - `0e656b4`: `data/forecasting/sales_forecast_evaluation.py` y 49 tests, primero en rojo y comprobados con mutantes (folds barajados, ventana sin `shift(1)`, scaler global, curva con las filas más antiguas);
+  - `44a5bb1`: CI en `.github/workflows/sales-forecast-tests.yml`, con la excepción a `infra/` en `.agents/rules/monorepo-structure.md`;
+  - `f341075`: `scripts/diagnose_sales_forecast.py`, `fit_diagnosis.json` y `learning_curve.png`, reproducibles byte a byte;
+  - `e4ad6ff`: prueba de la acción, en versión circular y cruzada;
+  - el cierre: respuestas, documentación y este banco de memoria.
+- **Diagnóstico:** overfitting leve de varianza, concentrado en entrenamientos cortos.
+  - Con 48–60 meses, el train está en el suelo de ruido y la validación dentro del 20 % del suelo, en la frontera de bien ajustado.
+  - La regla literal da overfitting por un 1,3 % y depende del fold 1 (12 filas).
+- **Estabilidad:** RMSE de validación de 0,0449 ± 0,0045 con los folds 2–5 y de 0,0509 ± 0,0140 con los 5. Las semillas lo mueven ± 0,0002.
+- **Acción:** quitar H no mejora en ninguna versión, y el modelo no se cambia. La curva se aplana a partir de 24 meses; se recomienda un mínimo prudente de 36 meses de historia para entrenar o reentrenar.
+- **Decisiones posteriores a ver los números:** el usuario las tomó después de ver los resultados y van fechadas en la sección 13 del reporte (etiqueta global, etiquetas por fold, versión cruzada de la acción y precisión por tamaño). Las secciones 9 y 10 no se cambiaron.
+- **Hipótesis para un ticket futuro (sin probar):** el sesgo cambia de signo con la fase de la alternancia anual en 5 de 5 folds.
+- **Tests:** 112 con `-W error` (53 + 59), en local y en Linux.
+- **CI:** los runs 47661342288, 47664037601 (lanzado a mano, porque el filtro de rutas no cubre `scripts/` ni `data/eval/`) y 47665298659, más el del cierre.
+- **Sin cambios de negocio:** `projectbrief.md` no se toca.
+
+---
+
 ## 2026-12-02 — Modelo de predicción de ventas: modelo, evaluación del test, gráfico y documentación
 
-**Estado: hecho en la rama `feature/sales-forecast-model` (7 commits sobre `ecf71a5`), sin push ni PR (la PR es el paso siguiente, con el OK del usuario).** Estudio de viabilidad para Finanzas (briefing en `docs/sales-forecasting/briefing.md`); análisis completo en `docs/sales-forecasting/analysis.md`.
+**Estado: hecho en la rama `feature/sales-forecast-model` (7 commits sobre `ecf71a5`); integrado en `main` con la PR #41, merge `499ccdb`, 2026-12-02.** *Corregido el 2026-12-06: antes decía «sin push ni PR (la PR es el paso siguiente, con el OK del usuario)».* Estudio de viabilidad para Finanzas (briefing en `docs/sales-forecasting/briefing.md`); análisis completo en `docs/sales-forecasting/analysis.md`.
 
 - **Entorno:** proyecto uv virtual en la raíz (`pyproject.toml` + `uv.lock`: pandas, numpy, scikit-learn, matplotlib; pytest solo de desarrollo; autorizadas el 2026-12-01, XGBoost no). No cambia los locks de `data/pipelines` ni de `services/api`.
 - **Código:** `data/forecasting/sales_forecasting.py` (carga y validación con política de nulos por columna, split 96/24 meses, target `log(y_t/y_{t-12})`, features causales, predicción recursiva, backtest, banda, referencias y métricas, todo puro); capas finas `scripts/train_sales_forecast.py`, `scripts/evaluate_sales_forecast.py` y `scripts/plot_sales_forecast.py`; salidas versionadas en `data/eval/sales_forecasting/` (`predictions.csv`, `training_summary.json`, `metrics.json`, `forecast_test.png`; sin `.joblib`).
