@@ -125,3 +125,26 @@ El gráfico es reproducible (backend Agg y PNG sin metadatos variables: dos ejec
 Para el modelo, con un bosque pequeño y fijo: corromper el test (×1000 o nulos) no cambia ni la predicción recursiva ni las dos bandas; la predicción no lee ningún valor real posterior a 2023-12; el backtest solo usa meses de train; la banda no se estrecha con el horizonte; dos ejecuciones dan predicciones idénticas. Mutantes: una recursión que lee el valor real del test hace fallar 5 tests, y una banda sin el ajuste monótono hace fallar el de la banda.
 
 Para las métricas, casos calculados a mano (MSE, RMSE, MAE, MAPE, sesgo, R², Gini normalizado y PSI), Gini 1 con el orden perfecto y −1 con el inverso, desempate del Gini por fecha sea cual sea el orden de las filas, PSI 0 de una distribución consigo misma y bins abiertos por los extremos; las referencias no cambian al corromper el test. Mutantes: invertir el desempate del Gini y cambiar el ε de los bins vacíos del PSI hacen fallar un test cada uno.
+
+## Evaluación técnica del ajuste: `sales_forecast_evaluation.py`
+
+Ticket «Evaluación técnica del modelo de predicción de ventas» (rama `feature/regression-model-eval`). Responde si el modelo congelado en `43647cf` tiene underfitting, overfitting o está bien ajustado, cómo de estable es al cambiar la porción de train y qué acción correctiva tomar. **Solo con train (2018-01..2023-12): el test no se lee.** No cambia nada del modelo. Reporte, criterios (escritos antes de calcular) y decisiones posteriores: [`data/eval/evaluation_report.md`](../eval/evaluation_report.md).
+
+**Resultado:** overfitting leve de varianza, concentrado en entrenamientos cortos (con 48–60 meses, el error de train está en el suelo de ruido y el de validación dentro del 20 % del suelo); la acción del mapeo (quitar 4 features) no mejora la validación y el modelo no se cambia. Recomendación: no entrenar ni reentrenar con menos de 36 meses de historia.
+
+![Curva de aprendizaje: RMSE de z en train y validación según los meses de entrenamiento](../eval/sales_forecasting/learning_curve.png)
+
+| Pieza | Dónde |
+|---|---|
+| Lógica pura: folds por año natural (`TimeSeriesSplit(5, test_size=12)`), validación cruzada de un paso, curva de aprendizaje con ventanas inmediatamente anteriores a la validación, suelo de ruido, referencias (Dummy y persistencia), medidas de los residuos, reglas de diagnóstico y prueba de la acción (versión circular y cruzada). Recibe una función que crea el modelo sin ajustar | `data/forecasting/sales_forecast_evaluation.py` |
+| Script, capa fina: comprueba que reproduce los folds 2–5 del grid antes de calcular, y escribe el JSON y la curva | `scripts/diagnose_sales_forecast.py` |
+| Tests (orden cronológico de los folds, fuga, escalado dentro del fold, ventanas de la curva, suelo con una serie sintética, reglas, versión cruzada de la acción) | `tests/pipelines/test_sales_forecast_evaluation.py` (59) |
+| Salidas: `fit_diagnosis.json` (sin redondear) y `learning_curve.png` | `data/eval/sales_forecasting/` |
+| CI: los dos archivos de tests en Linux, en cada push a la rama y en las PR a `main` que tocan el modelo | `.github/workflows/sales-forecast-tests.yml` |
+
+```bash
+uv run python -m pytest tests/pipelines/test_sales_forecast.py tests/pipelines/test_sales_forecast_evaluation.py -W error  # 112 tests
+uv run python scripts/diagnose_sales_forecast.py  # ≈ 1,5 min; fit_diagnosis.json y learning_curve.png
+```
+
+Dos ejecuciones del script dan los dos archivos idénticos byte a byte (`n_jobs=1`, semillas fijas, PNG sin metadatos variables).

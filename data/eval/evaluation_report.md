@@ -2,15 +2,13 @@
 
 Ticket «Evaluación técnica del modelo de predicción de ventas», rama `feature/regression-model-eval`. Modelo evaluado: el congelado en el commit `43647cf` (PR #41), sin cambios. Briefing: [`docs/sales-forecasting/briefing.md`](../../docs/sales-forecasting/briefing.md). Modelo y decisiones: [`docs/sales-forecasting/analysis.md`](../../docs/sales-forecasting/analysis.md).
 
-> **Estado de este documento:** el método y los **criterios de diagnóstico (secciones 9 y 10) se escribieron antes de calcular la validación cruzada y las curvas** (commit `f7864e1`, igual que el modelo se congeló antes de evaluar el test) y no se han cambiado. Los resultados están en `sales_forecasting/fit_diagnosis.json` y `sales_forecasting/learning_curve.png`; dos casos que los criterios no previeron y la versión cruzada de la prueba de la acción se decidieron después de ver los números, en la sección 13, fechada. Las respuestas a las tres preguntas siguen pendientes.
+> **Estado de este documento:** el método y los **criterios de diagnóstico (secciones 9 y 10) se escribieron antes de calcular la validación cruzada y las curvas** (commit `f7864e1`, igual que el modelo se congeló antes de evaluar el test) y no se han cambiado. Los resultados están en `sales_forecasting/fit_diagnosis.json` y `sales_forecasting/learning_curve.png`; dos casos que los criterios no previeron, la versión cruzada de la prueba de la acción y la lectura de la curva por tamaño se decidieron después de ver los números, en la sección 13, fechada. Las respuestas de arriba se apoyan en esa sección.
 
 ## Respuestas a las tres preguntas del ticket
 
-*Pendiente: se rellenan después de calcular, una frase por pregunta con su etiqueta y su número clave.*
-
-1. ¿Underfitting, overfitting o bien ajustado? — pendiente.
-2. ¿Qué tan estable es el desempeño si cambia la porción de datos de entrenamiento? — pendiente.
-3. Si hay un problema, ¿cuál es la acción correctiva específica? — pendiente.
+1. **¿Underfitting, overfitting o bien ajustado? — Overfitting leve de varianza, concentrado en entrenamientos cortos:** con 48–60 meses el train está en el suelo de ruido (0,0309–0,0316 frente a F_low = 0,0305) y la validación dentro del 20 % del suelo (0,0461–0,0479 frente a 0,0517), en la frontera de bien ajustado; la regla literal da overfitting por un 1,3 % (E_val = 0,0524 frente a 0,0517) y depende del fold 1, que entrena con 12 meses (secciones 13.1 y 13.4).
+2. **¿Qué tan estable es el desempeño si cambia la porción de datos de entrenamiento? — RMSE de validación de 0,0449 ± 0,0045 (CV 10 %) con los folds 2–5 y de 0,0509 ± 0,0140 (CV 28 %) con los 5:** las semillas 0–9 lo mueven ± 0,0002, así que la variación viene de los datos (el fold 1 y la fase de la alternancia anual, 0,0572 en años altos frente a 0,0415 en bajos), no del bosque (sección 8 y `fit_diagnosis.json`, `stability`).
+3. **Si hay un problema, ¿cuál es la acción correctiva específica? — La acción del mapeo (quitar H) no mejora en ninguna versión (la cruzada gana en 1 de 5 folds, con una mejora media de −0,0008), así que no se cambia el modelo;** la recomendación concreta sale de la curva: no entrenar ni reentrenar con menos de 36 meses de historia, porque con 12 y 18 meses la validación empeora un 47 % y un 22 % frente a 36 (secciones 13.3 y 13.4).
 
 ---
 
@@ -190,7 +188,7 @@ En la zona intermedia vale la fila de la etiqueta que asigne la regla 4. `z_lag_
 
 **Evidencia:**
 
-- **Memoriza ruido:** E_tr < F_low (0,0250 y 0,0280 frente a 0,0305). Ningún modelo debería bajar del ruido que no se puede predecir sin haber aprendido parte de él.
+- **Memoriza ruido:** E_tr < F_low (0,0250 y 0,0280 frente a 0,0305). Ningún modelo debería bajar del ruido que no se puede predecir sin haber aprendido parte de él. *(Lectura incompleta, sin matizar el tamaño de entrenamiento: ver 13.4.)*
 - **Brecha por encima de la esperable:** G = 2,10 (5 folds) y 1,61 (folds 2–5), por encima del 1,09–1,33 que da un ajuste correcto con estos tamaños (sección 9).
 - **Features que restan:** las cuatro de H (`z_lag_1`, `z_roll_mean_3`, `z_roll_std_12`, `month_cos`) tienen importancia por permutación negativa en validación en al menos 4 de los 5 folds (medida (b) de la sección 10).
 - **La curva plana con brecha persistente** dice que más datos no lo corrigen *en este rango* de tamaños; no indica sesgo, porque el train no falla.
@@ -251,3 +249,53 @@ Notas:
 - H_k tiene **6 features en cada fold**, frente a las 4 de H: «al menos 3 de 4» es un umbral más laxo que «al menos 4 de 5». Las 4 de H están en todos los H_k; el resto varía por fold (`fit_diagnosis.json`, `action_test.cross.removed`).
 - 4 de 5 folds es una prueba débil (p ≈ 0,19 unilateral con una prueba del signo).
 - H_k de un fold temprano sale de la importancia medida en los bloques de folds posteriores, cuyos modelos entrenaron con el bloque de validación de k: ese bloque no puntúa la selección, pero tampoco es «solo pasado».
+
+### 13.4 Precisión posterior: la curva por tamaño de entrenamiento (2026-12-06)
+
+Las medias E_tr y G de 13.1 mezclan folds que entrenan con 12, 24, 36, 48 y 60 filas. La curva de aprendizaje (`learning_curve` en `fit_diagnosis.json`, sin recalcular nada) las separa por tamaño `n`:
+
+| `n` (meses) | Bloques de validación | Validación (media ± desv.) | Train (media ± desv.) | G = val / train | Validación frente a `n` = 36 | Train frente a F_low = 0,0305 | Validación frente a 1,2 · F_high = 0,0517 |
+|---|---|---|---|---|---|---|---|
+| 12 | 2021–2023 | 0,0701 ± 0,0091 | 0,0210 ± 0,0021 | 3,34 | +47,4 % | por debajo | por encima |
+| 18 | 2021–2023 | 0,0580 ± 0,0063 | 0,0243 ± 0,0034 | 2,39 | +22,0 % | por debajo | por encima |
+| 24 | 2021–2023 | 0,0494 ± 0,0051 | 0,0260 ± 0,0017 | 1,90 | +3,7 % | por debajo | dentro |
+| 30 | 2021–2023 | 0,0491 ± 0,0083 | 0,0281 ± 0,0034 | 1,75 | +3,2 % | por debajo | dentro |
+| 36 | 2021–2023 | 0,0476 ± 0,0067 | 0,0283 ± 0,0024 | 1,68 | — | por debajo | dentro |
+| 48 | 2022–2023 (2 folds) | 0,0461 ± 0,0103 | 0,0309 ± 0,0003 | 1,49 | −3,1 % | en el suelo | dentro |
+| 60 | 2023 (1 fold) | 0,0479 | 0,0316 | 1,51 | +0,6 % | en el suelo | dentro |
+
+Las filas de 48 y 60 usan menos bloques que las de 12–36 y no son del todo comparables con ellas. En los mismos bloques, al pasar de 36 a 48 y 60 meses: en 2023 (fold 5), la validación va de 0,0536 a 0,0534 y 0,0479 y el train, de 0,0278 a 0,0310 y 0,0316; en 2022 (fold 4), la validación va de 0,0405 a 0,0389 y el train, de 0,0310 a 0,0307.
+
+**Precisión a la etiqueta (decisión 1, que se mantiene):** el exceso de varianza se concentra en los entrenamientos cortos. En media, E_tr queda por debajo de F_low solo con 36 filas o menos; con 48–60 está en el suelo. La brecha se cierra al crecer `n` (G de 3,34 con 12 meses a 1,49–1,51 con 48–60), aunque no baja al 1,09–1,33 esperable sin sobreajuste. Al tamaño de producción (72 meses, más que cualquier fold), el modelo está **en la frontera de bien ajustado**. Que quitar H no mejore (13.3) es coherente con esto: el sobreajuste que queda no viene de unas features concretas, sino de entrenar con poca historia.
+
+**Lectura anterior, incompleta.** En 13.1 se leyó «E_tr < F_low ⇒ memoriza ruido» sin matizar el tamaño: es cierto para los folds de 36 filas o menos, que pesan en la media de los 5 folds, pero no con 48–60.
+
+**Recomendación que sale de la curva:** no entrenar ni reentrenar con menos de 36 meses de historia; con 12 y 18 la validación empeora un 47 % y un 22 % frente a 36. Entre 24 y 36 la diferencia (3–4 %) es menor que la desviación entre folds, así que 36 es el mínimo prudente, no un punto donde la curva cambie de forma.
+
+### 13.5 Observación para un ticket futuro: el sesgo alterna con la fase (sin probar)
+
+El sesgo con signo de la validación cambia de signo con la fase de la alternancia anual en 5 de 5 folds: el modelo se queda corto en los años altos y se pasa en los bajos.
+
+| Fold | Validación | Fase | Sesgo de `z` | Sesgo en USD (% del ingreso medio) |
+|---|---|---|---|---|
+| 1 | 2019 | alta | −0,0598 | −5,89 % |
+| 2 | 2020 | baja | +0,0063 | +0,60 % |
+| 3 | 2021 | alta | −0,0185 | −1,65 % |
+| 4 | 2022 | baja | +0,0119 | +1,24 % |
+| 5 | 2023 | alta | −0,0100 | −1,22 % |
+
+Queda como **hipótesis** para un ticket futuro, con sus criterios escritos antes de calcular. No es una acción de este ticket y no se ha probado nada.
+
+### 13.6 RMSE frente a MAE por fold
+
+La justificación de la sección 5 no cambia. Como evidencia de si el error se concentra en pocos meses, el cociente RMSE/MAE de validación por fold (≈ 1,25 si el error fuera normal; orientativo con 12 meses):
+
+| Fold | Validación | RMSE/MAE de `z` | RMSE/MAE en USD |
+|---|---|---|---|
+| 1 | 2019 | 1,21 | 1,21 |
+| 2 | 2020 | 1,21 | 1,21 |
+| 3 | 2021 | 1,45 | 1,39 |
+| 4 | 2022 | 1,17 | 1,17 |
+| 5 | 2023 | 1,16 | 1,11 |
+
+Solo el fold 3 (2021) concentra el error en pocos meses. En los otros cuatro el error se reparte, incluido el fold 1: su error es grande, pero repartido entre muchos meses (sesgo de −0,060, sección 13.5), no unos pocos meses atípicos.

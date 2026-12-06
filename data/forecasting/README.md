@@ -125,3 +125,26 @@ The chart is reproducible (Agg backend and a PNG without variable metadata: two 
 For the model, with a small fixed forest: corrupting the test (×1000 or nulls) changes neither the recursive forecast nor either band; the forecast reads no actual value after 2023-12; the backtest uses training months only; the band does not narrow with the horizon; two runs give identical forecasts. Mutants: a recursion that reads the actual test value makes 5 tests fail, and a band without the monotone adjustment makes the band test fail.
 
 For the metrics: cases worked by hand (MSE, RMSE, MAE, MAPE, bias, R², normalised Gini and PSI), Gini 1 for the perfect order and −1 for the reverse one, Gini ties broken by date whatever the row order, PSI 0 for a distribution against itself and bins open at both ends; the baselines do not change when the test is corrupted. Mutants: reversing the Gini tie-break and changing the PSI empty-bin ε each make one test fail.
+
+## Technical fit evaluation: `sales_forecast_evaluation.py`
+
+Ticket «Evaluación técnica del modelo de predicción de ventas» (branch `feature/regression-model-eval`). It answers whether the model frozen in `43647cf` underfits, overfits or is well fitted, how stable it is when the training portion changes, and which corrective action to take. **Training data only (2018-01..2023-12): the test period is not read.** Nothing in the model changes. Report, criteria (written before computing) and later decisions: [`data/eval/evaluation_report.md`](../eval/evaluation_report.md) (in Spanish).
+
+**Result:** mild variance overfitting, concentrated in short training windows (with 48–60 months, the training error sits at the noise floor and the validation error within 20 % of it); the action from the mapping table (dropping 4 features) does not improve validation, so the model is not changed. Recommendation: do not train or retrain with less than 36 months of history.
+
+![Learning curve: training and validation RMSE of z by number of training months](../eval/sales_forecasting/learning_curve.png)
+
+| Piece | Where |
+|---|---|
+| Pure logic: calendar-year folds (`TimeSeriesSplit(5, test_size=12)`), one-step cross-validation, learning curve with the windows right before each validation block, noise floor, baselines (Dummy and persistence), residual measures, diagnosis rules and the action test (circular and cross-fold versions). It receives a function that builds the unfitted model | `data/forecasting/sales_forecast_evaluation.py` |
+| Script, thin layer: checks that it reproduces the grid's folds 2–5 before computing, then writes the JSON and the curve | `scripts/diagnose_sales_forecast.py` |
+| Tests (chronological order of the folds, leakage, scaling inside the fold, curve windows, noise floor on a synthetic series, rules, cross-fold action) | `tests/pipelines/test_sales_forecast_evaluation.py` (59) |
+| Outputs: `fit_diagnosis.json` (unrounded) and `learning_curve.png` | `data/eval/sales_forecasting/` |
+| CI: both test files on Linux, on every push to the branch and on pull requests to `main` that touch the model | `.github/workflows/sales-forecast-tests.yml` |
+
+```bash
+uv run python -m pytest tests/pipelines/test_sales_forecast.py tests/pipelines/test_sales_forecast_evaluation.py -W error  # 112 tests
+uv run python scripts/diagnose_sales_forecast.py  # ≈ 1.5 min; fit_diagnosis.json and learning_curve.png
+```
+
+Two runs of the script give both files byte for byte (`n_jobs=1`, fixed seeds, PNG without variable metadata).
