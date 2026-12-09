@@ -186,3 +186,11 @@ This is **to be verified** in Phase 1 (§2): if `--env-file` overrides the shell
   - **The API gets only `knowledge_index.py`** (C): `COPY --from=pipelines knowledge_index.py /pipelines/` and its bind mount; the two exact-set tests accept exactly those lines. `knowledge_rag.py` comes in Phase 3. Inside `api`: `embed()` gives 1024 and `knowledge_chunking` cannot be imported.
   - `setup()` computes every embedding before touching Qdrant: if the provider fails, the previous collection stays intact.
   - `tests/pipelines/test_rag.py` starts here (indexing) with the `HAS_RAG_ENV` gate in `conftest.py` and its row in `AGENTS.md`. Phase 4 extends it with the query.
+
+- **2026-12-10 (Phase 3, query):**
+  - `data/pipelines/knowledge_rag.py` with `retrieve()`, `generate_answer()` and `query()`, and the §4 C line `COPY --from=pipelines knowledge_index.py knowledge_rag.py /pipelines/` (plus its bind mount); the two exact-set tests accept exactly that.
+  - **Temperature 0.1, fixed.** Measured with "¿cuánto tarda una búsqueda?", three calls with the same context: 3 different answers at 0.1 and also 3 at 0.0, so the gateway is not deterministic even at 0. All six say the times are averages and only use figures from the context. A low temperature reduces the variation but does not remove it: fidelity rests on the prompt rules and the Phase 5 checks.
+  - **Citations:** the label is `source_document › section`. A unit title longer than 12 words is shortened in the citation to its first 8 + "…", which today only affects the two untitled SLA paragraphs; the objections (10–11 words) stay whole because they are the literal question. The payload does not change.
+  - **Plain text:** the first test returned Markdown bold; the prompt asks for plain text (the Phase 7 UI shows it as is).
+  - **Provisional `RAG_MIN_SCORE` = 0.0** until Phase 5. In the manual test, the out-of-domain question had a top score of 0.1291 and the in-domain ones a best chunk between 0.4688 and 0.6675.
+  - **Server log:** `nexova.knowledge` logger with its own handler (like `core/timing.py`), outside `app/`: number of chunks and, per chunk, score and citation. Neither the question's text nor the chunks'.

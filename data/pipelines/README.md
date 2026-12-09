@@ -41,6 +41,20 @@ Indexes the four documents of [`docs/company-knowledge-base/`](../../docs/compan
   `uv run --env-file` loads the root `.env` into the process without printing it, and the shell's `QDRANT_URL` wins over the file's. It prints the chunks per document and the total; it exits with 2 if configuration is missing and with 1 if the provider or Qdrant fails (no traceback, no secrets).
 - **Tests:** [`tests/pipelines/test_rag.py`](../../tests/pipelines/test_rag.py), with no network, Qdrant or LLM, using the `services/api` venv: `services\api\.venv\Scripts\python -m pytest tests/pipelines/test_rag.py` (Windows) or `services/api/.venv/bin/python -m pytest tests/pipelines/test_rag.py`. With another environment, `conftest.py` does not collect it and says so in the header.
 
+### Query: `knowledge_rag.py`
+
+- **`retrieve(query, *, k=RAG_TOP_K, min_score=RAG_MIN_SCORE)`:** `embed()` of the question and `query_points` (qdrant-client's current API) on `nexova_knowledge`, filtering `company = nexova`. It returns dicts (payload + `score`) from highest to lowest score, drops those below `min_score` and may return fewer than `k` or none. `RAG_TOP_K` (5 by default) and `RAG_MIN_SCORE` (0.0, provisional until the Phase 5 calibration) are read at import time: an invalid value fails at startup.
+- **`generate_answer(question, context)`:** the only call to `GENERATION_MODEL`, with a fixed temperature of **0.1** and up to 900 tokens. The system prompt carries the BRIEFING rules (§1, §4 and §6): a seller's voice, only the context, no discount on the 22 %, turnaround times as averages, transparency about competitors, plain text and "Fuentes:" at the end with the `source_document › section` labels (a title longer than 12 words is shortened in the citation to its first 8 + "…": today, the two SLA paragraphs). With an empty context the model is still called, in "no information" mode. An empty or truncated answer is a `GenerationError`.
+- **`query(question)`:** `retrieve()` + `generate_answer()`. It logs to the `nexova.knowledge` logger the number of chunks and, for each one, its score and citation; never the text of the question or of the chunks. Provider and Qdrant errors propagate.
+- **Manual test** from `services/api`, with the collection indexed:
+
+  ```powershell
+  $env:QDRANT_URL = "http://127.0.0.1:6333"
+  uv run --no-sync --env-file ../../.env python ../../data/pipelines/knowledge_rag.py "¿cuánto tarda una búsqueda?"
+  ```
+
+  To try another generation model without touching `.env`, set `$env:GENERATION_MODEL = "…"` in that shell (it wins over the file's).
+
 Full instructions (in Spanish) in [README.es.md](./README.es.md).
 
 > _Spanish version: [README.es.md](./README.es.md)._

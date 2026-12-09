@@ -186,3 +186,11 @@ Está **por verificar** en la Fase 1 (§2): si `--env-file` sobrescribe la varia
   - **La API recibe solo `knowledge_index.py`** (C): `COPY --from=pipelines knowledge_index.py /pipelines/` y su bind mount; los dos tests de conjunto exacto aceptan exactamente esas líneas. `knowledge_rag.py` entra en la Fase 3. Dentro de `api`: `embed()` da 1024 y `knowledge_chunking` no se puede importar.
   - `setup()` calcula todos los embeddings antes de tocar Qdrant: si el proveedor falla, la colección anterior queda intacta.
   - `tests/pipelines/test_rag.py` empieza aquí (indexación) con la puerta `HAS_RAG_ENV` de `conftest.py` y su fila en `AGENTS.md`. La Fase 4 lo amplía con la consulta.
+
+- **2026-12-10 (Fase 3, consulta):**
+  - `data/pipelines/knowledge_rag.py` con `retrieve()`, `generate_answer()` y `query()`, y la línea `COPY --from=pipelines knowledge_index.py knowledge_rag.py /pipelines/` del §4 C (más su bind mount); los dos tests de conjunto exacto aceptan exactamente eso.
+  - **Temperatura 0.1, fija.** Medido con «¿cuánto tarda una búsqueda?», tres llamadas con el mismo contexto: 3 respuestas distintas con 0.1 y también 3 con 0.0, así que el gateway no es determinista ni a 0. Las seis dicen que son promedios y solo usan cifras del contexto. La temperatura baja reduce la variación pero no la quita: la fidelidad la sostienen las reglas del prompt y las comprobaciones de la Fase 5.
+  - **Citas:** la etiqueta es `source_document › section`. Un título de unidad de más de 12 palabras se acorta en la cita a sus 8 primeras + «…», lo que hoy afecta solo a los dos párrafos sin título del SLA; las objeciones (10–11 palabras) quedan enteras porque son la pregunta literal. El payload no cambia.
+  - **Texto plano:** la primera prueba devolvió negritas de Markdown; el prompt pide texto plano (la interfaz de la Fase 7 lo muestra tal cual).
+  - **`RAG_MIN_SCORE` provisional = 0.0** hasta la Fase 5. En la prueba manual, la pregunta fuera de dominio tuvo un score máximo de 0.1291 y las del dominio, el mejor chunk entre 0.4688 y 0.6675.
+  - **Log del servidor:** logger `nexova.knowledge` con handler propio (como `core/timing.py`), fuera de `app/`: número de chunks y, por chunk, score y cita. Sin el texto de la pregunta ni de los chunks.

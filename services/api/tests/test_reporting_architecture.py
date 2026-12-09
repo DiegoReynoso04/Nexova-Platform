@@ -97,8 +97,8 @@ class ApiImageTests(unittest.TestCase):
         self.assertEqual(copies, [
             "COPY --from=pipelines business_performance/__init__.py business_performance/trigger.py "
             "/pipelines/business_performance/",
-            # RAG (Hito 7): embed() para la consulta (docs/rag/analysis.md §4 C).
-            "COPY --from=pipelines knowledge_index.py /pipelines/"])
+            # RAG (Hito 7): embed() y la consulta (docs/rag/analysis.md §4 C).
+            "COPY --from=pipelines knowledge_index.py knowledge_rag.py /pipelines/"])
 
     def test_compose_mounts_only_the_trigger_in_the_api(self):
         compose = (REPO_ROOT / "docker-compose.yml").read_text(encoding="utf-8")
@@ -109,6 +109,7 @@ class ApiImageTests(unittest.TestCase):
             "- ./data/pipelines/business_performance/__init__.py:/pipelines/business_performance/__init__.py",
             "- ./data/pipelines/business_performance/trigger.py:/pipelines/business_performance/trigger.py",
             "- ./data/pipelines/knowledge_index.py:/pipelines/knowledge_index.py",  # RAG (Hito 7)
+            "- ./data/pipelines/knowledge_rag.py:/pipelines/knowledge_rag.py",
         })
 
     def test_prefect_is_not_a_dependency_of_the_api(self):
