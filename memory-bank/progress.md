@@ -4,6 +4,21 @@ Estado vivo del proyecto. Cada entrada nueva se añade **arriba**, con fecha, y 
 
 ---
 
+## 2026-12-09 — Hito 7, RAG y base de conocimiento: Fase 0 (análisis)
+
+**Estado: Fase 0 hecha en la rama `feature/rag-knowledge-base` (desde `main` en `b14fce5`); Fases 1–9 bloqueadas** hasta que el usuario dé los IDs de los modelos de embeddings y de generación de 4Geeks. Sin push ni PR (los hace el usuario).
+
+- **Qué se versiona:** el BRIEFING del hito, `docs/training-rag/milestone-7-rag-knowledge-base.md` (asistente de ventas para los SDRs y account managers de Marcos Ibáñez), y el análisis `docs/rag/analysis.md` + `analysis.es.md`. El ticket (`contexts/hito7/milestone-7-ticket.md`) sigue solo en local.
+- **Hallazgos verificados:**
+  - Los cuatro documentos fuente del syllabus (commit `48e21bb`) miden de 0,9 a 1,3 KB y solo tienen el encabezado `#`. La `section` se tomará del título literal de cada unidad (etiqueta, ítem numerado u objeción), con unos 13 chunks previstos.
+  - `qdrant-client` y `openai` tienen wheels para Python 3.14.
+  - `test_reporting_architecture.py` fija exactamente lo que entra de `data/` en la imagen y en Compose, y `test_architecture.py` solo deja registrar en el log a `core/errors|timing|telemetry.py`: los dos condicionan la Fase 1 y la Fase 6.
+- **Decisiones del usuario (2026-12-09):** el proveedor es compatible con OpenAI. Las variables de la URL base y de la clave se llamarán `LLM_BASE_URL` y `LLM_API_KEY`.
+- **Adaptación propuesta (B):** `knowledge_index.py` en `data/process` importa los SDK dentro de las funciones que los usan, para respetar la regla de librería estándar de esa carpeta. Va documentada en el análisis §4.
+- **Sin impacto técnico todavía:** solo documentación. `techContext.md` y `projectbrief.md` se actualizan cuando haya código (la nueva pieza de Ventas).
+
+---
+
 ## 2026-12-06 — Evaluación técnica del modelo de predicción de ventas
 
 **Estado: hecho en la rama `feature/regression-model-eval`, con push y CI en verde; PR a `main` abierta el 2026-12-06, tras el OK del usuario a su título y descripción.** Solo con train (2018-01..2023-12; el test no se lee) y sin cambiar nada del modelo congelado en `43647cf`. Reporte en `data/eval/evaluation_report.md`.
