@@ -4,9 +4,17 @@ Estado vivo del proyecto. Cada entrada nueva se añade **arriba**, con fecha, y 
 
 ---
 
-## 2026-12-09 — Hito 7, RAG y base de conocimiento: Fase 0 (análisis) y Fase 1 (infraestructura)
+## 2026-12-09 — Hito 7, RAG y base de conocimiento: Fase 0 (análisis), Fase 1 (infraestructura) y comprobaciones del proveedor
 
-**Estado: Fases 0 y 1 hechas y commiteadas en la rama `feature/rag-knowledge-base` (desde `main` en `b14fce5`; Fase 0 en `01c0a7e`, Fase 1 en el commit siguiente).** Las comprobaciones con el proveedor (commit aparte) y la Fase 2 esperan los IDs de los modelos. Sin push ni PR (los hace el usuario).
+**Estado: Fases 0 y 1 y comprobaciones del proveedor hechas y commiteadas en la rama `feature/rag-knowledge-base` (desde `main` en `b14fce5`; Fase 0 en `01c0a7e`, Fase 1 en `f2aed04`, comprobaciones del proveedor en el commit siguiente).** Sigue la Fase 2. Sin push ni PR (los hace el usuario).
+
+- **Comprobaciones del proveedor (commit aparte, sin código):**
+  - `LLM_BASE_URL` sirve tal cual con el SDK de `openai` (el gateway, LiteLLM, atiende con y sin `/v1`).
+  - `EMBEDDING_MODEL` = `…/perplexity/pplx-embed-v1-0.6b`: **dimensión 1024**. `GENERATION_MODEL` = `…/openai/gpt-6-luna`: chat real OK (≈ 0,56 s). Distintos entre sí.
+  - Modelos de la lista del gateway que no funcionan: `mimo-v2.5` (404/429) y `glm-5.3-flash` (400/403). El `.env` tuvo mimo como `GENERATION_MODEL` hasta que el usuario lo corrigió. Un error del LLM llega como excepción del SDK: `query()` la propagará y el endpoint dará 503 (Fase 6).
+  - Tras recrear `api`: las cuatro variables del LLM presentes en `api` y ausentes en `ui`, `worker`, `flower` y `qdrant` (solo nombres). Embeddings y chat reales también desde dentro de `api`.
+  - **Pendiente para la Fase 6:** `QDRANT_URL=http://qdrant:6333` en el `.env` (hoy ausente); `RAG_TOP_K` (5 por defecto) y `RAG_MIN_SCORE` (Fase 5).
+  - **Fase 5 (petición del usuario):** repetir las comprobaciones de comportamiento con `deepseek-v4-flash` como segundo modelo de generación, sin tocar el `.env`, y recomendar cuál dejar.
 
 - **Fase 1:**
   - **Corpus:** `docs/company-knowledge-base/` con los cuatro `.es.md` del syllabus (commit `48e21bb`; mismos blob SHA) y su README (`.md` + `.es.md`).
@@ -27,7 +35,7 @@ Estado vivo del proyecto. Cada entrada nueva se añade **arriba**, con fecha, y 
   - Supabase pausado: «tenant/user not found» en el pooler hasta que el usuario restauró el proyecto (mismo ref y región).
   - El error de la primera pasada de unittest (712 tests, 1 error) fue `tests.test_telemetry_analysis` sin importarse: el Control de aplicaciones bloqueó `pandas\_libs\writers.cp314-win_amd64.pyd` a las 22:05:31 (registro CodeIntegrity, 3077/3033). Lo explica el cuadre 760 − 49 + 1 = 712.
   - **Riesgo:** el mismo registro muestra un bloqueo de `google\_upb\_message.pyd` (`protobuf`, transitiva nueva de `qdrant-client`) en su primera carga; después carga `upb` 3 de 3 veces.
-- **Sin verificar:** la presencia de las variables del RAG en `api`, porque aún no están en el `.env` (llegan por su `env_file`, como `JWT_SECRET_KEY`).
+- ~~**Sin verificar:** la presencia de las variables del RAG en `api`, porque aún no están en el `.env` (llegan por su `env_file`, como `JWT_SECRET_KEY`).~~ *Verificado en las comprobaciones del proveedor (arriba).*
 - **Decisión B revisada por el usuario:** `data/process/knowledge_chunking.py` (chunking puro), `data/pipelines/knowledge_index.py` y `data/pipelines/knowledge_rag.py`. Las líneas de `data/` en la imagen y en Compose entran con cada módulo (Fases 2 y 3).
 
 - **Qué se versiona:** el BRIEFING del hito, `docs/training-rag/milestone-7-rag-knowledge-base.md` (asistente de ventas para los SDRs y account managers de Marcos Ibáñez), y el análisis `docs/rag/analysis.md` + `analysis.es.md`. El ticket (`contexts/hito7/milestone-7-ticket.md`) sigue solo en local.
