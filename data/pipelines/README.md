@@ -25,6 +25,22 @@ The "Weekly Performance Report by Office and Programme": a Prefect 3 flow that a
   - `python -m pytest tests/pipelines/test_pipeline.py`: the KPI transformation tasks, called with `.fn` (no Prefect server, no database). It needs pytest, a **development-only** dependency (`requirements-dev.txt`, with hashes): `uv pip install --python data/pipelines/.venv --require-hashes -r data/pipelines/requirements-dev.txt` (no `uv sync`).
   - In the image (no `.env`: only `data/`, `packages/` and `tests/` are mounted), PowerShell from the root: `docker run --rm -v "${PWD}/data:/repo/data" -v "${PWD}/packages:/repo/packages" -v "${PWD}/tests:/repo/tests" -w /repo nexova-pipeline:dev sh -c "uv pip install --system --no-cache --require-hashes -q -r data/pipelines/requirements-dev.txt && python -m pytest tests/pipelines/test_pipeline.py"`. In Git Bash, prefix `MSYS_NO_PATHCONV=1` and use `$(pwd -W)` instead of `${PWD}`.
 
+## Sales knowledge base (Milestone 7, RAG): `knowledge_index.py`
+
+Indexes the four documents of [`docs/company-knowledge-base/`](../../docs/company-knowledge-base/) into Qdrant's `nexova_knowledge` collection. It is not a Prefect flow and does not run in the `nexova-pipeline` image (it is excluded in `data/.dockerignore`): it needs `openai` and `qdrant-client`, which only the `services/api` venv has. Design and decisions in [`docs/rag/analysis.md`](../../docs/rag/analysis.md) (§4 B, C and F).
+
+- **`embed(text)`:** a vector with `EMBEDDING_MODEL` through the OpenAI-compatible endpoint (`LLM_BASE_URL`, `LLM_API_KEY`). It fails if a variable is missing or if `EMBEDDING_MODEL` and `GENERATION_MODEL` are equal; provider errors propagate. It is the only thing the API uses, and the API gets this file as `/pipelines/knowledge_index.py`.
+- **`setup()`:** reads the corpus, splits it with [`data/process/knowledge_chunking.py`](../process/knowledge_chunking.py), computes one embedding per chunk (`section` + text) **before** touching Qdrant and recreates the collection (cosine, with the dimension of the real vectors: 1024 today). Payload: `company`, `source_document`, `section`, `language`, `chunk_index` and `text`. `uuid5` IDs of `source_document:chunk_index`: two runs write the same 13 points.
+- **When to run it:** after changing the corpus, the chunking or `EMBEDDING_MODEL`, and the first time on a new machine (the `qdrant-data` volume keeps the collection). From `services/api`, with Qdrant running (`docker compose up -d qdrant`), in PowerShell:
+
+  ```powershell
+  $env:QDRANT_URL = "http://127.0.0.1:6333"
+  uv run --no-sync --env-file ../../.env python ../../data/pipelines/knowledge_index.py
+  ```
+
+  `uv run --env-file` loads the root `.env` into the process without printing it, and the shell's `QDRANT_URL` wins over the file's. It prints the chunks per document and the total; it exits with 2 if configuration is missing and with 1 if the provider or Qdrant fails (no traceback, no secrets).
+- **Tests:** [`tests/pipelines/test_rag.py`](../../tests/pipelines/test_rag.py), with no network, Qdrant or LLM, using the `services/api` venv: `services\api\.venv\Scripts\python -m pytest tests/pipelines/test_rag.py` (Windows) or `services/api/.venv/bin/python -m pytest tests/pipelines/test_rag.py`. With another environment, `conftest.py` does not collect it and says so in the header.
+
 Full instructions (in Spanish) in [README.es.md](./README.es.md).
 
 > _Spanish version: [README.es.md](./README.es.md)._

@@ -45,7 +45,7 @@ Branch `feature/rag-knowledge-base`, created from `main` at `b14fce5` (the merge
 | The one-off error of the first `unittest` run (712 tests, 1 error) | **Explained: environment, unrelated to the branch** | No trace was saved. A module that fails to import counts 1 error and loses its tests: 760 − 49 + 1 = 712, and the only module with 49 is `tests.test_telemetry_analysis`, the first to load `pandas`. The `Microsoft-Windows-CodeIntegrity/Operational` log has at 22:05:31 a block (3077/3033) of `pandas\_libs\writers.cp314-win_amd64.pyd`, which was in the venv before this branch. Three more runs: 760 OK, no errors. Same pattern as the one-off SQLAlchemy blocks and the DEV-55 intermittent error recorded in `progress.md` |
 | `protobuf` (new transitive of `qdrant-client`) and App Control | **Environment risk, seen once** | The same log shows at 22:02:36 a block of `google\_upb\_message.pyd`, on its first load after installing it. Afterwards it loads the `upb` implementation in 3 out of 3 attempts on the host and in the image (Linux, no App Control). If it happens again in a test or in `setup()` from the host, run it again or use the ephemeral container of `services/api/TESTING.md` §14 |
 
-## 3. The real corpus (summary; the detailed analysis is done in Phase 2)
+## 3. The real corpus (the Phase 2 chunking result is in §3.1)
 
 The four documents are **very short** (0.9 to 1.3 KB) and **only have the `#` title heading**: there is no `##`. The semantic structure is in other Markdown and text markers:
 
@@ -59,9 +59,32 @@ The four documents are **very short** (0.9 to 1.3 KB) and **only have the `#` ti
 Consequences for the assignment:
 
 - **"`section` = heading path" is not enough:** with a single `#`, every chunk of a document would get the same `section`. Proposal for Phase 2: the path starts at the `#` and continues with the unit's **literal title** (the label before ":", the name of the numbered item or the quoted objection). Example: `Modelo de Tarifas > Headhunting ejecutivo`. For an untitled paragraph (the SLA's escalation and geographic exclusion), the paragraph's first literal words, cut at a word boundary. Never an invented title.
-- **"At least 3 chunks per document" and "merge short sections" pull in opposite directions** with documents of about 1000 characters. The units above give an expected count of 3 + 3 + 3 + 4 = 13 chunks: the opening and closing of `service-lines` are merged into their neighbouring item, and in the SLA the list of times stays with the "these times are averages" paragraph, because that is the rule with its exception.
+- **"At least 3 chunks per document" and "merge short sections" pull in opposite directions** with documents of about 1000 characters. The units above give an expected count of 3 + 3 + 3 + 4 = 13 chunks: the opening and closing of `service-lines` are merged into their neighbouring item (*Phase 2: into each item; §7*), and in the SLA the list of times stays with the "these times are averages" paragraph, because that is the rule with its exception.
 - **Rules that cannot be separated from their conditions:** the 22 % together with the 30/30/40 billing and the 6-month guarantee (same `pricing-model` block); the SLA times together with their average nature; each objection together with its answer and its condition (specific feedback, 2 years of relationship, approval by Marcos Ibáñez or Finance).
 - **Recall@3 over 13 chunks** is an easy test: 3 out of 13 is 23 % of the corpus. The eval report will say so instead of presenting the figure without context, and the `min_score` threshold is calibrated with out-of-domain questions (Phase 5).
+
+### 3.1 Chunking result (Phase 2)
+
+`data/process/knowledge_chunking.py` applies the rules above generically (by the block's shape, not by the document's name) and gives **13 chunks**: 3 + 3 + 3 + 4, at least 3 per document. `setup()` indexes them twice with the same count (§7).
+
+| `source_document` | `chunk_index` | Literal title (after "`#` title › ") | What it keeps together |
+|---|---|---|---|
+| `service-lines` | 0 | Headhunting ejecutivo y de mandos medios | The lead-in sentence, the item and the closing ("se contrata de forma independiente") |
+| `service-lines` | 1 | Outsourcing de equipos de soporte al cliente | Same, with the 5-agent minimum |
+| `service-lines` | 2 | Formación corporativa en habilidades blandas y liderazgo | Same, with the 4, 8 or 12-week programmes |
+| `pricing-model` | 0 | Headhunting ejecutivo | The 22 %, the 30/30/40 billing and the 6-month replacement guarantee |
+| `pricing-model` | 1 | Outsourcing de soporte al cliente | The per-agent fee, the minimum contract with its penalty and what it includes |
+| `pricing-model` | 2 | Formación corporativa | The three programmes and the custom quote for more than 15 people |
+| `hiring-process-sla` | 0 | Tiempos de entrega comprometidos por tipo de búsqueda | The lead-in line, the three turnaround times and the paragraph "Estos tiempos son promedios… salvo que el contrato lo especifique" |
+| `hiring-process-sla` | 1 | Si a las 4 semanas de una búsqueda ejecutiva no hay al menos un candidato calificado presentado | The escalation to Javier Almeida and the notice to the client |
+| `hiring-process-sla` | 2 | Nexova no garantiza tiempos de entrega para búsquedas con requisitos de ubicación geográfica muy restrictivos | The exclusion and its example |
+| `objection-handling` | 0 | 22% me parece caro comparado con otras firmas | The answer and the condition (no discount without Marcos Ibáñez's approval) |
+| `objection-handling` | 1 | ¿Puedo pagar todo al final, cuando el candidato empiece a trabajar? | The answer, the 2 years of relationship and Finance's approval |
+| `objection-handling` | 2 | ¿Qué pasa si no estoy conforme con la terna presentada? | The extra round and the specific-feedback condition |
+| `objection-handling` | 3 | ¿Trabajan con empresas de mi mismo sector que sean competencia directa? | The conflict-of-interest rule and transparency |
+
+- **What gets embedded** is `section` + a blank line + the text: the title path gives the topic ("Modelo de Tarifas › Formación corporativa") to a text that sometimes does not name it. The payload stores the literal text, without the path.
+- **Checked by** `data/process/tests/test_knowledge_chunking.py` (counts, literal titles, no line lost or rewritten, every rule with its condition, and purity: standard library only, no I/O) and `tests/pipelines/test_rag.py` (payload, IDs, dimension and `setup()` idempotence with test doubles). Four of the five chunking mutants fail; the fifth showed the "labelled" block type was redundant with the paragraph one, and it was removed.
 
 ## 4. How decisions A–H are applied
 
@@ -155,3 +178,11 @@ This is **to be verified** in Phase 1 (§2): if `--env-file` overrides the shell
   - **The `data/` lines of the image and Compose (C) are postponed** to the phase that creates each module, because a `COPY` of a missing file breaks the build. Instead, Phase 1 adds `tests/test_knowledge_architecture.py`, which pins exactly what is new: Qdrant's image and digest with the client's minor, only `127.0.0.1:6333`, no `env_file` in `qdrant`, the API without `depends_on: qdrant`, the RAG variables kept out of `ui`/`worker`/`flower` and declared without values in `.env.example`.
   - **`tests/test_requirements_lock.py` changes:** `qdrant-client` needs `httpx[http2]` at runtime, so `httpx`, from the `dev` group, rightly enters `requirements.txt`. The test allows a `dev`-group package only if the production dependency closure of `uv.lock` requires it (that closure matches `requirements.txt` exactly). `pytest` and `pytest-cov` stay forbidden.
 - **2026-12-09 (provider checks, separate commit):** with the IDs the user gave, a real embedding (dimension 1024), a real chat with gpt-6-luna, `base_url` valid with and without `/v1`, models on the list that do not work (mimo-v2.5 and glm-5.3-flash) and the LLM variables present only in `api`. The check that `embed()` fails if `EMBEDDING_MODEL` and `GENERATION_MODEL` are equal comes with `embed()` in Phase 2, with its test. At the user's request, Phase 5 will repeat the behaviour checks with `madrid-spain/openrouter/deepseek/deepseek-v4-flash` as a second generation model (without changing `.env`) and compare results and latency.
+
+- **2026-12-09 (Phase 2, indexing):**
+  - **Change to §3:** the lead-in sentence and the closing of `service-lines` do not join only their neighbouring item but **each** item. The closing ("each line is contracted independently") is about all three lines: joined only to the third, a question about contracting headhunting alone would not retrieve it. The expected count does not change (13).
+  - `knowledge_chunking.py` is also kept out of the `nexova-pipeline` image (`data/.dockerignore` excludes `pipelines/knowledge_*.py` and `process/knowledge_*.py`): no flow uses it. Verified by building the image: no `knowledge_*` file.
+  - The IDs are `uuid5(uuid5(NAMESPACE_URL, "nexova-platform/nexova_knowledge"), "<source_document>:<chunk_index>")`, as §4 F sets.
+  - **The API gets only `knowledge_index.py`** (C): `COPY --from=pipelines knowledge_index.py /pipelines/` and its bind mount; the two exact-set tests accept exactly those lines. `knowledge_rag.py` comes in Phase 3. Inside `api`: `embed()` gives 1024 and `knowledge_chunking` cannot be imported.
+  - `setup()` computes every embedding before touching Qdrant: if the provider fails, the previous collection stays intact.
+  - `tests/pipelines/test_rag.py` starts here (indexing) with the `HAS_RAG_ENV` gate in `conftest.py` and its row in `AGENTS.md`. Phase 4 extends it with the query.

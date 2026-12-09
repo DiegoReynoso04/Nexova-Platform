@@ -54,6 +54,8 @@ services:
       # Solo los dos archivos del disparo, como en la imagen.
       - ./data/pipelines/business_performance/__init__.py:/pipelines/business_performance/__init__.py
       - ./data/pipelines/business_performance/trigger.py:/pipelines/business_performance/trigger.py
+      # RAG (Hito 7): solo el módulo que usa la consulta, como en la imagen.
+      - ./data/pipelines/knowledge_index.py:/pipelines/knowledge_index.py
       - ./packages/shared/nexova_shared:/packages/shared/nexova_shared
       - ./packages/incident-analyzer/incident_analyzer:/packages/incident-analyzer/incident_analyzer
       # TinyDB (usuarios, proveedores, incidencias): los datos de desarrollo del

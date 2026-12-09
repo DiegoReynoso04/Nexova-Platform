@@ -7,6 +7,8 @@
 # En Compose (F4) los contextos adicionales se declaran con `additional_contexts`.
 # Del contexto `pipelines` solo entran business_performance/__init__.py y
 # trigger.py: el disparo manual, de librería estándar. Nunca Prefect ni el ETL.
+# Y knowledge_index.py (Hito 7, RAG): embed() para la consulta; la API nunca
+# indexa y no recibe data/process (docs/rag/analysis.md §4 C).
 #
 # Sin secretos: ni ENV ni ARG con claves. La configuración llega en tiempo de
 # ejecución desde el .env de la raíz (ver .env.example).
@@ -26,6 +28,7 @@ FROM ${PYTHON_IMAGE} AS monorepo-packages
 COPY --from=packages shared/nexova_shared /packages/shared/nexova_shared
 COPY --from=packages incident-analyzer/incident_analyzer /packages/incident-analyzer/incident_analyzer
 COPY --from=pipelines business_performance/__init__.py business_performance/trigger.py /pipelines/business_performance/
+COPY --from=pipelines knowledge_index.py /pipelines/
 RUN find /packages \( -name __pycache__ -o -name "*.pyc" \) -prune -exec rm -rf {} +
 
 FROM ${PYTHON_IMAGE} AS runtime

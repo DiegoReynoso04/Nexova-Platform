@@ -45,7 +45,7 @@ Rama `feature/rag-knowledge-base`, creada desde `main` en `b14fce5` (merge de la
 | El error suelto de la primera pasada de `unittest` (712 tests, 1 error) | **Explicado: entorno, ajeno a la rama** | Sin la traza guardada. Un módulo que no se importa cuenta 1 error y pierde sus tests: 760 − 49 + 1 = 712, y el único módulo con 49 es `tests.test_telemetry_analysis`, el primero que carga `pandas`. El registro `Microsoft-Windows-CodeIntegrity/Operational` tiene a las 22:05:31 un bloqueo (3077/3033) de `pandas\_libs\writers.cp314-win_amd64.pyd`, que ya estaba en el venv antes de esta rama. Tres pasadas más: 760 OK, sin errores. Mismo patrón que los bloqueos puntuales de SQLAlchemy y el error intermitente de DEV-55 registrados en `progress.md` |
 | `protobuf` (transitiva nueva de `qdrant-client`) y el Control de aplicaciones | **Riesgo de entorno, observado una vez** | El mismo registro muestra a las 22:02:36 un bloqueo de `google\_upb\_message.pyd`, en su primera carga tras instalarlo. Después carga la implementación `upb` en 3 de 3 intentos en el host y en la imagen (Linux, sin Control de aplicaciones). Si se repite en un test o en `setup()` desde el host, volver a ejecutar o usar el contenedor efímero de `services/api/TESTING.md` §14 |
 
-## 3. El corpus real (resumen; el análisis detallado se hace en la Fase 2)
+## 3. El corpus real (el resultado del chunking de la Fase 2, en §3.1)
 
 Los cuatro documentos son **muy cortos** (de 0,9 a 1,3 KB) y **solo tienen el encabezado `#` del título**: no hay `##`. La estructura semántica está en otras marcas de Markdown y de texto:
 
@@ -59,9 +59,32 @@ Los cuatro documentos son **muy cortos** (de 0,9 a 1,3 KB) y **solo tienen el en
 Consecuencias para el encargo:
 
 - **«`section` = ruta de encabezados» no basta:** con solo un `#`, todos los chunks de un documento tendrían la misma `section`. Propuesta para la Fase 2: la ruta empieza en el `#` y sigue con el **título literal** de la unidad (la etiqueta antes de «:», el nombre del ítem numerado o la objeción entre comillas). Ejemplo: `Modelo de Tarifas > Headhunting ejecutivo`. Para un párrafo sin título (la escalada y la exclusión geográfica del SLA), las primeras palabras literales del párrafo, cortadas en una frontera de palabra. Nunca un título inventado.
-- **«Al menos 3 chunks por documento» y «unir las secciones cortas» tiran en sentidos opuestos** con documentos de unos 1000 caracteres. Con las unidades de arriba sale un recuento previsto de 3 + 3 + 3 + 4 = 13 chunks: la entrada y el cierre de `service-lines` se unen a su ítem vecino, y en el SLA la lista de plazos va junto al párrafo de «estos tiempos son promedios», porque es la regla con su excepción.
+- **«Al menos 3 chunks por documento» y «unir las secciones cortas» tiran en sentidos opuestos** con documentos de unos 1000 caracteres. Con las unidades de arriba sale un recuento previsto de 3 + 3 + 3 + 4 = 13 chunks: la entrada y el cierre de `service-lines` se unen a su ítem vecino (*Fase 2: a cada ítem; §7*), y en el SLA la lista de plazos va junto al párrafo de «estos tiempos son promedios», porque es la regla con su excepción.
 - **Reglas que no se pueden separar de sus condiciones:** el 22 % junto con la facturación 30/30/40 y la garantía de 6 meses (mismo bloque de `pricing-model`); los plazos del SLA junto con su carácter de promedio; cada objeción junto con su respuesta y su condición (feedback específico, 2 años de relación, aprobación de Marcos Ibáñez o de Finanzas).
 - **Recall@3 con 13 chunks** es una prueba fácil: 3 de 13 son el 23 % del corpus. El informe de la eval lo dirá en lugar de presentar la cifra sin contexto, y el umbral `min_score` se calibra con preguntas fuera de dominio (Fase 5).
+
+### 3.1 Resultado del chunking (Fase 2)
+
+`data/process/knowledge_chunking.py` aplica las reglas de arriba de forma genérica (por la forma del bloque, no por el nombre del documento) y da **13 chunks**: 3 + 3 + 3 + 4, al menos 3 por documento. `setup()` los indexa dos veces con el mismo conteo (§7).
+
+| `source_document` | `chunk_index` | Título literal (después de «título `#` › ») | Lo que mantiene junto |
+|---|---|---|---|
+| `service-lines` | 0 | Headhunting ejecutivo y de mandos medios | La frase de entrada, el ítem y el cierre («se contrata de forma independiente») |
+| `service-lines` | 1 | Outsourcing de equipos de soporte al cliente | Ídem, con el mínimo de 5 agentes |
+| `service-lines` | 2 | Formación corporativa en habilidades blandas y liderazgo | Ídem, con los programas de 4, 8 o 12 semanas |
+| `pricing-model` | 0 | Headhunting ejecutivo | El 22 %, la facturación 30/30/40 y la garantía de reemplazo de 6 meses |
+| `pricing-model` | 1 | Outsourcing de soporte al cliente | La tarifa por agente, el contrato mínimo con su penalidad y lo que incluye |
+| `pricing-model` | 2 | Formación corporativa | Los tres programas y la cotización personalizada para más de 15 personas |
+| `hiring-process-sla` | 0 | Tiempos de entrega comprometidos por tipo de búsqueda | La línea de entrada, los tres plazos y el párrafo «Estos tiempos son promedios… salvo que el contrato lo especifique» |
+| `hiring-process-sla` | 1 | Si a las 4 semanas de una búsqueda ejecutiva no hay al menos un candidato calificado presentado | La escalada a Javier Almeida y el aviso al cliente |
+| `hiring-process-sla` | 2 | Nexova no garantiza tiempos de entrega para búsquedas con requisitos de ubicación geográfica muy restrictivos | La exclusión y su ejemplo |
+| `objection-handling` | 0 | 22% me parece caro comparado con otras firmas | La respuesta y la condición (sin aprobación de Marcos Ibáñez, ningún descuento) |
+| `objection-handling` | 1 | ¿Puedo pagar todo al final, cuando el candidato empiece a trabajar? | La respuesta, los 2 años de relación y la aprobación de Finanzas |
+| `objection-handling` | 2 | ¿Qué pasa si no estoy conforme con la terna presentada? | La ronda adicional y la condición del feedback específico |
+| `objection-handling` | 3 | ¿Trabajan con empresas de mi mismo sector que sean competencia directa? | La regla del conflicto de interés y la transparencia |
+
+- **Lo que se vectoriza** es `section` + línea en blanco + texto: la ruta de títulos aporta el tema («Modelo de Tarifas › Formación corporativa») a un texto que a veces no lo nombra. El payload guarda el texto literal, sin la ruta.
+- **Lo comprueban** `data/process/tests/test_knowledge_chunking.py` (recuentos, títulos literales, ninguna línea perdida ni reescrita, cada regla con su condición y pureza: solo librería estándar y sin E/S) y `tests/pipelines/test_rag.py` (payload, IDs, dimensión e idempotencia de `setup()` con dobles). Cuatro de los cinco mutantes del chunking fallan; el quinto mostró que el tipo de bloque «etiquetado» era redundante con el de párrafo y se quitó.
 
 ## 4. Cómo se aplican las decisiones A–H
 
@@ -155,3 +178,11 @@ Está **por verificar** en la Fase 1 (§2): si `--env-file` sobrescribe la varia
   - **Las líneas de `data/` de la imagen y de Compose (C) se aplazan** a la fase que crea cada módulo, porque un `COPY` de un archivo inexistente rompe el build. La Fase 1 añade en su lugar `tests/test_knowledge_architecture.py`, que fija exactamente lo nuevo: imagen y digest de Qdrant con la minor del cliente, solo `127.0.0.1:6333`, sin `env_file` en `qdrant`, la API sin `depends_on: qdrant`, variables del RAG fuera de `ui`/`worker`/`flower` y declaradas sin valores en `.env.example`.
   - **`tests/test_requirements_lock.py` cambia:** `qdrant-client` necesita `httpx[http2]` en tiempo de ejecución, así que `httpx`, del grupo `dev`, entra con razón en `requirements.txt`. El test permite un paquete del grupo `dev` solo si lo exige el cierre de dependencias de producción de `uv.lock` (que coincide exactamente con `requirements.txt`). `pytest` y `pytest-cov` siguen prohibidos.
 - **2026-12-09 (comprobaciones del proveedor, commit aparte):** con los IDs que dio el usuario, embedding real (dimensión 1024), chat real con gpt-6-luna, `base_url` válida con y sin `/v1`, modelos de la lista que no funcionan (mimo-v2.5 y glm-5.3-flash) y variables del LLM presentes solo en `api`. La comprobación de que `embed()` falla si `EMBEDDING_MODEL` y `GENERATION_MODEL` coinciden entra con `embed()` en la Fase 2, con su test. A petición del usuario, la Fase 5 repetirá las comprobaciones de comportamiento con `madrid-spain/openrouter/deepseek/deepseek-v4-flash` como segundo modelo de generación (sin cambiar el `.env`) y comparará resultados y latencia.
+
+- **2026-12-09 (Fase 2, indexación):**
+  - **Cambio sobre el §3:** la frase de entrada y el cierre de `service-lines` no se unen solo a su ítem vecino, sino a **cada** ítem. El cierre («cada línea se contrata de forma independiente») habla de las tres líneas: unido solo a la tercera, una pregunta sobre contratar solo headhunting no lo recuperaría. El recuento previsto no cambia (13).
+  - `knowledge_chunking.py` también queda fuera de la imagen `nexova-pipeline` (`data/.dockerignore` excluye `pipelines/knowledge_*.py` y `process/knowledge_*.py`): no lo usa ningún flow. Verificado construyendo la imagen: ningún archivo `knowledge_*`.
+  - Los IDs son `uuid5(uuid5(NAMESPACE_URL, "nexova-platform/nexova_knowledge"), "<source_document>:<chunk_index>")`, como fija el §4 F.
+  - **La API recibe solo `knowledge_index.py`** (C): `COPY --from=pipelines knowledge_index.py /pipelines/` y su bind mount; los dos tests de conjunto exacto aceptan exactamente esas líneas. `knowledge_rag.py` entra en la Fase 3. Dentro de `api`: `embed()` da 1024 y `knowledge_chunking` no se puede importar.
+  - `setup()` calcula todos los embeddings antes de tocar Qdrant: si el proveedor falla, la colección anterior queda intacta.
+  - `tests/pipelines/test_rag.py` empieza aquí (indexación) con la puerta `HAS_RAG_ENV` de `conftest.py` y su fila en `AGENTS.md`. La Fase 4 lo amplía con la consulta.

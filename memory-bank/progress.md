@@ -4,9 +4,17 @@ Estado vivo del proyecto. Cada entrada nueva se añade **arriba**, con fecha, y 
 
 ---
 
-## 2026-12-09 — Hito 7, RAG y base de conocimiento: Fase 0 (análisis), Fase 1 (infraestructura) y comprobaciones del proveedor
+## 2026-12-09 — Hito 7, RAG y base de conocimiento: Fases 0–2 (análisis, infraestructura, proveedor e indexación)
 
-**Estado: Fases 0 y 1 y comprobaciones del proveedor hechas y commiteadas en la rama `feature/rag-knowledge-base` (desde `main` en `b14fce5`; Fase 0 en `01c0a7e`, Fase 1 en `f2aed04`, comprobaciones del proveedor en el commit siguiente).** Sigue la Fase 2. Sin push ni PR (los hace el usuario).
+**Estado: Fases 0, 1 y 2 y comprobaciones del proveedor hechas y commiteadas en la rama `feature/rag-knowledge-base` (desde `main` en `b14fce5`; Fase 0 en `01c0a7e`, Fase 1 en `f2aed04`, proveedor en `a36ae22`, Fase 2 en el commit siguiente).** Sigue la Fase 3 (consulta). Sin push ni PR (los hace el usuario).
+
+- **Fase 2 (indexación):**
+  - `data/process/knowledge_chunking.py`: chunking puro por unidad semántica (los documentos solo tienen el `#`), `section` = título `#` › título literal. **13 chunks** (3 + 3 + 3 + 4). La entrada y el cierre de `service-lines` van en cada ítem (cambio sobre el §3 del análisis, en su §7). 22 tests `unittest` en `data/process/tests/test_knowledge_chunking.py`; 4 de 5 mutantes fallan y el quinto llevó a quitar un tipo de bloque redundante.
+  - `data/pipelines/knowledge_index.py`: `llm_settings()` (falla si falta una variable o si los dos modelos coinciden), `embed()`, lectura del corpus, IDs `uuid5`, `recreate_collection()` (coseno, dimensión de los vectores reales) y `setup()`, que calcula todos los embeddings antes de tocar Qdrant. SDK y `knowledge_chunking` importados de forma diferida.
+  - **`setup()` real, dos veces:** 13 chunks las dos (3/3/3/4), dimensión 1024; en Qdrant, 13 puntos, coseno, IDs deterministas y el payload del BRIEFING.
+  - **Imagen y Compose:** `COPY --from=pipelines knowledge_index.py /pipelines/` y su bind mount en `api`; `test_reporting_architecture.py` acepta exactamente esas líneas. Dentro de `api`: `embed()` → 1024 y 13 puntos en `qdrant:6333`; `knowledge_chunking` no entra. `data/.dockerignore` excluye `knowledge_*` de `nexova-pipeline` (verificado construyendo la imagen).
+  - **Tests:** `tests/pipelines/test_rag.py` (21, sin red, Qdrant ni LLM; 3 de 3 mutantes fallan) con la puerta `HAS_RAG_ENV` en `conftest.py`; fila RAG en `AGENTS.md`. READMEs de `data/process` y `data/pipelines` (`.md` + `.es.md`) y análisis §3.1 y §7.
+  - **Validación:** `data/process` 43 OK; `test_rag.py` 21 passed (`-W error`); `services/api` unittest 760 OK y pytest 963 passed; `data/pipelines` 91 OK (5 omitidos) — la primera pasada dio 6 errores por el Control de aplicaciones (DLL de SQLAlchemy `_util_cy`/`_cache_key_cy`), ajenos a la rama; `test_pipeline.py` 12 passed; entorno de la raíz 112 passed; `docker compose config --quiet` (también con perfiles) y `up -d --build` con todo `healthy`.
 
 - **Comprobaciones del proveedor (commit aparte, sin código):**
   - `LLM_BASE_URL` sirve tal cual con el SDK de `openai` (el gateway, LiteLLM, atiende con y sin `/v1`).
