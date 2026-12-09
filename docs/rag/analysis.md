@@ -24,19 +24,24 @@ Branch `feature/rag-knowledge-base`, created from `main` at `b14fce5` (the merge
 |---|---|---|
 | The four `.es.md` documents of BRIEFING §2 exist in the syllabus | **Verified** | `gh api …/contents/content/contexts/00-general-contexts/nexova`: `nexova-service-lines.es.md` (977 B), `nexova-pricing-model.es.md` (1145 B), `nexova-hiring-process-sla.es.md` (933 B), `nexova-objection-handling.es.md` (1279 B), plus their `.en.md` versions, which the BRIEFING does not ask for |
 | Last commit touching the syllabus folder | **Verified** | `48e21bb4c45a4101abb09cff8e6e0ad941c87847` (2026-08-11). Phase 1 pins the SHA again when copying |
-| Two `rag.py` would collide in `tests/pipelines` | **Verified** | `conftest.py:32-35` puts `packages/shared`, `data/process` and `data/pipelines` at `sys.path[0]`, in that order: an `import rag` would always resolve the one in `data/pipelines`. Hence `knowledge_index.py` and `knowledge_rag.py` (decision B) |
+| Two `rag.py` would collide in `tests/pipelines` | **Verified** | `conftest.py:32-35` puts `packages/shared`, `data/process` and `data/pipelines` at `sys.path[0]`, in that order: an `import rag` would always resolve the one in `data/pipelines`. Hence `knowledge_chunking.py`, `knowledge_index.py` and `knowledge_rag.py` (decision B) |
 | The API gets every variable in `.env`; `ui`, `worker` and `flower` get only an allowlist | **Verified** | `docker-compose.yml`: `api` uses `env_file: .env`; `ui`, `worker` and `flower` use an explicit `environment:`. A new `.env` variable reaches `api` and no other service without touching Compose |
 | The API tests pin **exactly** what reaches the image and Compose from `data/` | **Verified** | `test_reporting_architecture.py:94-109`: exact equality with the list of `COPY --from=pipelines` lines and with the set of `./data/` lines of the `api` service. Adding the RAG modules means changing those two tests on purpose (§4, C) |
 | Only `core/errors.py`, `core/timing.py` and `core/telemetry.py` in `app/` may log | **Verified** | `test_architecture.py:112-120` (`test_only_core_errors_and_timing_modules_log`) |
 | `app/` may not contain `print`, `round`, `re`, `csv`, the literal `"@"` or literals with `\d` | **Verified** | `test_architecture.py:28-29, 68-98` |
 | Every subpackage of `app/` is listed in `[tool.setuptools] packages` | **Verified** | `services/api/pyproject.toml`; `app.modules.knowledge` has to be added |
-| The API tests see `data/pipelines` on the host | **Verified** | `services/api/tests/__init__.py:8-11`; `data/process` is not there and has to be added (§4, C) |
+| The API tests see `data/pipelines` on the host | **Verified** | `services/api/tests/__init__.py:8-11`; `data/process` is not needed: the API does not import `knowledge_chunking` (§4, C) |
 | `qdrant-client` and `openai` have wheels for Python 3.14 | **Verified** | `uv pip compile --python-version 3.14 --only-binary :all:` for `x86_64-manylinux_2_28` and `x86_64-pc-windows-msvc`: 26 packages resolved from wheels only (`qdrant-client==1.20.0`, `openai==3.66.0`, `grpcio==1.86.0`, `numpy==2.5.5`, `jiter==0.19.0`…). Without the constraints of `services/api`: the final versions come from `uv add` in Phase 1 |
 | The 4Geeks provider is OpenAI-compatible | **Stated by the user** (2026-12-09) | Answer in this session. Checked with a real call in Phase 1 |
 | IDs of the embedding and generation models | **Pending: blocks Phase 1** | The user does not have them yet. Phase 0 closes without them |
 | Vector dimension | **Assumed: not fixed** | Comes from a real `embed()` call in `setup()` (assignment, Phase 2.4) |
-| `uv run --env-file` does not override a variable already set in the shell | **To verify in Phase 1** | Decides how `setup()` and the eval run from the host without reading `.env` (§5) |
-| The Qdrant image ships neither `curl` nor `wget` | **To verify in Phase 1** | Decides the healthcheck (§4, D) |
+| `uv run --env-file` does not override a variable already set in the shell | **Verified (Phase 1)** | With a test file in the scratchpad (never `.env`), in Bash and in PowerShell: the shell variable wins and the ones only in the file are added. The §5 command works as is |
+| The Qdrant image ships neither `curl` nor `wget` | **Verified (Phase 1)** | `qdrant/qdrant:v1.20.3-unprivileged`: no `curl`, `wget` or `nc`, has `bash`, uid 1000 and `/qdrant/storage` owned by that user. The healthcheck sends `GET /readyz` with bash's `/dev/tcp` and fails (exit 1) against a closed port and against a 404 path |
+| The whole stack starts with Qdrant | **Verified (Phase 1)** | `docker compose up -d --build` exits 0 (after the user reactivated the Supabase project, which had made the inventory lifespan fail with "tenant/user not found"): `api`, `redis`, `worker`, `flower` and `qdrant` `healthy` and `ui` running. `/health` → `{"status":"ok"}` through `api:8000` from `ui` and through `localhost:3001/backend`. The API reaches `qdrant:6333/readyz` (200) |
+| The RAG variables do not reach `ui`, `worker`, `flower` or `qdrant` | **Verified (Phase 1)** | `docker inspect`, names only (present/absent): all seven absent in the four. `ui` only has `API_INTERNAL_URL`, the three `NEXT_PUBLIC_*` and `WATCHPACK_POLLING` |
+| The RAG variables reach `api` | **Pending** | Absent in `api` too today: they are not in `.env` yet. The mechanism is the `env_file` that already takes `JWT_SECRET_KEY` to `api` only. Checked when the user adds them with the model IDs |
+| The one-off error of the first `unittest` run (712 tests, 1 error) | **Explained: environment, unrelated to the branch** | No trace was saved. A module that fails to import counts 1 error and loses its tests: 760 − 49 + 1 = 712, and the only module with 49 is `tests.test_telemetry_analysis`, the first to load `pandas`. The `Microsoft-Windows-CodeIntegrity/Operational` log has at 22:05:31 a block (3077/3033) of `pandas\_libs\writers.cp314-win_amd64.pyd`, which was in the venv before this branch. Three more runs: 760 OK, no errors. Same pattern as the one-off SQLAlchemy blocks and the DEV-55 intermittent error recorded in `progress.md` |
+| `protobuf` (new transitive of `qdrant-client`) and App Control | **Environment risk, seen once** | The same log shows at 22:02:36 a block of `google\_upb\_message.pyd`, on its first load after installing it. Afterwards it loads the `upb` implementation in 3 out of 3 attempts on the host and in the image (Linux, no App Control). If it happens again in a test or in `setup()` from the host, run it again or use the ephemeral container of `services/api/TESTING.md` §14 |
 
 ## 3. The real corpus (summary; the detailed analysis is done in Phase 2)
 
@@ -58,22 +63,23 @@ Consequences for the assignment:
 
 ## 4. How decisions A–H are applied
 
-**A. Dependencies in `services/api`.** `uv add qdrant-client openai` from `services/api` (never pip). Risk: the `dev` group pins `httpx>=0.28,<0.29`, and the free resolution above picks `httpx==0.29.0`. If `uv add` cannot find an `openai` compatible with `httpx<0.29`, I stop and ask before touching the range. Then: `uv export --frozen --no-dev --no-emit-project --format requirements-txt -o requirements.txt`, and `requirements-flower.txt` too (`tests/test_requirements_lock.py` requires it to contain `requirements.txt`).
+**A. Dependencies in `services/api`.** `uv add qdrant-client openai` from `services/api` (never pip). Risk: the `dev` group pins `httpx>=0.28,<0.29`, and the free resolution above picks `httpx==0.29.0`. If `uv add` cannot find an `openai` compatible with `httpx<0.29`, I stop and ask before touching the range. **Result (Phase 1):** `uv add --no-sync` resolved `openai` 3.66.0 and `qdrant-client` 1.20.0 (15 new packages) with `httpx` 0.28.1 and no conflict; the ranges are bounded to the minor (`>=3.66,<3.67` and `>=1.20,<1.21`). Then: `uv export --frozen --no-dev --no-emit-project --format requirements-txt -o requirements.txt`, and `requirements-flower.txt` too (`tests/test_requirements_lock.py` requires it to contain `requirements.txt`).
 
-**B. Modules `data/process/knowledge_index.py` and `data/pipelines/knowledge_rag.py`.** The names and folders stay: the ticket puts indexing and retrieval there, and the names avoid the `conftest.py` collision. **Adaptation:** `.agents/rules/monorepo-structure.md` and `data/process/README.es.md` say that `data/process` is standard library only and is copied whole into the `nexova-pipeline` image, which has neither `qdrant-client` nor `openai`. To keep that rule at import time:
-- `knowledge_index.py` imports `openai` and `qdrant_client` **inside** the functions that use them (`embed()` and the Qdrant ones). The module imports with the standard library, and loading and splitting the documents needs no SDK.
-- This is documented as an explicit exception in the rule and in the `data/process` README (Phase 2).
-- Both modules are excluded from the `nexova-pipeline` image in `data/.dockerignore` (Phase 1), because they never run there.
+**B. Three modules (decision revised by the user on 2026-12-09).**
+- `data/process/knowledge_chunking.py`: pure chunking only (Markdown text → chunks with `section`), standard library and no I/O, as `data/process/README.es.md` requires ("standard library only", "no I/O here"). Its tests use `unittest` in `data/process/tests/`.
+- `data/pipelines/knowledge_index.py`: `embed()`, reading `docs/company-knowledge-base/`, the collection and `setup()`, using `knowledge_chunking`.
+- `data/pipelines/knowledge_rag.py`: `retrieve()`, `generate_answer()` and `query()`.
 
-If the reviewer prefers another location, the change only affects paths.
+None is called `rag.py` (the `conftest.py` collision) and there is no exception to the `data/process` rule. So that the API does not need `knowledge_chunking` (C), `knowledge_index.py` imports it inside the function that splits the documents: `embed()`, the only thing a query uses, does not load it. The two `data/pipelines` modules are excluded from the `nexova-pipeline` image in `data/.dockerignore`, because it lacks their SDKs and they never run there. The exclusion comes with each file.
 
-**C. The modules in the API image, like `trigger.py`.**
-- **Additional context `process`:** `./data/process` in `services/Dockerfile` and in Compose, next to the existing `pipelines` one.
-- **`COPY`:** `COPY --from=process knowledge_index.py /process/` and `COPY --from=pipelines knowledge_rag.py /pipelines/`. The `__pycache__` has to be removed in the `monorepo-packages` stage, as today.
-- **`PYTHONPATH`:** `/process` is added.
-- **Development:** bind mounts of the two files and `--reload-dir /process`.
+*First version (Phase 0, replaced):* `knowledge_index.py` in `data/process`, with the SDKs imported inside the functions as a documented exception to the standard-library rule.
+
+**C. The modules in the API image, like `trigger.py`.** The API only receives files from `data/pipelines`, through the existing `pipelines` additional context: there is no new `process` context.
+- **`COPY`:** `COPY --from=pipelines knowledge_index.py knowledge_rag.py /pipelines/`. `/pipelines` is already on `PYTHONPATH` and the `monorepo-packages` stage already removes `__pycache__`.
+- **Development:** bind mounts of the two files over `/pipelines/`; `--reload-dir /pipelines` already exists.
 - **Architecture tests:** `test_image_copies_only_the_trigger_from_the_pipeline` and `test_compose_mounts_only_the_trigger_in_the_api` are extended to accept **exactly** those new lines, so they still stop any other file of `data/` from getting in.
-- **Host:** `services/api/tests/__init__.py` adds `data/process` to `sys.path`.
+- **When:** a `COPY` of a file that does not exist breaks the build. So these lines and the extension of the two tests come with the files: `knowledge_index.py` in Phase 2 and `knowledge_rag.py` in Phase 3. Phase 1 adds no `data/` line (§7).
+- **Host:** `services/api/tests/__init__.py` already puts `data/pipelines` on `sys.path`; `data/process` is not needed.
 
 **D. Qdrant in Compose.**
 - **Image:** `qdrant/qdrant` pinned by version **and digest**, like Redis, with the same minor as the client that `uv add` resolves (1.20 today). With more than one minor of difference, the client warns about incompatibility.
@@ -112,7 +118,7 @@ The root `.env` says `QDRANT_URL=http://qdrant:6333`, which does not resolve fro
 
 ```powershell
 $env:QDRANT_URL = "http://127.0.0.1:6333"
-uv run --no-sync --env-file ../../.env python ../../data/process/knowledge_index.py
+uv run --no-sync --env-file ../../.env python ../../data/pipelines/knowledge_index.py
 ```
 
 This is **to be verified** in Phase 1 (§2): if `--env-file` overrides the shell variable, the script will take the Qdrant URL as an argument and the final command will go into `rag-design` and the review guide.
@@ -127,7 +133,7 @@ This is **to be verified** in Phase 1 (§2): if `--env-file` overrides the shell
 | Tiny corpus: ≥ 3 chunks versus merging short sections | Units of §3; the real count goes in the `rag-design` table |
 | No subheadings: ambiguous `section` | Path with the literal title of each unit (§3) |
 | Faithfulness with number formats ("6.200 USD", "22%" versus "22 %") | The heuristic check normalises separators and spaces before comparing, and documents it |
-| SLA nuance: "not a strict contractual guarantee, **unless the contract explicitly says so**" versus BRIEFING §6 ("the only contractual guarantee is the 6-month replacement") | They do not contradict each other: the BRIEFING says how to **present** times (as averages). The prompt does not promise times and, if the prospect asks for a contractual time, it hands over to a human. If the reviewer reads it otherwise, it is one sentence of the prompt |
+| SLA nuance: "not a strict contractual guarantee, **unless the contract explicitly says so**" versus BRIEFING §6 ("the only contractual guarantee is the 6-month replacement") | **Approved by the user (2026-12-09):** times are always presented as averages and, if the prospect asks for a contractual time, the assistant hands over to a human |
 | Calibrating `min_score` with little data (≈ 10 hits and ≥ 5 out-of-domain) | All scores are saved and the report states the gap between the two groups, not only the threshold |
 | Recall@3 is undemanding with 13 chunks | Reported together with Recall@1 and the rank of each hit |
 | Logging the chunks floods the log or exposes data | `source_document`, `section`, `chunk_index` and `score` are logged, not the full text. The corpus has no personal data |
@@ -138,3 +144,10 @@ This is **to be verified** in Phase 1 (§2): if `--env-file` overrides the shell
 ## 7. Change log of this analysis
 
 - **2026-12-09 (Phase 0):** first version. The user confirms the endpoint is OpenAI-compatible and lets me choose the names `LLM_BASE_URL`/`LLM_API_KEY`. The model IDs are pending.
+- **2026-12-09 (Phase 0 review, user):** decision B becomes three modules (a pure `knowledge_chunking.py` in `data/process`, and `knowledge_index.py` and `knowledge_rag.py` in `data/pipelines`). No exception to the `data/process` rule and no `process` context in Docker (C). The SLA nuance is approved as proposed.
+- **2026-12-09 (Phase 1):**
+  - Corpus copied unedited (same blob SHAs as the syllabus).
+  - Qdrant 1.20.3 `-unprivileged` in Compose, with anonymous telemetry disabled (`QDRANT__TELEMETRY_DISABLED`).
+  - `openai` and `qdrant-client` in `services/api`, and variables in `.env.example`.
+  - **The `data/` lines of the image and Compose (C) are postponed** to the phase that creates each module, because a `COPY` of a missing file breaks the build. Instead, Phase 1 adds `tests/test_knowledge_architecture.py`, which pins exactly what is new: Qdrant's image and digest with the client's minor, only `127.0.0.1:6333`, no `env_file` in `qdrant`, the API without `depends_on: qdrant`, the RAG variables kept out of `ui`/`worker`/`flower` and declared without values in `.env.example`.
+  - **`tests/test_requirements_lock.py` changes:** `qdrant-client` needs `httpx[http2]` at runtime, so `httpx`, from the `dev` group, rightly enters `requirements.txt`. The test allows a `dev`-group package only if the production dependency closure of `uv.lock` requires it (that closure matches `requirements.txt` exactly). `pytest` and `pytest-cov` stay forbidden.

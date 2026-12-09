@@ -143,6 +143,35 @@ services:
     networks:
       - nexova
 
+  # Base vectorial de la base de conocimiento de ventas (RAG, Hito 7; docs/rag/analysis.md
+  # §4 D). Arranca con `docker compose up`. La API no depende de ella para arrancar: con
+  # Qdrant parado, el resto de la API sirve y POST /knowledge/query responde 503.
+  qdrant:
+    # Imagen oficial sin root (uid 1000), fijada por versión y digest (Qdrant 1.20.3,
+    # publicada el 2026-12-01). Misma minor que qdrant-client en services/api/pyproject.toml.
+    image: qdrant/qdrant:v1.20.3-unprivileged@sha256:0a1e0b01002a7d5d4f5f4d8a6e04ab2df7ae42f796ff1483e2dfc4b8c2aa0dc3
+    restart: unless-stopped
+    # Sin env_file: no necesita ningún secreto. Sin telemetría anónima de Qdrant (como
+    # Prefect con DO_NOT_TRACK).
+    environment:
+      QDRANT__TELEMETRY_DISABLED: "true"
+    volumes:
+      # La colección `nexova_knowledge` sobrevive a un reinicio; `setup()` la recrea entera.
+      - qdrant-data:/qdrant/storage
+    # Solo la API REST y solo en localhost del host (setup() y la eval corren en el host);
+    # entre contenedores, qdrant:6333. El gRPC (6334) no se publica.
+    ports:
+      - "127.0.0.1:6333:6333"
+    healthcheck:
+      # La imagen no trae curl ni wget: GET /readyz con el /dev/tcp de bash.
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/6333 && printf 'GET /readyz HTTP/1.0\\r\\n\\r\\n' >&3 && head -n 1 <&3 | grep -q ' 200 '"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+      start_period: 10s
+    networks:
+      - nexova
+
   # Worker de Celery: proceso aparte de FastAPI (misma imagen que la API, otro comando).
   # Sin env_file: lista blanca. Ni JWT_SECRET_KEY, ni RESEND_API_KEY, ni
   # TELEMETRY_SUPPLIER_KEY. Sin puertos. No recarga solo: tras un cambio,
@@ -336,6 +365,8 @@ networks:
 volumes:
   # AOF de Redis (DEV-55): la cola sobrevive a `docker compose restart redis`.
   redis-data:
+  # Colección de Qdrant del RAG (Hito 7).
+  qdrant-data:
   prefect-data:
   pipeline-raw:
   pipeline-eval:

@@ -462,6 +462,15 @@ Decisiones del usuario en `docs/telemetry/capture-analysis.md` y en el plan, §1
 - **Evaluación técnica del ajuste (2026-12-06):** `data/forecasting/sales_forecast_evaluation.py` es lógica pura y recibe el modelo como una función que lo crea sin ajustar (no importa `scripts/`); `scripts/diagnose_sales_forecast.py` es la capa fina. Solo train. Los criterios (secciones 9 y 10 de `data/eval/evaluation_report.md`) se escribieron antes de calcular y no se tocan; lo decidido después va fechado en su sección 13.
 - **Primer workflow de GitHub Actions del monorepo:** `.github/workflows/sales-forecast-tests.yml` (ubuntu, uv 0.12.21, Python 3.14.6, `uv sync --frozen`, los 112 tests con `-W error`). Acciones fijadas por SHA, `permissions: contents: read` y filtro de rutas (no cubre `scripts/` ni `data/eval/`: con esos cambios se lanza a mano por `workflow_dispatch`). Es la excepción a `infra/` para CI/CD, documentada en `.agents/rules/monorepo-structure.md`.
 
+### Base de conocimiento de ventas: RAG (Hito 7, rama `feature/rag-knowledge-base`, en curso)
+
+**Fuentes:** BRIEFING [`docs/training-rag/milestone-7-rag-knowledge-base.md`](../docs/training-rag/milestone-7-rag-knowledge-base.md); análisis y decisiones A–H en [`docs/rag/analysis.es.md`](../docs/rag/analysis.es.md). No se duplican aquí.
+
+- **Módulos (decisión B revisada):** `data/process/knowledge_chunking.py` (chunking puro, librería estándar, sin E/S), `data/pipelines/knowledge_index.py` (`embed()`, lectura del corpus, colección y `setup()`) y `data/pipelines/knowledge_rag.py` (`retrieve()`, `generate_answer()`, `query()`). Ninguno se llama `rag.py`: `tests/pipelines/conftest.py` mete `data/process` y `data/pipelines` en `sys.path`. La API solo recibe los dos de `data/pipelines` (contexto `pipelines`).
+- **Dependencias:** `openai>=3.66,<3.67` (proveedor de 4Geeks, compatible con OpenAI) y `qdrant-client>=1.20,<1.21` en `services/api`, añadidas con `uv add --no-sync` (autorizadas por el usuario). `qdrant-client` trae `httpx[http2]` en tiempo de ejecución: `httpx` entra en `requirements.txt`, y `tests/test_requirements_lock.py` lo admite porque lo exige el cierre de producción de `uv.lock`.
+- **Qdrant:** servicio `qdrant` de Compose (`qdrant/qdrant:v1.20.3-unprivileged` por digest, uid 1000, volumen `qdrant-data`, solo `127.0.0.1:6333`, telemetría desactivada, healthcheck con el `/dev/tcp` de bash porque no hay `curl`). La API no depende de él para arrancar. Las variables del RAG llegan solo a `api` por su `env_file` (`tests/test_knowledge_architecture.py`).
+- **`setup()` y la eval corren en el host** con el venv de `services/api`, con `QDRANT_URL=http://127.0.0.1:6333` en la terminal y `uv run --no-sync --env-file ../../.env`, que no sobrescribe la variable de la terminal (verificado).
+
 ### Docker (#infra-40)
 
 **Implementación (2026-10-22/25, rama `feature/docker-dev-env`; guía en [`docs/local-development.md`](../docs/local-development.md), revisión en [`docs/infra-40-review.md`](../docs/infra-40-review.md)):** decisiones técnicas permanentes, tomadas por el usuario (D1–D7 y posteriores) y pendientes de revisión por el tech lead.

@@ -4,9 +4,31 @@ Estado vivo del proyecto. Cada entrada nueva se añade **arriba**, con fecha, y 
 
 ---
 
-## 2026-12-09 — Hito 7, RAG y base de conocimiento: Fase 0 (análisis)
+## 2026-12-09 — Hito 7, RAG y base de conocimiento: Fase 0 (análisis) y Fase 1 (infraestructura)
 
-**Estado: Fase 0 hecha en la rama `feature/rag-knowledge-base` (desde `main` en `b14fce5`); Fases 1–9 bloqueadas** hasta que el usuario dé los IDs de los modelos de embeddings y de generación de 4Geeks. Sin push ni PR (los hace el usuario).
+**Estado: Fases 0 y 1 hechas y commiteadas en la rama `feature/rag-knowledge-base` (desde `main` en `b14fce5`; Fase 0 en `01c0a7e`, Fase 1 en el commit siguiente).** Las comprobaciones con el proveedor (commit aparte) y la Fase 2 esperan los IDs de los modelos. Sin push ni PR (los hace el usuario).
+
+- **Fase 1:**
+  - **Corpus:** `docs/company-knowledge-base/` con los cuatro `.es.md` del syllabus (commit `48e21bb`; mismos blob SHA) y su README (`.md` + `.es.md`).
+  - **Qdrant en Compose:** servicio `qdrant` (`qdrant/qdrant:v1.20.3-unprivileged` fijada por digest, uid 1000, volumen `qdrant-data`, solo `127.0.0.1:6333`, `QDRANT__TELEMETRY_DISABLED`). El healthcheck pide `GET /readyz` con el `/dev/tcp` de bash, porque la imagen no trae `curl`, `wget` ni `nc`.
+  - **Dependencias:** `openai>=3.66,<3.67` y `qdrant-client>=1.20,<1.21` en `services/api` (`uv add --no-sync`; 15 paquetes nuevos), con `requirements*.txt` regenerados.
+  - **`.env.example`:** variables del RAG comentadas y sin valores.
+  - **Tests:** `tests/test_knowledge_architecture.py` (11 tests, comprobados con 4 mutantes). `test_requirements_lock.py` admite un paquete del grupo `dev` si lo exige el cierre de producción de `uv.lock` (caso `httpx`, que necesita `qdrant-client`).
+  - **Docs:** `AGENTS.md` (bloque Docker) y `docs/local-development.md` con Qdrant; análisis §2, §4 y §7 actualizados.
+- **Verificado en la Fase 1:**
+  - Suite de `services/api`: unittest 760 OK y pytest 963 passed.
+  - `docker compose config --quiet` sale con 0 (también con los perfiles).
+  - Qdrant `healthy`. `get_collections` responde desde el venv del host (`127.0.0.1:6333`) y desde el contenedor de la API (`qdrant:6333`).
+  - Variables del RAG ausentes en `ui`, `worker`, `flower` y `qdrant` (solo nombres); `ui` con solo su lista blanca.
+  - **Stack completo** (tras reactivar el usuario Supabase): `docker compose up -d --build` sale con 0; `api`, `redis`, `worker`, `flower` y `qdrant` `healthy` y `ui` en marcha; `/health` → `{"status":"ok"}` por `api:8000` desde `ui` y por `localhost:3001/backend`.
+  - Tres pasadas más de unittest: 760 OK cada una.
+  - `uv run --env-file` no sobrescribe una variable de la terminal.
+- **Incidencias de entorno (ajenas a la rama):**
+  - Supabase pausado: «tenant/user not found» en el pooler hasta que el usuario restauró el proyecto (mismo ref y región).
+  - El error de la primera pasada de unittest (712 tests, 1 error) fue `tests.test_telemetry_analysis` sin importarse: el Control de aplicaciones bloqueó `pandas\_libs\writers.cp314-win_amd64.pyd` a las 22:05:31 (registro CodeIntegrity, 3077/3033). Lo explica el cuadre 760 − 49 + 1 = 712.
+  - **Riesgo:** el mismo registro muestra un bloqueo de `google\_upb\_message.pyd` (`protobuf`, transitiva nueva de `qdrant-client`) en su primera carga; después carga `upb` 3 de 3 veces.
+- **Sin verificar:** la presencia de las variables del RAG en `api`, porque aún no están en el `.env` (llegan por su `env_file`, como `JWT_SECRET_KEY`).
+- **Decisión B revisada por el usuario:** `data/process/knowledge_chunking.py` (chunking puro), `data/pipelines/knowledge_index.py` y `data/pipelines/knowledge_rag.py`. Las líneas de `data/` en la imagen y en Compose entran con cada módulo (Fases 2 y 3).
 
 - **Qué se versiona:** el BRIEFING del hito, `docs/training-rag/milestone-7-rag-knowledge-base.md` (asistente de ventas para los SDRs y account managers de Marcos Ibáñez), y el análisis `docs/rag/analysis.md` + `analysis.es.md`. El ticket (`contexts/hito7/milestone-7-ticket.md`) sigue solo en local.
 - **Hallazgos verificados:**
@@ -14,8 +36,8 @@ Estado vivo del proyecto. Cada entrada nueva se añade **arriba**, con fecha, y 
   - `qdrant-client` y `openai` tienen wheels para Python 3.14.
   - `test_reporting_architecture.py` fija exactamente lo que entra de `data/` en la imagen y en Compose, y `test_architecture.py` solo deja registrar en el log a `core/errors|timing|telemetry.py`: los dos condicionan la Fase 1 y la Fase 6.
 - **Decisiones del usuario (2026-12-09):** el proveedor es compatible con OpenAI. Las variables de la URL base y de la clave se llamarán `LLM_BASE_URL` y `LLM_API_KEY`.
-- **Adaptación propuesta (B):** `knowledge_index.py` en `data/process` importa los SDK dentro de las funciones que los usan, para respetar la regla de librería estándar de esa carpeta. Va documentada en el análisis §4.
-- **Sin impacto técnico todavía:** solo documentación. `techContext.md` y `projectbrief.md` se actualizan cuando haya código (la nueva pieza de Ventas).
+- ~~**Adaptación propuesta (B):** `knowledge_index.py` en `data/process` importa los SDK dentro de las funciones que los usan.~~ *Superada el mismo día por la decisión B revisada (arriba).*
+- **`techContext.md`:** recoge la infraestructura de la Fase 1 (dependencias y Qdrant). `projectbrief.md` se actualiza cuando la pieza de Ventas esté entregada.
 
 ---
 

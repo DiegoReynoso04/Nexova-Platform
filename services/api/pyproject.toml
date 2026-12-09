@@ -25,6 +25,9 @@ dependencies = [
     # AUTH-01 (autorizadas por el ticket): hash bcrypt con libpass (fork
     # mantenido de passlib; se importa como `passlib`) y firma JWT con python-jose.
     "libpass[bcrypt]>=1.9.3,<1.10",
+    # Hito 7, RAG (autorizada por el usuario): SDK del proveedor de 4Geeks, compatible con
+    # la API de OpenAI, para embeddings y generación (data/pipelines/knowledge_*.py).
+    "openai>=3.66,<3.67",
     # Reporte técnico de telemetría (autorizada por el ticket, con sus transitivas numpy,
     # python-dateutil y tzdata): análisis en services/telemetry/analysis.py.
     "pandas>=3.1,<3.2",
@@ -32,6 +35,9 @@ dependencies = [
     "psycopg2-binary>=2.9.13,<2.10",
     "python-jose[cryptography]>=3.5,<3.6",
     "python-multipart>=0.0.32,<0.1",
+    # Hito 7, RAG (autorizada por el usuario): cliente de la base vectorial. Misma minor
+    # que la imagen de Qdrant de docker-compose.yml (el cliente avisa si difieren en más de una).
+    "qdrant-client>=1.20,<1.21",
     # DEV-55 (A14): cliente de Redis, usado también directamente por la API
     # (metadatos y deduplicación de tareas). El rango es el que admite kombu 5.7.
     "redis>=6.4,<9",
