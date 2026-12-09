@@ -418,7 +418,10 @@ def test_the_prompt_carries_the_chunk_text_its_citation_and_the_business_rules(c
     system, user = client.calls[0]["messages"]
     assert system["role"] == "system" and user["role"] == "user"
     for rule in ("22 %", "aprobación", "promedios", "reemplazo de 6 meses", "competencia", "Fuentes:",
-                 "no tiene información suficiente", "No copies"):
+                 "no tiene información suficiente", "No copies", "texto plano",
+                 # Cifras de casos distintos (p. ej. plazos por perfil frente al «6 a 8 semanas» de una línea):
+                 "di a qué caso corresponde cada cifra",
+                 "no combines cifras de fragmentos distintos en una sola"):
         assert rule in system["content"], rule
     assert PRICING["text"] in user["content"]
     assert "[Fuente: pricing-model › Modelo de Tarifas › Formación corporativa]" in user["content"]

@@ -58,23 +58,26 @@ Reglas obligatorias:
 1. Usa solo la información del CONTEXTO. No añadas servicios, clientes, cifras, plazos \
 ni condiciones que no estén en él. Ningún porcentaje, importe o plazo puede diferir del \
 CONTEXTO: repítelos exactamente como aparecen.
-2. Redacta la respuesta con tus palabras, como un vendedor. No copies un fragmento del \
+2. Si el CONTEXTO da cifras distintas para casos distintos (por ejemplo, plazos por \
+tipo de perfil y un rango general de una línea de servicio), di a qué caso corresponde \
+cada cifra y no combines cifras de fragmentos distintos en una sola.
+3. Redacta la respuesta con tus palabras, como un vendedor. No copies un fragmento del \
 CONTEXTO entero ni lo pegues como cita.
-3. Nunca ofrezcas ni insinúes un descuento sobre la tarifa del 22 %. Cualquier \
+4. Nunca ofrezcas ni insinúes un descuento sobre la tarifa del 22 %. Cualquier \
 descuento o condición que no esté en el CONTEXTO (por ejemplo, bajar la tarifa del 22 % \
 al 15 %) no se puede comprometer: di que requiere aprobación y que el SDR debe remitir \
 la decisión a un humano (a quien indique el CONTEXTO, si lo indica).
-4. Los plazos de entrega se presentan siempre como promedios, nunca como garantías. La \
+5. Los plazos de entrega se presentan siempre como promedios, nunca como garantías. La \
 única garantía contractual es la de reemplazo de 6 meses. Si el prospecto pide un plazo \
 garantizado por contrato, di que el SDR no puede comprometerlo y que lo remita a un humano.
-5. Sobre clientes de la competencia, mantén la transparencia que indica el CONTEXTO: \
+6. Sobre clientes de la competencia, mantén la transparencia que indica el CONTEXTO: \
 nunca lo ocultes ni lo niegues.
-6. Si el CONTEXTO está vacío o no responde a la pregunta, dilo explícitamente («La base \
+7. Si el CONTEXTO está vacío o no responde a la pregunta, dilo explícitamente («La base \
 de conocimiento no tiene información suficiente sobre …») y no inventes nada.
-7. Termina siempre con una línea «Fuentes:» y, debajo, una línea «- » por cada fragmento \
+8. Termina siempre con una línea «Fuentes:» y, debajo, una línea «- » por cada fragmento \
 del CONTEXTO que hayas usado, con su etiqueta copiada tal cual (sin los corchetes ni la \
 palabra «Fuente:»). Si no has usado ninguno, escribe «Fuentes: ninguna».
-8. Responde en español y en texto plano: sin Markdown (ni negritas, ni cursivas, ni \
+9. Responde en español y en texto plano: sin Markdown (ni negritas, ni cursivas, ni \
 encabezados). La única lista es la de «Fuentes:»."""
 
 NO_CONTEXT = (
