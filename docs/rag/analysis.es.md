@@ -196,3 +196,23 @@ Está **por verificar** en la Fase 1 (§2): si `--env-file` sobrescribe la varia
   - **Log del servidor:** logger `nexova.knowledge` con handler propio (como `core/timing.py`), fuera de `app/`: número de chunks y, por chunk, score y cita. Sin el texto de la pregunta ni de los chunks.
 
 - **2026-12-10 (Fase 3, regla de cifras por caso, a petición del usuario):** en la prueba de temperatura, varias respuestas a «¿cuánto tarda una búsqueda?» juntaban los plazos por perfil del SLA con el «6 a 8 semanas» de `service-lines` («una búsqueda ejecutiva o gerencial toma entre 6 y 8 semanas»). El prompt lleva ahora la regla 2: «Si el CONTEXTO da cifras distintas para casos distintos (por ejemplo, plazos por tipo de perfil y un rango general de una línea de servicio), di a qué caso corresponde cada cifra y no combines cifras de fragmentos distintos en una sola». Las demás reglas pasan a 3–9. Con la regla, tres llamadas: las tres dan 8, 6 y 5 semanas promedio por perfil y atribuyen el rango de 6 a 8 semanas a la línea de servicio; una lo atribuye a «una búsqueda ejecutiva» en lugar de a «ejecutivo y de mandos medios», con la cifra correcta. Las tres dicen que son promedios.
+
+- **2026-12-11 (Fase 4, tests):** los 12 casos de la lista de la Fase 4 ya estaban cubiertos por los tests escritos en las Fases 2 y 3 (`tests/pipelines/test_rag.py`, «43 passed»), así que la Fase 4 no añade ninguno: no se duplica. Relación caso → test:
+
+| Función | Caso de la Fase 4 | Test que lo cubre |
+|---|---|---|
+| `retrieve()` | excluye resultados por debajo de `min_score` | `test_retrieve_drops_scores_below_min_score_and_returns_dicts` |
+| `retrieve()` | devuelve menos de `k` | `test_retrieve_can_return_fewer_than_k_or_none` |
+| `retrieve()` | devuelve `[]` si ninguno pasa | `test_retrieve_can_return_fewer_than_k_or_none` |
+| `retrieve()` | devuelve dicts con `source_document` y `section` | `test_retrieve_drops_scores_below_min_score_and_returns_dicts` (tipo `dict`) y `test_retrieve_embeds_once_and_asks_qdrant_for_k_with_the_threshold` (claves) |
+| `retrieve()` | llama a `embed` una sola vez | `test_retrieve_embeds_once_and_asks_qdrant_for_k_with_the_threshold` |
+| `generate_answer()` | usa `GENERATION_MODEL` y nunca `EMBEDDING_MODEL` | `test_generate_answer_uses_the_generation_model_with_low_fixed_temperature` |
+| `generate_answer()` | el prompt incluye el texto de los chunks y las reglas de negocio | `test_the_prompt_carries_the_chunk_text_its_citation_and_the_business_rules` |
+| `query()` | devuelve exactamente la salida del modelo | `test_query_is_retrieve_then_generate_and_returns_exactly_the_model_output` |
+| `query()` | nunca texto crudo de chunks | `test_query_never_returns_raw_chunk_text` |
+| `query()` | con `retrieve()` vacío llama al modelo en modo «sin información» | `test_query_with_nothing_retrieved_still_asks_the_model` (y `test_with_empty_context_the_model_is_still_called_in_no_information_mode` para `generate_answer()`) |
+| `query()` | llama a `retrieve` una sola vez | `test_query_is_retrieve_then_generate_and_returns_exactly_the_model_output` |
+| `embed()` | falla si los dos modelos son el mismo | `test_embed_fails_before_calling_the_provider_when_both_models_are_equal` (y `test_llm_settings_rejects_the_same_model_for_embeddings_and_generation`) |
+
+  - «Nunca `EMBEDDING_MODEL`» se comprueba con el `model` de la llamada (`!= EMBEDDING_MODEL`) y porque el doble del cliente de esa prueba solo tiene `chat.completions`: una llamada a `embeddings` fallaría.
+  - **Puerta de entorno** (`HAS_RAG_ENV` en `conftest.py` y su docstring) y **fila del RAG en `AGENTS.md` §4**: hechas en la Fase 2. Comprobado ahora que cada archivo de `tests/pipelines` se recoge solo con su entorno: venv de `services/api` → «43 tests collected» (`test_rag.py`), venv de `data/pipelines` → «12 tests collected» (`test_pipeline.py`), entorno de la raíz con `uv run` → «112 tests collected» (`test_sales_forecast*.py`); en cada caso la cabecera nombra los archivos que no recoge y por qué. Ejecutados: «43 passed», «12 passed» y «112 passed». `test_rag.py` nombrado a mano con el venv de `data/pipelines` falla al importar (`ModuleNotFoundError: qdrant_client`), como los demás.

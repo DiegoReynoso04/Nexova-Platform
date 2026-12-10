@@ -6,7 +6,9 @@ Estado vivo del proyecto. Cada entrada nueva se añade **arriba**, con fecha, y 
 
 ## 2026-12-09/10 — Hito 7, RAG y base de conocimiento: Fases 0–3 (análisis, infraestructura, proveedor, indexación y consulta)
 
-**Estado: Fases 0–3 y comprobaciones del proveedor hechas y commiteadas en la rama `feature/rag-knowledge-base` (desde `main` en `b14fce5`; Fase 0 en `01c0a7e`, Fase 1 en `f2aed04`, proveedor en `a36ae22`, Fase 2 en `d9a7aaf`, Fase 3 en el commit siguiente).** Sigue la Fase 4 (tests). Sin push ni PR (los hace el usuario).
+**Estado: Fases 0–4 y comprobaciones del proveedor hechas y commiteadas en la rama `feature/rag-knowledge-base` (desde `main` en `b14fce5`; Fase 0 en `01c0a7e`, Fase 1 en `f2aed04`, proveedor en `a36ae22`, Fase 2 en `d9a7aaf`, Fase 3 en `e5cb050` y la regla de cifras por caso en `e72b8e8`; Fase 4 en el commit siguiente).** Sigue la Fase 5 (eval).
+
+- **Fase 4 (tests, 2026-12-11):** los 12 casos de la lista ya los cubrían los tests de las Fases 2 y 3; no se añade ninguno. Tabla caso → test en `docs/rag/analysis.md` §7. Cada archivo de `tests/pipelines` se recoge solo con su entorno (salidas: «43 tests collected» con `services/api`, «12» con `data/pipelines`, «112» con la raíz; «43 passed», «12 passed», «112 passed»). Prueba previa a la Fase 4, sin commit: las cuatro preguntas del master prompt con el umbral 0.0 (mismos scores que en la Fase 3). Sin push ni PR (los hace el usuario).
 
 - **Fase 3 (consulta, 2026-12-10):**
   - `data/pipelines/knowledge_rag.py`: `retrieve()` (`query_points`, filtro `company = nexova`, dicts con payload + `score`, descarta `score < min_score`), `generate_answer()` (única llamada a `GENERATION_MODEL`, temperatura 0.1 fija, 900 tokens; respuesta vacía o cortada → `GenerationError`) y `query()` = `retrieve()` + `generate_answer()`, con log `nexova.knowledge` (scores y citas, sin textos). Prompt de sistema con las reglas del BRIEFING §1, §4 y §6, texto plano y «Fuentes:»; citas `source_document › section` con los dos títulos largos del SLA acortados (8 palabras + «…»).
