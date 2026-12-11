@@ -185,6 +185,7 @@ def generate_answer(question: str, context: list[dict]) -> str:
         messages=build_messages(question, context),
         temperature=GENERATION_TEMPERATURE,
         max_tokens=GENERATION_MAX_TOKENS,
+        timeout=ki.llm_timeout(ki.GENERATION_TIMEOUT_SECONDS),
     )
     choice = response.choices[0] if response.choices else None
     answer = (choice.message.content or "").strip() if choice is not None else ""
@@ -218,6 +219,50 @@ def query(question: str) -> str:
     return generate_answer(question, chunks)
 
 
+# --- Clasificación de errores (para el 503 del endpoint) ------------------------------
+
+FAILURE_REASONS = ("config", "rate_limited", "timeout", "unavailable", "generation")
+
+
+def _is_timeout(error: BaseException) -> bool:
+    """Un timeout de httpx (el de qdrant-client lo envuelve en `source`) o de la librería estándar."""
+    seen: set[int] = set()
+    pending: list[BaseException | None] = [error]
+    while pending:
+        current = pending.pop()
+        if current is None or id(current) in seen:
+            continue
+        seen.add(id(current))
+        names = {cls.__name__ for cls in type(current).__mro__}
+        if isinstance(current, TimeoutError) or names & {"TimeoutException", "APITimeoutError"}:
+            return True
+        source = getattr(current, "source", None)
+        pending += [current.__cause__, current.__context__, source if isinstance(source, BaseException) else None]
+    return False
+
+
+def failure_reason(error: BaseException) -> str:
+    """Por qué falló una consulta, para elegir el mensaje del 503. Nunca mira el texto del error.
+
+    - `config`: falta una variable o tiene un valor inválido.
+    - `rate_limited`: el gateway respondió 429 (límite de frecuencia).
+    - `timeout`: el proveedor o Qdrant no respondió a tiempo.
+    - `generation`: el modelo devolvió una respuesta vacía o cortada.
+    - `unavailable`: cualquier otro fallo del proveedor o de Qdrant (caído, 5xx, conexión rechazada).
+    """
+    from openai import RateLimitError  # noqa: PLC0415
+
+    if isinstance(error, ki.KnowledgeConfigError):
+        return "config"
+    if isinstance(error, GenerationError):
+        return "generation"
+    if isinstance(error, RateLimitError):
+        return "rate_limited"
+    if _is_timeout(error):
+        return "timeout"
+    return "unavailable"
+
+
 def configure_logger() -> None:
     """Un handler propio, con el aspecto de las líneas de uvicorn (como `core/timing.py`)."""
     if not logger.handlers:
@@ -235,6 +280,7 @@ def main(questions: list[str]) -> int:
     if not questions:
         print("Uso: python knowledge_rag.py \"¿pregunta?\" [\"¿otra?\" …]", file=sys.stderr)
         return 2
+    ki.use_batch_retries()
     for question in questions:
         print(f"\n### {question}\n", flush=True)
         try:

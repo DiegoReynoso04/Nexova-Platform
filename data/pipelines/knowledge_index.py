@@ -55,9 +55,18 @@ SOURCE_DOCUMENTS: dict[str, str] = {
 POINT_ID_NAMESPACE = uuid.uuid5(uuid.NAMESPACE_URL, "nexova-platform/nexova_knowledge")
 
 LLM_VARIABLES = ("LLM_BASE_URL", "LLM_API_KEY", "EMBEDDING_MODEL", "GENERATION_MODEL")
-LLM_TIMEOUT_SECONDS = 30.0
-LLM_MAX_RETRIES = 2
-QDRANT_TIMEOUT_SECONDS = 10
+# Tiempos de espera (Fase 6; medición en docs/rag/analysis.md §7). El peor caso de una consulta
+# queda acotado por la suma: embedding (2 + 4 s) + Qdrant (3 s) + generación (2 + 12 s) ≈ 23 s.
+# Medido: embedding con mediana 0,30 s y máximo 0,66 s; generación con máximo 2,2 s (gpt-6-luna).
+LLM_CONNECT_TIMEOUT_SECONDS = 2.0
+EMBEDDING_TIMEOUT_SECONDS = 4.0
+GENERATION_TIMEOUT_SECONDS = 12.0
+QDRANT_TIMEOUT_SECONDS = 3
+# Sin reintentos en la consulta interactiva (la API): el gateway limita la frecuencia con un 429 y
+# `Retry-After: 60`, y el SDK esperaría esos 60 s antes de reintentar. Mejor un 503 inmediato.
+LLM_MAX_RETRIES = 0
+# Los scripts por lotes (`setup()`, la eval, la prueba manual) sí esperan: ver `use_batch_retries()`.
+BATCH_MAX_RETRIES = 2
 
 
 class KnowledgeConfigError(RuntimeError):
@@ -117,17 +126,39 @@ def qdrant_url(environ: Mapping[str, str] | None = None) -> str:
 # --- Clientes ----------------------------------------------------------------------
 
 
+def llm_timeout(read_seconds: float):
+    """`openai.Timeout` (el de httpx): conexión corta y lectura según la llamada."""
+    from openai import Timeout  # noqa: PLC0415
+
+    return Timeout(read_seconds, connect=LLM_CONNECT_TIMEOUT_SECONDS)
+
+
 @functools.cache
 def llm_client(settings: LlmSettings) -> OpenAI:
-    """Cliente del endpoint compatible con OpenAI (uno por configuración)."""
+    """Cliente del endpoint compatible con OpenAI (uno por configuración).
+
+    Cada llamada fija su propio tiempo de lectura (`embed()` y `generate_answer()`); este es el
+    de reserva. Los reintentos son los de `LLM_MAX_RETRIES` cuando se crea el cliente.
+    """
     from openai import OpenAI  # noqa: PLC0415 (importación diferida: ver el docstring del módulo)
 
     return OpenAI(
         base_url=settings.base_url,
         api_key=settings.api_key,
-        timeout=LLM_TIMEOUT_SECONDS,
+        timeout=llm_timeout(GENERATION_TIMEOUT_SECONDS),
         max_retries=LLM_MAX_RETRIES,
     )
+
+
+def use_batch_retries() -> None:
+    """Para los scripts por lotes: reintentan y respetan el `Retry-After` del gateway (hasta 60 s).
+
+    Se llama al principio de su `main()`, antes de la primera llamada al proveedor. La API no la
+    llama nunca: una consulta interactiva falla rápido (503) en lugar de esperar un minuto.
+    """
+    global LLM_MAX_RETRIES
+    LLM_MAX_RETRIES = BATCH_MAX_RETRIES
+    llm_client.cache_clear()
 
 
 @functools.cache
@@ -145,7 +176,9 @@ def embed(text: str) -> list[float]:
     if not text.strip():
         raise ValueError("no se puede calcular el embedding de un texto vacío")
     settings = llm_settings()
-    response = llm_client(settings).embeddings.create(model=settings.embedding_model, input=text)
+    response = llm_client(settings).embeddings.create(
+        model=settings.embedding_model, input=text, timeout=llm_timeout(EMBEDDING_TIMEOUT_SECONDS)
+    )
     vector = list(response.data[0].embedding) if response.data else []
     if not vector:
         raise IndexingError("el proveedor devolvió un embedding vacío")
@@ -275,6 +308,7 @@ def setup(
 
 
 def main() -> int:
+    use_batch_retries()
     try:
         report = setup()
     except KnowledgeConfigError as error:

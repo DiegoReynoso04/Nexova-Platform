@@ -486,6 +486,8 @@ def main(argv: list[str]) -> int:
     parser = argparse.ArgumentParser(description="Evaluación del RAG de ventas (Hito 7, Fase 5)")
     parser.add_argument("command", choices=("retrieval", "behaviour", "compare"))
     command = parser.parse_args(argv).command
+    # Por lotes: unas 50 llamadas seguidas superan el límite del gateway (429 con Retry-After: 60).
+    ki.use_batch_retries()
     try:
         return {"retrieval": run_retrieval, "behaviour": run_behaviour, "compare": run_compare}[command]()
     except ki.KnowledgeConfigError as error:

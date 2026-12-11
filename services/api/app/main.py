@@ -33,6 +33,8 @@ from app.modules.incidents.router import router as incidents_router
 from app.modules.incidents.store import LastResultStore
 from app.modules.inventory.database import build_engine, inventory_lifespan
 from app.modules.inventory.router import router as inventory_router
+from app.modules.knowledge.router import router as knowledge_router
+from app.modules.knowledge.service import rag_query
 from app.modules.telemetry.collector import EventRateLimiter
 from app.modules.telemetry.router import TELEMETRY_EVENTS_PATH, TELEMETRY_MAX_BODY_BYTES
 from app.modules.telemetry.router import router as telemetry_router
@@ -87,6 +89,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     # Cola de tareas (DEV-55): productor hacia Redis, sin conectar aquí. Sin REDIS_URL,
     # `None`: las rutas que encolan o leen tareas responden 503 (los tests la sustituyen).
     app.state.task_queue = build_task_queue(settings)
+    # RAG (Hito 7): `knowledge_rag.query`, importado en la primera consulta (los tests la sustituyen).
+    app.state.knowledge_query = rag_query
 
     install_error_handlers(app)
     # Rutas existentes con datos sensibles: todas exigen un JWT válido (AUTH-01).
@@ -112,6 +116,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(reporting_router, dependencies=authenticated)
     # Estado de las tareas de la cola (DEV-55): la ruta declara su propia dependencia de auth.
     app.include_router(tasks_router)
+    # Base de conocimiento de ventas (Hito 7, SPECS Parte K): cualquier rol con token.
+    app.include_router(knowledge_router, dependencies=authenticated)
 
     # OpenAPI del gestor de incidencias: sin el 422 que nunca responde (valida con 400).
     default_openapi = app.openapi

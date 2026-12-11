@@ -170,7 +170,7 @@ Se hicieron dos rondas de las 24 preguntas por modelo:
 **Latencia:**
 
 - La generación es parecida: medianas de 1,0–1,1 s en los dos modelos. DeepSeek tiene la cola más larga, con máximos de 3,8 y 4,8 s.
-- **Recuperación:** mediana de 0,30 s (embedding + Qdrant). En las cuatro ejecuciones hubo **cinco** recuperaciones de 60,7–60,9 s (una, dos, una y una), con los dos modelos y en preguntas distintas. Encaja con un embedding que agota el timeout de 30 s del cliente y se reintenta. Es del proveedor de embeddings, no del modelo de generación, y es un riesgo para la Fase 6: `/knowledge/query` puede tardar un minuto antes de responder bien.
+- **Recuperación:** mediana de 0,30 s (embedding + Qdrant). En las cuatro ejecuciones hubo **cinco** recuperaciones de 60,7–60,9 s (una, dos, una y una), con los dos modelos y en preguntas distintas. Encaja con un embedding que agota el timeout de 30 s del cliente y se reintenta. Es del proveedor de embeddings, no del modelo de generación, y es un riesgo para la Fase 6: `/knowledge/query` puede tardar un minuto antes de responder bien. **Corregido en la Fase 6** (`docs/rag/analysis.es.md` §7): no eran timeouts, sino el 429 con `Retry-After: 60` del gateway, que el SDK esperaba antes de reintentar; la API ya no reintenta y responde 503 al momento.
 
 ### 5.2 Fallos de deepseek-v4-flash y lectura a mano
 

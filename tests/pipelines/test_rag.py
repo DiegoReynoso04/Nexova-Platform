@@ -119,18 +119,19 @@ def test_embed_fails_before_calling_the_provider_when_both_models_are_equal(llm_
 def test_embed_uses_the_embedding_model_and_returns_a_list(llm_env, monkeypatch):
     calls = []
 
-    def create(model, input):
-        calls.append((model, input))
+    def create(model, input, timeout):
+        calls.append((model, input, timeout.read, timeout.connect))
         return SimpleNamespace(data=[SimpleNamespace(embedding=(0.1, 0.2, 0.3))])
 
     monkeypatch.setattr(ki, "llm_client", fake_llm(create))
     assert ki.embed("¿cuánto cuesta?") == [0.1, 0.2, 0.3]
-    assert calls == [("modelo-embeddings", "¿cuánto cuesta?")]
+    # Su propio tiempo de lectura, corto: el embedding tarda 0,3 s de mediana.
+    assert calls == [("modelo-embeddings", "¿cuánto cuesta?", ki.EMBEDDING_TIMEOUT_SECONDS, ki.LLM_CONNECT_TIMEOUT_SECONDS)]
 
 
 @pytest.mark.parametrize("data", [[], [SimpleNamespace(embedding=[])]])
 def test_embed_rejects_an_empty_vector(llm_env, monkeypatch, data):
-    monkeypatch.setattr(ki, "llm_client", fake_llm(lambda model, input: SimpleNamespace(data=data)))
+    monkeypatch.setattr(ki, "llm_client", fake_llm(lambda model, input, timeout: SimpleNamespace(data=data)))
     with pytest.raises(ki.IndexingError):
         ki.embed("texto")
 
@@ -145,7 +146,7 @@ def test_embed_propagates_provider_errors(llm_env, monkeypatch):
     class ProviderDown(Exception):
         pass
 
-    def create(model, input):
+    def create(model, input, timeout):
         raise ProviderDown("modelo retirado")
 
     monkeypatch.setattr(ki, "llm_client", fake_llm(create))
@@ -412,6 +413,7 @@ def test_generate_answer_uses_the_generation_model_with_low_fixed_temperature(ch
     call = client.calls[0]
     assert call["model"] == "modelo-generacion" and call["model"] != ENV["EMBEDDING_MODEL"]
     assert call["temperature"] == rag.GENERATION_TEMPERATURE <= 0.2
+    assert (call["timeout"].read, call["timeout"].connect) == (ki.GENERATION_TIMEOUT_SECONDS, ki.LLM_CONNECT_TIMEOUT_SECONDS)
 
 
 def test_the_prompt_carries_the_chunk_text_its_citation_and_the_business_rules(chat):
@@ -754,3 +756,80 @@ def test_comparison_lists_the_questions_where_models_disagree():
     assert result["disagreements"] == {"q2": {"a/m1": True, "b/m2": False}}
     assert result["models"]["b/m2"]["passed"] == 1
     assert ev.model_slug("madrid-spain/openrouter/deepseek/deepseek-v4-flash") == "deepseek-v4-flash"
+
+
+# --- Tiempos de espera, reintentos y causa de un fallo (Fase 6) -----------------------------
+
+
+def test_the_worst_case_of_a_query_is_bounded():
+    worst = (ki.LLM_CONNECT_TIMEOUT_SECONDS + ki.EMBEDDING_TIMEOUT_SECONDS + ki.QDRANT_TIMEOUT_SECONDS
+             + ki.LLM_CONNECT_TIMEOUT_SECONDS + ki.GENERATION_TIMEOUT_SECONDS)
+    assert worst <= 25
+
+
+def test_the_interactive_client_never_retries_and_batch_scripts_do(monkeypatch):
+    monkeypatch.setattr(ki, "LLM_MAX_RETRIES", 0)
+    ki.llm_client.cache_clear()
+    settings = ki.llm_settings(ENV)
+    try:
+        client = ki.llm_client(settings)
+        assert client.max_retries == 0
+        assert (client.timeout.read, client.timeout.connect) == (ki.GENERATION_TIMEOUT_SECONDS, ki.LLM_CONNECT_TIMEOUT_SECONDS)
+        ki.use_batch_retries()
+        assert ki.llm_client(settings).max_retries == ki.BATCH_MAX_RETRIES > 0
+    finally:
+        ki.llm_client.cache_clear()
+
+
+def test_every_cli_switches_to_batch_retries(monkeypatch):
+    calls = []
+    monkeypatch.setattr(ki, "use_batch_retries", lambda: calls.append("batch"))
+    monkeypatch.setattr(ki, "setup", lambda: (_ for _ in ()).throw(ki.KnowledgeConfigError("falta QDRANT_URL")))
+    assert ki.main() == 2
+    monkeypatch.setattr(rag, "query", lambda question: "Respuesta.")
+    assert rag.main(["¿pregunta?"]) == 0
+    monkeypatch.setattr(ev, "run_compare", lambda: 0)
+    assert ev.main(["compare"]) == 0
+    assert calls == ["batch", "batch", "batch"]
+
+
+def _response(status: int):
+    import httpx  # noqa: PLC0415 (dependencia de openai, presente en el venv de services/api)
+
+    return httpx.Response(status, request=httpx.Request("POST", "http://llm.invalid/v1/embeddings"))
+
+
+def _failures():
+    import httpx  # noqa: PLC0415
+    import openai  # noqa: PLC0415
+    from qdrant_client.http.exceptions import ResponseHandlingException  # noqa: PLC0415
+
+    request = httpx.Request("POST", "http://llm.invalid/v1/embeddings")
+    return {
+        "config": [ki.KnowledgeConfigError("falta LLM_API_KEY"), ki.KnowledgeConfigError("RAG_TOP_K no es un int válido")],
+        "generation": [rag.GenerationError("el modelo devolvió una respuesta vacía")],
+        "rate_limited": [openai.RateLimitError("429", response=_response(429), body=None)],
+        "timeout": [openai.APITimeoutError(request=request), ResponseHandlingException(httpx.ReadTimeout("t")),
+                    TimeoutError()],
+        "unavailable": [openai.InternalServerError("500", response=_response(500), body=None),
+                        openai.APIConnectionError(request=request),
+                        ResponseHandlingException(httpx.ConnectError("refused")), ValueError("otra cosa")],
+    }
+
+
+@pytest.mark.parametrize("reason", rag.FAILURE_REASONS)
+def test_failure_reason_classifies_each_kind_of_error(reason):
+    for error in _failures()[reason]:
+        assert rag.failure_reason(error) == reason, repr(error)
+
+
+def test_a_timeout_wrapped_by_another_exception_is_still_a_timeout():
+    import httpx  # noqa: PLC0415
+
+    try:
+        try:
+            raise httpx.ReadTimeout("t")
+        except httpx.ReadTimeout as inner:
+            raise RuntimeError("envoltorio") from inner
+    except RuntimeError as outer:
+        assert rag.failure_reason(outer) == "timeout"
