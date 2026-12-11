@@ -51,6 +51,8 @@ services:
       # de la imagen.
       - ./services/task_queue:/app/api/task_queue
       - ./services/job_runner:/app/api/job_runner
+      # Agente LangGraph (Hito 8, Parte 1): como task_queue, montado sobre la copia de la imagen.
+      - ./services/agent:/app/api/agent
       # Solo los dos archivos del disparo, como en la imagen.
       - ./data/pipelines/business_performance/__init__.py:/pipelines/business_performance/__init__.py
       - ./data/pipelines/business_performance/trigger.py:/pipelines/business_performance/trigger.py

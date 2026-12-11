@@ -74,6 +74,9 @@ COPY task_queue ./task_queue
 # job_runner (DEV-53): task_queue reutiliza su redacción de errores (A12) y las reglas
 # de DATABASE_URL y del esquema ops. Solo SQLAlchemy y la librería estándar.
 COPY job_runner ./job_runner
+# Agente LangGraph (Hito 8, Parte 1): el grafo que llama a retrieve() y generate_answer()
+# de /pipelines/knowledge_rag.py. Librería de la API, como telemetry; se importa como `agent`.
+COPY agent ./agent
 
 # Usuario sin privilegios para el worker y Flower (`user: nexova` en Compose). La API
 # sigue como root: escribe en el bind mount de TinyDB (services/api/data) del host.
