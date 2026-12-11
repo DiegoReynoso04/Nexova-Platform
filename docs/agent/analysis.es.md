@@ -84,3 +84,8 @@ Resolución con `uv pip compile` (uv 0.12.21) de `langgraph` solo con wheels (`-
 ## 7. Registro de cambios de este análisis
 
 - **Fase 0 (2026-12-11):** primera versión.
+- **Fase 1 (2026-12-11):** `uv add` resolvió `langgraph` 1.3.2 en el proyecto de la API sin cambiar `httpx` (0.28.1). Única subida de un paquete existente: `certifi` 2026.7.22 → 2026.11.20, porque `langchain-core` 1.9.4 exige `certifi>=2026.10.19` (comprobado con `uv pip compile`). La imagen crece ≈ 41 MB.
+- **Fase 2 (2026-12-11):**
+  - **E, comprobado:** langgraph 1.3.2 rechaza al compilar una arista o un destino condicional a un nodo inexistente y un grafo sin entrada, pero **compila un nodo sin conexión**. `compile_graph()` lo comprueba sobre `get_graph()` (cada nodo, alcanzable desde `START`) y convierte el `ValueError` de langgraph en `GraphStructureError`. No se comprueba «camino hasta `END`»: en langgraph un nodo sin aristas de salida termina la corrida (el grafo dibujado lo une a `END`), así que no es un error estructural.
+  - **LangSmith:** con las banderas activadas y una clave ficticia hacia un endpoint local, un grafo de langgraph sin `agent` abre conexiones (`GET /info`, `POST /runs/multipart`); el mismo grafo a través de `agent.graph`, ninguna. El test hace las dos cosas, para que el control demuestre que sabría detectar un envío. El proceso de pytest apaga las banderas al importar `agent.graph`; el control parte de un entorno sin ellas.
+  - **Coste de importar `langgraph.graph`:** ≈ 2 s en caliente; la primera vez en Windows, 28,7 s (bytecode).

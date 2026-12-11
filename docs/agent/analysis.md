@@ -84,3 +84,8 @@ Resolved with `uv pip compile` (uv 0.12.21) for `langgraph` with wheels only (`-
 ## 7. Change log of this analysis
 
 - **Phase 0 (2026-12-11):** first version.
+- **Phase 1 (2026-12-11):** `uv add` resolved `langgraph` 1.3.2 in the API project without changing `httpx` (0.28.1). The only bump to an existing package: `certifi` 2026.7.22 → 2026.11.20, because `langchain-core` 1.9.4 requires `certifi>=2026.10.19` (checked with `uv pip compile`). The image grows by ≈ 41 MB.
+- **Phase 2 (2026-12-11):**
+  - **E, verified:** langgraph 1.3.2 rejects at compile time an edge or a conditional destination to a missing node and a graph without an entry point, but **it compiles an unconnected node**. `compile_graph()` checks it on `get_graph()` (every node reachable from `START`) and turns langgraph's `ValueError` into `GraphStructureError`. "Path to `END`" is not checked: in langgraph a node without outgoing edges ends the run (the drawn graph joins it to `END`), so it is not a structural error.
+  - **LangSmith:** with the flags on and a fake key pointing at a local endpoint, a langgraph graph without `agent` opens connections (`GET /info`, `POST /runs/multipart`); the same graph through `agent.graph`, none. The test does both, so the control proves it would detect a send. The pytest process switches the flags off when importing `agent.graph`; the control starts from an environment without them.
+  - **Cost of importing `langgraph.graph`:** ≈ 2 s warm; the first time on Windows, 28.7 s (bytecode).

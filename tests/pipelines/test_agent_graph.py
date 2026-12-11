@@ -1,0 +1,307 @@
+"""Tests unitarios del grafo del agente (Hito 8, Parte 1), sin red: el RAG es un doble.
+
+Corre con el venv de `services/api`, el único con `langgraph`:
+
+    services/api/.venv/Scripts/python -m pytest tests/pipelines/test_agent_graph.py
+
+Cubre las rutas (respuesta, sin información, pregunta inválida), que los nodos llaman a
+`retrieve()` y a `generate_answer()` y nunca a `query()`, la compilación (incluido un grafo roto),
+que compilar no necesita la configuración del RAG, y que LangSmith no recibe nada.
+"""
+
+import os
+import socket
+import subprocess
+import sys
+import threading
+import time
+from collections.abc import Iterator
+from pathlib import Path
+
+import pytest
+
+from agent import no_langsmith, nodes
+from agent.graph import (
+    GENERATE,
+    INVALID_QUESTION,
+    NO_INFORMATION,
+    NODE_NAMES,
+    RECEIVE_QUESTION,
+    RETRIEVE,
+    GraphStructureError,
+    build_graph,
+    compile_graph,
+)
+from agent.state import NO_INFORMATION_ANSWER, QUESTION_MAX_LENGTH
+from langgraph.graph import END, START, StateGraph
+
+ROOT = Path(__file__).resolve().parents[2]
+SERVICES = ROOT / "services"
+PIPELINES = ROOT / "data" / "pipelines"
+
+# Lo que devuelve `retrieve()`: el payload de Qdrant (con `company` y `language`) y el `score`. Ficticio.
+PRICING_CHUNK = {
+    "company": "nexova",
+    "source_document": "pricing-model",
+    "section": "Modelo de Tarifas › Formación corporativa",
+    "language": "es",
+    "chunk_index": 2,
+    "text": "Texto ficticio del chunk.",
+    "score": 0.71,
+}
+ANSWER = "Respuesta ficticia.\n\nFuentes:\n- pricing-model › Modelo de Tarifas › Formación corporativa"
+
+
+class FakeRag:
+    """Doble de `knowledge_rag`: registra las llamadas y falla si alguien llama a `query()`."""
+
+    def __init__(self, chunks: list[dict] | None = None, *, fail_on: str | None = None) -> None:
+        self.chunks = list(chunks or [])
+        self.fail_on = fail_on
+        self.calls: list[tuple] = []
+
+    def retrieve(self, query: str) -> list[dict]:
+        self.calls.append(("retrieve", query))
+        if self.fail_on == "retrieve":
+            raise ConnectionError("qdrant caído (simulado)")
+        return [dict(chunk) for chunk in self.chunks]
+
+    def generate_answer(self, question: str, context: list[dict]) -> str:
+        self.calls.append(("generate_answer", question, context))
+        if self.fail_on == "generate_answer":
+            raise TimeoutError("el modelo no responde (simulado)")
+        return ANSWER
+
+    def query(self, question: str) -> str:  # pragma: no cover - si se llama, el test falla
+        raise AssertionError("ningún nodo debe llamar a query()")
+
+
+def run(rag: FakeRag, question: object) -> dict:
+    return compile_graph(build_graph(lambda: rag)).invoke({"run_id": "run-test", "question": question})
+
+
+# --- Rutas -------------------------------------------------------------------------------------
+
+
+def test_a_question_with_context_is_retrieved_once_and_then_answered() -> None:
+    rag = FakeRag([PRICING_CHUNK])
+    state = run(rag, "¿Cuánto cuesta un programa de formación de 8 semanas?")
+
+    assert [call[0] for call in rag.calls] == ["retrieve", "generate_answer"]
+    assert state["outcome"] == "answered"
+    assert state["answer"] == ANSWER
+    assert state["error"] is None
+
+
+def test_generate_receives_the_retrieved_chunks_without_company_or_language() -> None:
+    rag = FakeRag([PRICING_CHUNK])
+    state = run(rag, "¿Cuánto cuesta?")
+
+    expected = {key: PRICING_CHUNK[key] for key in ("source_document", "section", "chunk_index", "score", "text")}
+    assert state["chunks"] == [expected]
+    _, question, context = rag.calls[1]
+    assert question == "¿Cuánto cuesta?"
+    assert context == [expected]
+
+
+def test_no_chunks_goes_to_no_information_without_calling_the_model() -> None:
+    rag = FakeRag([])
+    state = run(rag, "¿Qué tiempo hará mañana en Valencia?")
+
+    assert [call[0] for call in rag.calls] == ["retrieve"]
+    assert state["outcome"] == "no_information"
+    assert state["answer"] == NO_INFORMATION_ANSWER
+    assert state["answer"].startswith("La base de conocimiento no tiene información suficiente")
+    assert state["answer"].endswith("Fuentes: ninguna")
+
+
+@pytest.mark.parametrize("question", ["", "   ", "\n\t ", None, 42])
+def test_an_empty_question_goes_to_invalid_question_without_retrieving(question: object) -> None:
+    rag = FakeRag([PRICING_CHUNK])
+    state = run(rag, question)
+
+    assert rag.calls == []
+    assert state["outcome"] == "invalid_question"
+    assert state["error"] == "question_empty"
+    assert state["answer"] is None
+
+
+def test_a_question_over_the_limit_is_invalid_and_one_at_the_limit_is_not() -> None:
+    too_long = FakeRag([PRICING_CHUNK])
+    state = run(too_long, "a" * (QUESTION_MAX_LENGTH + 1))
+    assert (state["outcome"], state["error"], too_long.calls) == ("invalid_question", "question_too_long", [])
+
+    at_limit = FakeRag([PRICING_CHUNK])
+    assert run(at_limit, "a" * QUESTION_MAX_LENGTH)["outcome"] == "answered"
+
+
+def test_the_question_is_normalised_before_retrieving() -> None:
+    rag = FakeRag([PRICING_CHUNK])
+    state = run(rag, "  ¿Cuánto   cuesta\nun programa?\t")
+
+    assert state["question"] == "¿Cuánto cuesta un programa?"
+    assert rag.calls[0] == ("retrieve", "¿Cuánto cuesta un programa?")
+
+
+@pytest.mark.parametrize("failing_step", ["retrieve", "generate_answer"])
+def test_a_failure_in_a_step_propagates_unchanged(failing_step: str) -> None:
+    rag = FakeRag([PRICING_CHUNK], fail_on=failing_step)
+    expected = ConnectionError if failing_step == "retrieve" else TimeoutError
+    with pytest.raises(expected):
+        run(rag, "¿Cuánto cuesta?")
+
+
+def test_routing_functions_read_the_state() -> None:
+    assert nodes.route_after_question({"run_id": "r", "question": "", "error": "question_empty"}) == INVALID_QUESTION
+    assert nodes.route_after_question({"run_id": "r", "question": "q", "error": None}) == RETRIEVE
+    assert nodes.route_after_retrieve({"run_id": "r", "question": "q", "chunks": []}) == NO_INFORMATION
+    assert nodes.route_after_retrieve({"run_id": "r", "question": "q", "chunks": [PRICING_CHUNK]}) == GENERATE  # type: ignore[list-item]
+
+
+def test_the_default_loader_is_the_real_knowledge_rag_module() -> None:
+    rag = nodes.load_knowledge_rag()
+    assert Path(rag.__file__).resolve() == PIPELINES / "knowledge_rag.py"  # type: ignore[attr-defined]
+    assert callable(rag.retrieve) and callable(rag.generate_answer)
+
+
+# --- Estructura y compilación ------------------------------------------------------------------
+
+
+def test_the_compiled_graph_has_these_nodes_and_these_edges() -> None:
+    drawn = compile_graph(build_graph(lambda: FakeRag())).get_graph()
+    assert set(drawn.nodes) == {START, END, *NODE_NAMES}
+    edges = {(edge.source, edge.target, edge.conditional) for edge in drawn.edges}
+    assert edges == {
+        (START, RECEIVE_QUESTION, False),
+        (RECEIVE_QUESTION, RETRIEVE, True),
+        (RECEIVE_QUESTION, INVALID_QUESTION, True),
+        (RETRIEVE, GENERATE, True),
+        (RETRIEVE, NO_INFORMATION, True),
+        (GENERATE, END, False),
+        (NO_INFORMATION, END, False),
+        (INVALID_QUESTION, END, False),
+    }
+
+
+def _small_graph() -> StateGraph:
+    graph = StateGraph(dict)
+    graph.add_node("a", lambda state: {})
+    graph.add_edge(START, "a")
+    return graph
+
+
+def test_an_edge_to_a_missing_node_fails_to_compile() -> None:
+    graph = _small_graph()
+    graph.add_edge("a", "missing")
+    with pytest.raises(GraphStructureError, match="missing"):
+        compile_graph(graph)
+
+
+def test_a_conditional_destination_that_does_not_exist_fails_to_compile() -> None:
+    graph = _small_graph()
+    graph.add_conditional_edges("a", lambda state: "x", {"x": "missing"})
+    with pytest.raises(GraphStructureError, match="missing"):
+        compile_graph(graph)
+
+
+def test_an_unconnected_node_fails_to_compile() -> None:
+    """langgraph 1.3 lo compila sin quejarse; `compile_graph` no."""
+    graph = _small_graph()
+    graph.add_edge("a", END)
+    graph.add_node("lonely", lambda state: {})
+    graph.compile()  # langgraph solo: compila
+    with pytest.raises(GraphStructureError, match="lonely"):
+        compile_graph(graph)
+
+
+def _run_python(code: str, env: dict[str, str] | None = None) -> subprocess.CompletedProcess[str]:
+    """Proceso limpio (`-I`) con `services/` y `data/pipelines` en la ruta, como la imagen."""
+    prelude = f"import sys; sys.path[:0] = [{str(SERVICES)!r}, {str(PIPELINES)!r}]\n"
+    return subprocess.run([sys.executable, "-I", "-c", prelude + code], capture_output=True, text=True,
+                          timeout=120, env=env, stdin=subprocess.DEVNULL)
+
+
+def test_compiling_needs_no_rag_configuration_and_does_not_import_knowledge_rag() -> None:
+    """Con `RAG_TOP_K` inválida, importar `knowledge_rag` fallaría: compilar no lo importa; correr, sí."""
+    env = {key: value for key, value in os.environ.items()
+           if key not in ("LLM_BASE_URL", "LLM_API_KEY", "EMBEDDING_MODEL", "GENERATION_MODEL", "QDRANT_URL")}
+    env["RAG_TOP_K"] = "no-es-un-numero"
+    code = (
+        "from agent.graph import compile_graph\n"
+        "graph = compile_graph()\n"
+        "print('COMPILED', 'knowledge_rag' in sys.modules)\n"
+        "try:\n"
+        "    graph.invoke({'run_id': 'r', 'question': '¿Cuánto cuesta?'})\n"
+        "except Exception as error:\n"
+        "    print('RUN', type(error).__name__)\n"
+    )
+    result = _run_python(code, env)
+    assert result.returncode == 0, result.stderr
+    assert result.stdout.split() == ["COMPILED", "False", "RUN", "KnowledgeConfigError"]
+
+
+# --- LangSmith: nada sale del proceso ----------------------------------------------------------
+
+
+@pytest.fixture
+def fake_langsmith() -> Iterator[tuple[str, list[bytes]]]:
+    """Un endpoint HTTP local que acepta y cuenta conexiones (lo que LangSmith enviaría)."""
+    server = socket.socket()
+    server.bind(("127.0.0.1", 0))
+    server.listen(16)
+    server.settimeout(0.2)
+    received: list[bytes] = []
+    stop = threading.Event()
+
+    def serve() -> None:
+        while not stop.is_set():
+            try:
+                connection, _ = server.accept()
+            except (TimeoutError, OSError):
+                continue
+            with connection:
+                received.append(connection.recv(65536)[:80])
+                connection.sendall(b"HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: 2\r\n\r\n{}")
+
+    thread = threading.Thread(target=serve, daemon=True)
+    thread.start()
+    yield f"http://127.0.0.1:{server.getsockname()[1]}", received
+    stop.set()
+    thread.join(timeout=2)
+    server.close()
+
+
+def _langsmith_env(endpoint: str) -> dict[str, str]:
+    """LangSmith encendido con una clave ficticia hacia el endpoint local. Sin las banderas que este mismo
+    proceso apagó al importar `agent.graph`: el proceso hijo parte de un entorno que lo activa."""
+    environ = {key: value for key, value in os.environ.items() if key not in no_langsmith.TRACING_SWITCHES}
+    return {**environ, "LANGSMITH_TRACING": "true", "LANGCHAIN_TRACING_V2": "true",
+            "LANGSMITH_API_KEY": "lsv2_clave_ficticia", "LANGSMITH_ENDPOINT": endpoint}
+
+
+def test_langsmith_receives_nothing_even_when_the_environment_switches_it_on(fake_langsmith) -> None:
+    endpoint, received = fake_langsmith
+    # Control: un grafo de langgraph sin el paquete `agent` sí envía al endpoint (el test detecta el envío).
+    control = _run_python(
+        "from langgraph.graph import StateGraph, START, END\n"
+        "graph = StateGraph(dict); graph.add_node('a', lambda s: {}); graph.add_edge(START, 'a'); graph.add_edge('a', END)\n"
+        "graph.compile().invoke({'q': 'x'})\n",
+        _langsmith_env(endpoint),
+    )
+    assert control.returncode == 0, control.stderr
+    time.sleep(1)
+    assert received, "el control no envió nada: el test no podría detectar un envío"
+
+    received.clear()
+    agent = _run_python(
+        "from agent.graph import build_graph, compile_graph\n"
+        "class Rag:\n"
+        "    def retrieve(self, query): return [{'source_document': 'd', 'section': 's', 'chunk_index': 0, 'score': 0.9, 'text': 't'}]\n"
+        "    def generate_answer(self, question, context): return 'respuesta'\n"
+        "print(compile_graph(build_graph(lambda: Rag())).invoke({'run_id': 'r', 'question': 'hola'})['outcome'])\n",
+        _langsmith_env(endpoint),
+    )
+    assert agent.returncode == 0, agent.stderr
+    assert agent.stdout.strip() == "answered"
+    time.sleep(1)
+    assert received == []
