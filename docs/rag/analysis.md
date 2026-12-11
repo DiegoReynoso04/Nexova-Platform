@@ -274,3 +274,5 @@ This is **to be verified** in Phase 1 (§2): if `--env-file` overrides the shell
     1. Delete the local collection before `setup()` so that "from zero" really is: it is an index derived from the corpus, not data, and `setup()` drops it anyway.
     2. The PR draft goes in `contexts/hito7/pr-draft.md` (git-ignored, allowed by the master prompt) and not `docs/rag/pr-draft.md`, which would sit as an untracked file inside `docs/`.
     3. The PR's example answer is the endpoint's literal one (through the backoffice proxy), not the CLI's.
+
+- **2026-12-11 (user review of Phases 6–9):** the user confirms the provider. `LLM_BASE_URL` is `https://llm.4geeks.ai`, the model gateway 4Geeks gives AI Engineering students, and both IDs (`pplx-embed-v1-0.6b` and `gpt-6-luna`, with the cohort's `madrid-spain` prefix) come from the 4Geeks student panel. That meets the ticket's "models provided by 4Geeks" and settles Phase 8 decision 2: `rag-design` (§3, provider row) says so, and the line "who operates the gateway… not verified" leaves `rag-design` §7 and `review` §9.

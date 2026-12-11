@@ -96,7 +96,7 @@ La tabla con lo que mantiene junto cada chunk está en [`analysis.es.md`](./anal
 |---|---|
 | Modelo de embeddings (`EMBEDDING_MODEL`) | `madrid-spain/openrouter/perplexity/pplx-embed-v1-0.6b` |
 | Modelo de generación (`GENERATION_MODEL`) | `madrid-spain/openrouter/openai/gpt-6-luna` |
-| Proveedor | Un gateway compatible con OpenAI (`LLM_BASE_URL`, `LLM_API_KEY`) con los IDs que dio el usuario; SDK `openai` |
+| Proveedor | El gateway de modelos de 4Geeks para los alumnos de AI Engineering, compatible con OpenAI: `LLM_BASE_URL=https://llm.4geeks.ai` y `LLM_API_KEY` (la clave, solo en el `.env`). Los dos IDs salen del panel de alumno de 4Geeks, con el prefijo `madrid-spain` de la cohorte. SDK `openai` |
 | Dimensión | 1024, medida con una llamada real. El código no la fija: `setup()` la saca de los vectores reales |
 | Distancia en Qdrant | Coseno (`Distance.COSINE`) |
 | `top_k` / `min_score` | 5 / 0.25 (`RAG_TOP_K`, `RAG_MIN_SCORE`) |
@@ -172,7 +172,6 @@ Ejecutada el 2026-12-10 UTC; detalle en [`data/eval/rag/evaluation_report.es.md`
 - **Las preguntas cercanas al dominio** pasan el umbral: depende del prompt y del modelo que digan «no hay información suficiente».
 - **Proveedor:** el límite de frecuencia del gateway (429 tras unas 40 llamadas seguidas) llega a la API como un 503 «espera un minuto». Si retira un modelo, la API responde 503 hasta que se cambie `GENERATION_MODEL` en el `.env` y se recree `api`.
 - **Sin verificar:**
-  - quién opera el gateway de `LLM_BASE_URL`: el BRIEFING pide modelos proporcionados por 4Geeks y aquí se usan los IDs que dio el usuario;
   - otros modelos de embeddings, un corpus mayor o una carga concurrente real;
   - el tema oscuro de `/knowledge`: el backoffice no tiene ninguno.
 

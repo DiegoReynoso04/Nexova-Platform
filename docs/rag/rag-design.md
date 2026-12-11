@@ -96,7 +96,7 @@ The table with what each chunk keeps together is in [`analysis.md`](./analysis.m
 |---|---|
 | Embedding model (`EMBEDDING_MODEL`) | `madrid-spain/openrouter/perplexity/pplx-embed-v1-0.6b` |
 | Generation model (`GENERATION_MODEL`) | `madrid-spain/openrouter/openai/gpt-6-luna` |
-| Provider | An OpenAI-compatible gateway (`LLM_BASE_URL`, `LLM_API_KEY`) with the IDs the user gave; `openai` SDK |
+| Provider | The 4Geeks model gateway for AI Engineering students, OpenAI-compatible: `LLM_BASE_URL=https://llm.4geeks.ai` and `LLM_API_KEY` (the key, only in `.env`). Both IDs come from the 4Geeks student panel, with the cohort's `madrid-spain` prefix. `openai` SDK |
 | Dimension | 1024, measured with a real call. The code does not hard-code it: `setup()` takes it from the real vectors |
 | Distance in Qdrant | Cosine (`Distance.COSINE`) |
 | `top_k` / `min_score` | 5 / 0.25 (`RAG_TOP_K`, `RAG_MIN_SCORE`) |
@@ -172,7 +172,6 @@ Run on 2026-12-10 UTC; detail in [`data/eval/rag/evaluation_report.md`](../../da
 - **Near-domain questions** pass the threshold: whether they say "not enough information" depends on the prompt and the model.
 - **Provider:** the gateway's rate limit (429 after about 40 calls in a row) reaches the API as a "wait a minute" 503. If it withdraws a model, the API answers 503 until `GENERATION_MODEL` is changed in `.env` and `api` is recreated.
 - **Not verified:**
-  - who operates the `LLM_BASE_URL` gateway: the BRIEFING asks for models provided by 4Geeks, and here the IDs the user gave are used;
   - other embedding models, a larger corpus or real concurrent load;
   - a dark theme for `/knowledge`: the backoffice has none.
 

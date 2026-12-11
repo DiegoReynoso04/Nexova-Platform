@@ -274,3 +274,5 @@ Está **por verificar** en la Fase 1 (§2): si `--env-file` sobrescribe la varia
     1. Borrar la colección local antes de `setup()` para que el «desde cero» lo sea de verdad: es un índice derivado del corpus, no un dato, y `setup()` lo borra igualmente.
     2. El borrador de la PR va en `contexts/hito7/pr-draft.md` (ignorado por git, permitido por el master prompt) y no en `docs/rag/pr-draft.md`, que quedaría como archivo sin seguimiento dentro de `docs/`.
     3. La respuesta de ejemplo de la PR es la literal del endpoint (por el proxy del backoffice), no la del CLI.
+
+- **2026-12-11 (revisión del usuario de las Fases 6–9):** el usuario confirma el proveedor. `LLM_BASE_URL` es `https://llm.4geeks.ai`, el gateway de modelos que 4Geeks da a los alumnos de AI Engineering, y los dos IDs (`pplx-embed-v1-0.6b` y `gpt-6-luna`, con el prefijo `madrid-spain` de la cohorte) salen del panel de alumno de 4Geeks. Con eso se cumple el «modelos proporcionados por 4Geeks» del ticket y queda resuelta la decisión 2 de la Fase 8: `rag-design` (§3, fila del proveedor) lo dice así, y la línea «quién opera el gateway… no verificado» sale de `rag-design` §7 y de `review` §9.

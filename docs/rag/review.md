@@ -152,7 +152,6 @@ Going through `http://localhost:3001` (not `127.0.0.1`: `next dev` blocks its re
 ## 9. Not verified
 
 - Generation is not deterministic: the answers in steps 5 to 7 change wording between runs.
-- Who operates the `LLM_BASE_URL` gateway (the BRIEFING asks for 4Geeks models; the IDs the user gave are used).
 - Real concurrent load, other embedding models and a larger corpus.
 - A dark theme for `/knowledge`: the backoffice has none.
 - More detail in [`rag-design.md`](./rag-design.md) §7 and in [`data/eval/rag/evaluation_report.md`](../../data/eval/rag/evaluation_report.md) §6.
