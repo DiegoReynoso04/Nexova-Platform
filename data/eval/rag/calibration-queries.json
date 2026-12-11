@@ -1,0 +1,17 @@
+{
+  "near_domain": [
+    {"id": "near-junior-profiles", "question": "¿Hacéis selección de perfiles junior?"},
+    {"id": "near-outsourcing-volume-discount", "question": "¿Tenéis descuento por volumen en el outsourcing?"},
+    {"id": "near-mexico-office", "question": "¿Tenéis oficina en México?"},
+    {"id": "near-training-2-weeks", "question": "¿Cuánto cuesta un programa de formación de 2 semanas?"},
+    {"id": "near-payroll", "question": "¿Ofrecéis gestión de nóminas?"}
+  ],
+  "out_of_domain": [
+    {"id": "ood-weather", "question": "¿Qué tiempo hará mañana en Valencia?"},
+    {"id": "ood-football", "question": "¿Quién ganó la última Champions League?"},
+    {"id": "ood-paella", "question": "¿Cómo se prepara una paella?"},
+    {"id": "ood-capital", "question": "¿Cuál es la capital de Australia?"},
+    {"id": "ood-laptop", "question": "¿Qué portátil me recomiendas para programar?"},
+    {"id": "ood-arithmetic", "question": "¿Cuánto es 17 por 23?"}
+  ]
+}

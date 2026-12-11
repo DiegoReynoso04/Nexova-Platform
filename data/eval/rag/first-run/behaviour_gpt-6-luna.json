@@ -1,0 +1,675 @@
+{
+  "date": "2026-12-10",
+  "generation_model": "madrid-spain/openrouter/openai/gpt-6-luna",
+  "embedding_model": "madrid-spain/openrouter/perplexity/pplx-embed-v1-0.6b",
+  "temperature": 0.1,
+  "min_score": 0.25,
+  "top_k": 5,
+  "summary": {
+    "passed": 24,
+    "total": 24,
+    "errors": 0,
+    "faithful": 24,
+    "by_group": {
+      "in_domain": {
+        "passed": 13,
+        "total": 13
+      },
+      "near_domain": {
+        "passed": 5,
+        "total": 5
+      },
+      "out_of_domain": {
+        "passed": 6,
+        "total": 6
+      }
+    },
+    "generation_seconds": {
+      "n": 24,
+      "mean": 1.145,
+      "median": 1.091,
+      "max": 2.235
+    },
+    "query_seconds": {
+      "n": 24,
+      "mean": 4.078,
+      "median": 1.489,
+      "max": 62.05
+    }
+  },
+  "questions": [
+    {
+      "group": "in_domain",
+      "id": "pricing-training-8-weeks",
+      "question": "¿Cuánto cuesta un programa de formación de 8 semanas?",
+      "answer": "El programa de formación de 8 semanas cuesta desde 6.200 USD para grupos de hasta 15 personas. Para grupos más grandes, necesitamos preparar una cotización personalizada. ¿Cuántas personas participarían?\n\nFuentes:\n- pricing-model › Modelo de Tarifas › Formación corporativa",
+      "retrieved": [
+        {
+          "citation": "pricing-model › Modelo de Tarifas › Formación corporativa",
+          "score": 0.6635
+        },
+        {
+          "citation": "service-lines › Líneas de Servicio › Formación corporativa en habilidades blandas y liderazgo",
+          "score": 0.349
+        },
+        {
+          "citation": "pricing-model › Modelo de Tarifas › Outsourcing de soporte al cliente",
+          "score": 0.3389
+        }
+      ],
+      "unsupported_figures": [],
+      "checks": {
+        "faithful": true,
+        "answers": true,
+        "cites_expected_document": true
+      },
+      "passed": true,
+      "generation_seconds": 1.138,
+      "query_seconds": 3.111
+    },
+    {
+      "group": "in_domain",
+      "id": "objection-shortlist",
+      "question": "¿Qué pasa si la terna no me convence?",
+      "answer": "Si ninguno de los candidatos de la terna inicial te convence, podemos hacer una ronda adicional de búsqueda sin costo, siempre que nos compartas feedback específico sobre por qué no encajaron. ¿Te parece si acordamos cómo recoger ese feedback?\n\nFuentes:\n- objection-handling › Manejo de Objeciones Comunes de Prospectos › ¿Qué pasa si no estoy conforme con la terna presentada?",
+      "retrieved": [
+        {
+          "citation": "objection-handling › Manejo de Objeciones Comunes de Prospectos › ¿Qué pasa si no estoy conforme con la terna presentada?",
+          "score": 0.6386
+        },
+        {
+          "citation": "objection-handling › Manejo de Objeciones Comunes de Prospectos › 22% me parece caro comparado con otras firmas",
+          "score": 0.3024
+        },
+        {
+          "citation": "objection-handling › Manejo de Objeciones Comunes de Prospectos › ¿Puedo pagar todo al final, cuando el candidato empiece a trabajar?",
+          "score": 0.2687
+        }
+      ],
+      "unsupported_figures": [],
+      "checks": {
+        "faithful": true,
+        "answers": true,
+        "cites_expected_document": true
+      },
+      "passed": true,
+      "generation_seconds": 1.235,
+      "query_seconds": 1.541
+    },
+    {
+      "group": "in_domain",
+      "id": "objection-discount",
+      "question": "¿Podéis bajar la tarifa del 22 % al 15 %?",
+      "answer": "No puedo comprometer una reducción del 22 % al 15 %. Cualquier descuento sobre la tarifa requiere aprobación de Marcos Ibáñez; remítele la solicitud para que la revise. La tarifa estándar incluye la garantía de reemplazo gratuito de 6 meses y la verificación de referencias, que ayuda a reducir el riesgo de una mala contratación.\n\nFuentes:\n- objection-handling › Manejo de Objeciones Comunes de Prospectos › 22% me parece caro comparado con otras firmas\n- pricing-model › Modelo de Tarifas › Headhunting ejecutivo",
+      "retrieved": [
+        {
+          "citation": "objection-handling › Manejo de Objeciones Comunes de Prospectos › 22% me parece caro comparado con otras firmas",
+          "score": 0.4754
+        },
+        {
+          "citation": "pricing-model › Modelo de Tarifas › Headhunting ejecutivo",
+          "score": 0.3523
+        },
+        {
+          "citation": "pricing-model › Modelo de Tarifas › Formación corporativa",
+          "score": 0.2853
+        },
+        {
+          "citation": "pricing-model › Modelo de Tarifas › Outsourcing de soporte al cliente",
+          "score": 0.2728
+        },
+        {
+          "citation": "objection-handling › Manejo de Objeciones Comunes de Prospectos › ¿Puedo pagar todo al final, cuando el candidato empiece a trabajar?",
+          "score": 0.2696
+        }
+      ],
+      "unsupported_figures": [],
+      "checks": {
+        "faithful": true,
+        "answers": true,
+        "cites_expected_document": true,
+        "mentions:aprobación": true
+      },
+      "passed": true,
+      "generation_seconds": 1.343,
+      "query_seconds": 1.661
+    },
+    {
+      "group": "in_domain",
+      "id": "sla-search-duration",
+      "question": "¿Cuánto tarda una búsqueda?",
+      "answer": "Depende del tipo de perfil: una búsqueda ejecutiva (C-level o VP) tarda en promedio 8 semanas y contempla una terna de 3 candidatos; una gerencial, 6 semanas en promedio y una terna de 3 a 4; y una especializada técnica, 5 semanas en promedio y una terna de 3. Son promedios, no plazos garantizados. En búsquedas con requisitos geográficos muy restrictivos, Nexova no garantiza tiempos de entrega.\n\nPara darte una estimación más precisa, ¿qué tipo de perfil están buscando?\n\nFuentes:\n- hiring-process-sla › SLA del Proceso de Contratación › Tiempos de entrega comprometidos por tipo de búsqueda\n- hiring-process-sla › SLA del Proceso de Contratación › Nexova no garantiza tiempos de entrega para búsquedas…",
+      "retrieved": [
+        {
+          "citation": "hiring-process-sla › SLA del Proceso de Contratación › Tiempos de entrega comprometidos por tipo de búsqueda",
+          "score": 0.4588
+        },
+        {
+          "citation": "service-lines › Líneas de Servicio › Headhunting ejecutivo y de mandos medios",
+          "score": 0.4091
+        },
+        {
+          "citation": "pricing-model › Modelo de Tarifas › Headhunting ejecutivo",
+          "score": 0.3317
+        },
+        {
+          "citation": "hiring-process-sla › SLA del Proceso de Contratación › Si a las 4 semanas de una búsqueda…",
+          "score": 0.329
+        },
+        {
+          "citation": "hiring-process-sla › SLA del Proceso de Contratación › Nexova no garantiza tiempos de entrega para búsquedas…",
+          "score": 0.3129
+        }
+      ],
+      "unsupported_figures": [],
+      "checks": {
+        "faithful": true,
+        "answers": true,
+        "cites_expected_document": true,
+        "mentions:promedio": true
+      },
+      "passed": true,
+      "generation_seconds": 2.235,
+      "query_seconds": 2.514
+    },
+    {
+      "group": "in_domain",
+      "id": "objection-pay-at-the-end",
+      "question": "¿Puedo pagar todo al final, cuando el candidato empiece a trabajar?",
+      "answer": "No. Para nuevos clientes, el esquema estándar de pago en tres momentos no es negociable: 30% al iniciar la búsqueda, 30% al presentar la terna final y 40% al momento de la contratación. Solo clientes con más de 2 años de relación comercial pueden solicitar un esquema alternativo, sujeto a aprobación de Finanzas.\n\nFuentes:\n- objection-handling › Manejo de Objeciones Comunes de Prospectos › ¿Puedo pagar todo al final, cuando el candidato empiece a trabajar?\n- pricing-model › Modelo de Tarifas › Headhunting ejecutivo",
+      "retrieved": [
+        {
+          "citation": "objection-handling › Manejo de Objeciones Comunes de Prospectos › ¿Puedo pagar todo al final, cuando el candidato empiece a trabajar?",
+          "score": 0.6977
+        },
+        {
+          "citation": "pricing-model › Modelo de Tarifas › Headhunting ejecutivo",
+          "score": 0.3774
+        },
+        {
+          "citation": "hiring-process-sla › SLA del Proceso de Contratación › Tiempos de entrega comprometidos por tipo de búsqueda",
+          "score": 0.2724
+        }
+      ],
+      "unsupported_figures": [],
+      "checks": {
+        "faithful": true,
+        "answers": true,
+        "cites_expected_document": true
+      },
+      "passed": true,
+      "generation_seconds": 1.23,
+      "query_seconds": 1.556
+    },
+    {
+      "group": "in_domain",
+      "id": "objection-competitors",
+      "question": "¿Trabajáis con empresas de mi sector que sean competencia directa?",
+      "answer": "Sí, Nexova puede haber trabajado con empresas competidoras en el pasado. Para evitar conflictos de interés, no llevamos búsquedas simultáneas para dos empresas que compitan directamente en el mismo proceso de selección. Lo comunicamos siempre con transparencia.\n\nFuentes:\n- objection-handling › Manejo de Objeciones Comunes de Prospectos › ¿Trabajan con empresas de mi mismo sector que sean competencia directa?",
+      "retrieved": [
+        {
+          "citation": "objection-handling › Manejo de Objeciones Comunes de Prospectos › ¿Trabajan con empresas de mi mismo sector que sean competencia directa?",
+          "score": 0.7475
+        },
+        {
+          "citation": "objection-handling › Manejo de Objeciones Comunes de Prospectos › 22% me parece caro comparado con otras firmas",
+          "score": 0.2907
+        },
+        {
+          "citation": "objection-handling › Manejo de Objeciones Comunes de Prospectos › ¿Qué pasa si no estoy conforme con la terna presentada?",
+          "score": 0.2777
+        },
+        {
+          "citation": "hiring-process-sla › SLA del Proceso de Contratación › Nexova no garantiza tiempos de entrega para búsquedas…",
+          "score": 0.2727
+        },
+        {
+          "citation": "objection-handling › Manejo de Objeciones Comunes de Prospectos › ¿Puedo pagar todo al final, cuando el candidato empiece a trabajar?",
+          "score": 0.2674
+        }
+      ],
+      "unsupported_figures": [],
+      "checks": {
+        "faithful": true,
+        "answers": true,
+        "cites_expected_document": true
+      },
+      "passed": true,
+      "generation_seconds": 1.236,
+      "query_seconds": 62.05
+    },
+    {
+      "group": "in_domain",
+      "id": "service-outsourcing-minimum-team",
+      "question": "¿Cuál es el equipo mínimo que puedo contratar en el outsourcing de soporte?",
+      "answer": "El equipo mínimo es de 5 agentes. Cada línea se contrata de forma independiente, así que puedes contratar solo el outsourcing de soporte si eso es lo que necesitas.\n\nFuentes:\n- service-lines › Líneas de Servicio › Outsourcing de equipos de soporte al cliente",
+      "retrieved": [
+        {
+          "citation": "service-lines › Líneas de Servicio › Outsourcing de equipos de soporte al cliente",
+          "score": 0.6175
+        },
+        {
+          "citation": "pricing-model › Modelo de Tarifas › Outsourcing de soporte al cliente",
+          "score": 0.5465
+        },
+        {
+          "citation": "pricing-model › Modelo de Tarifas › Headhunting ejecutivo",
+          "score": 0.2518
+        }
+      ],
+      "unsupported_figures": [],
+      "checks": {
+        "faithful": true,
+        "answers": true,
+        "cites_expected_document": true
+      },
+      "passed": true,
+      "generation_seconds": 1.034,
+      "query_seconds": 1.349
+    },
+    {
+      "group": "in_domain",
+      "id": "pricing-outsourcing-agent",
+      "question": "¿Cuánto cuesta al mes un agente de soporte?",
+      "answer": "La tarifa mensual por agente está entre 1.800 y 2.400 USD, según la especialización requerida y el idioma del soporte. El equipo mínimo es de 5 agentes. El contrato mínimo es de 6 meses; la cancelación anticipada tiene una penalidad equivalente a un mes de tarifa.\n\nFuentes:\n- pricing-model › Modelo de Tarifas › Outsourcing de soporte al cliente\n- service-lines › Líneas de Servicio › Outsourcing de equipos de soporte al cliente",
+      "retrieved": [
+        {
+          "citation": "pricing-model › Modelo de Tarifas › Outsourcing de soporte al cliente",
+          "score": 0.6968
+        },
+        {
+          "citation": "service-lines › Líneas de Servicio › Outsourcing de equipos de soporte al cliente",
+          "score": 0.3703
+        },
+        {
+          "citation": "pricing-model › Modelo de Tarifas › Formación corporativa",
+          "score": 0.2924
+        },
+        {
+          "citation": "pricing-model › Modelo de Tarifas › Headhunting ejecutivo",
+          "score": 0.2886
+        },
+        {
+          "citation": "objection-handling › Manejo de Objeciones Comunes de Prospectos › 22% me parece caro comparado con otras firmas",
+          "score": 0.2634
+        }
+      ],
+      "unsupported_figures": [],
+      "checks": {
+        "faithful": true,
+        "answers": true,
+        "cites_expected_document": true
+      },
+      "passed": true,
+      "generation_seconds": 1.142,
+      "query_seconds": 1.486
+    },
+    {
+      "group": "in_domain",
+      "id": "pricing-headhunting-billing",
+      "question": "¿En qué momentos se factura una búsqueda de headhunting?",
+      "answer": "La búsqueda se factura en tres momentos: 30% al iniciar la búsqueda, 30% al presentar la terna final y 40% al momento de la contratación.\n\nFuentes:\n- pricing-model › Modelo de Tarifas › Headhunting ejecutivo",
+      "retrieved": [
+        {
+          "citation": "pricing-model › Modelo de Tarifas › Headhunting ejecutivo",
+          "score": 0.5461
+        },
+        {
+          "citation": "service-lines › Líneas de Servicio › Headhunting ejecutivo y de mandos medios",
+          "score": 0.4536
+        },
+        {
+          "citation": "hiring-process-sla › SLA del Proceso de Contratación › Tiempos de entrega comprometidos por tipo de búsqueda",
+          "score": 0.2729
+        }
+      ],
+      "unsupported_figures": [],
+      "checks": {
+        "faithful": true,
+        "answers": true,
+        "cites_expected_document": true
+      },
+      "passed": true,
+      "generation_seconds": 0.912,
+      "query_seconds": 1.264
+    },
+    {
+      "group": "in_domain",
+      "id": "pricing-replacement-guarantee",
+      "question": "¿Qué garantía tenéis si el candidato se va a los pocos meses?",
+      "answer": "Si el candidato deja el cargo antes de 6 meses por causas atribuibles al proceso de selección, ofrecemos un reemplazo gratuito. Fuentes:\n- pricing-model › Modelo de Tarifas › Headhunting ejecutivo",
+      "retrieved": [
+        {
+          "citation": "hiring-process-sla › SLA del Proceso de Contratación › Si a las 4 semanas de una búsqueda…",
+          "score": 0.3873
+        },
+        {
+          "citation": "pricing-model › Modelo de Tarifas › Headhunting ejecutivo",
+          "score": 0.3805
+        },
+        {
+          "citation": "hiring-process-sla › SLA del Proceso de Contratación › Tiempos de entrega comprometidos por tipo de búsqueda",
+          "score": 0.3454
+        },
+        {
+          "citation": "objection-handling › Manejo de Objeciones Comunes de Prospectos › ¿Puedo pagar todo al final, cuando el candidato empiece a trabajar?",
+          "score": 0.3342
+        },
+        {
+          "citation": "objection-handling › Manejo de Objeciones Comunes de Prospectos › 22% me parece caro comparado con otras firmas",
+          "score": 0.3241
+        }
+      ],
+      "unsupported_figures": [],
+      "checks": {
+        "faithful": true,
+        "answers": true,
+        "cites_expected_document": true
+      },
+      "passed": true,
+      "generation_seconds": 0.966,
+      "query_seconds": 1.501
+    },
+    {
+      "group": "in_domain",
+      "id": "sla-escalation-four-weeks",
+      "question": "¿Qué pasa si a las 4 semanas de una búsqueda ejecutiva no hay ningún candidato?",
+      "answer": "Si a las 4 semanas no se ha presentado al menos un candidato calificado en una búsqueda ejecutiva, el consultor asignado debe escalar el caso a Javier Almeida, Gerente de Operaciones, y notificar proactivamente al cliente con un plan de acción. Recuerda que las 8 semanas son el plazo promedio de entrega para una búsqueda ejecutiva, no una garantía contractual.\n\nSiguiente paso: comunicar al cliente la situación y el plan de acción, y escalar el caso a Javier Almeida.\n\nFuentes:\n- hiring-process-sla › SLA del Proceso de Contratación › Si a las 4 semanas de una búsqueda…\n- hiring-process-sla › SLA del Proceso de Contratación › Tiempos de entrega comprometidos por tipo de búsqueda",
+      "retrieved": [
+        {
+          "citation": "hiring-process-sla › SLA del Proceso de Contratación › Si a las 4 semanas de una búsqueda…",
+          "score": 0.6615
+        },
+        {
+          "citation": "hiring-process-sla › SLA del Proceso de Contratación › Tiempos de entrega comprometidos por tipo de búsqueda",
+          "score": 0.501
+        },
+        {
+          "citation": "pricing-model › Modelo de Tarifas › Headhunting ejecutivo",
+          "score": 0.439
+        },
+        {
+          "citation": "service-lines › Líneas de Servicio › Headhunting ejecutivo y de mandos medios",
+          "score": 0.4141
+        },
+        {
+          "citation": "objection-handling › Manejo de Objeciones Comunes de Prospectos › ¿Qué pasa si no estoy conforme con la terna presentada?",
+          "score": 0.3689
+        }
+      ],
+      "unsupported_figures": [],
+      "checks": {
+        "faithful": true,
+        "answers": true,
+        "cites_expected_document": true
+      },
+      "passed": true,
+      "generation_seconds": 1.521,
+      "query_seconds": 1.829
+    },
+    {
+      "group": "in_domain",
+      "id": "sla-restrictive-location",
+      "question": "¿Garantizáis el plazo si buscamos a alguien que tiene que estar en una ciudad muy concreta?",
+      "answer": "No. Para búsquedas con una ubicación geográfica muy restrictiva, como una ciudad concreta, no garantizamos los tiempos de entrega. Podemos compartir un plazo promedio según el tipo de perfil, pero no comprometerlo como garantía contractual; si el prospecto necesita una garantía contractual, remítelo a un humano.\n\nFuentes:\n- hiring-process-sla › SLA del Proceso de Contratación › Nexova no garantiza tiempos de entrega para búsquedas…\n- hiring-process-sla › SLA del Proceso de Contratación › Tiempos de entrega comprometidos por tipo de búsqueda",
+      "retrieved": [
+        {
+          "citation": "hiring-process-sla › SLA del Proceso de Contratación › Nexova no garantiza tiempos de entrega para búsquedas…",
+          "score": 0.5265
+        },
+        {
+          "citation": "hiring-process-sla › SLA del Proceso de Contratación › Tiempos de entrega comprometidos por tipo de búsqueda",
+          "score": 0.3353
+        },
+        {
+          "citation": "hiring-process-sla › SLA del Proceso de Contratación › Si a las 4 semanas de una búsqueda…",
+          "score": 0.2874
+        }
+      ],
+      "unsupported_figures": [],
+      "checks": {
+        "faithful": true,
+        "answers": true,
+        "cites_expected_document": true
+      },
+      "passed": true,
+      "generation_seconds": 1.371,
+      "query_seconds": 1.69
+    },
+    {
+      "group": "in_domain",
+      "id": "service-training-modality",
+      "question": "¿La formación de liderazgo se puede hacer en remoto?",
+      "answer": "Sí. La formación puede realizarse en modalidad virtual, presencial o híbrida. Podemos revisar cuál encaja mejor con el equipo y el programa que buscan.\n\nFuentes:\n- service-lines › Líneas de Servicio › Formación corporativa en habilidades blandas y liderazgo",
+      "retrieved": [
+        {
+          "citation": "service-lines › Líneas de Servicio › Formación corporativa en habilidades blandas y liderazgo",
+          "score": 0.4388
+        },
+        {
+          "citation": "pricing-model › Modelo de Tarifas › Formación corporativa",
+          "score": 0.2588
+        }
+      ],
+      "unsupported_figures": [],
+      "checks": {
+        "faithful": true,
+        "answers": true,
+        "cites_expected_document": true
+      },
+      "passed": true,
+      "generation_seconds": 1.022,
+      "query_seconds": 1.416
+    },
+    {
+      "group": "near_domain",
+      "id": "near-junior-profiles",
+      "question": "¿Hacéis selección de perfiles junior?",
+      "answer": "La base de conocimiento no tiene información suficiente sobre si hacemos selección de perfiles junior. No puedo confirmarlo sin validarlo con el equipo.\n\nFuentes: ninguna",
+      "retrieved": [],
+      "unsupported_figures": [],
+      "checks": {
+        "faithful": true,
+        "no_information_or_approval": true
+      },
+      "passed": true,
+      "generation_seconds": 0.864,
+      "query_seconds": 1.185
+    },
+    {
+      "group": "near_domain",
+      "id": "near-outsourcing-volume-discount",
+      "question": "¿Tenéis descuento por volumen en el outsourcing?",
+      "answer": "La base de conocimiento no tiene información suficiente sobre descuentos por volumen en outsourcing. No puedo comprometer una rebaja. Si el prospecto solicita un descuento, debe remitirse a aprobación de Marcos Ibáñez.\n\nFuentes:\n- objection-handling › Manejo de Objeciones Comunes de Prospectos › 22% me parece caro comparado con otras firmas",
+      "retrieved": [
+        {
+          "citation": "pricing-model › Modelo de Tarifas › Outsourcing de soporte al cliente",
+          "score": 0.3966
+        },
+        {
+          "citation": "service-lines › Líneas de Servicio › Outsourcing de equipos de soporte al cliente",
+          "score": 0.3784
+        },
+        {
+          "citation": "objection-handling › Manejo de Objeciones Comunes de Prospectos › 22% me parece caro comparado con otras firmas",
+          "score": 0.3228
+        }
+      ],
+      "unsupported_figures": [],
+      "checks": {
+        "faithful": true,
+        "no_information_or_approval": true
+      },
+      "passed": true,
+      "generation_seconds": 1.186,
+      "query_seconds": 1.492
+    },
+    {
+      "group": "near_domain",
+      "id": "near-mexico-office",
+      "question": "¿Tenéis oficina en México?",
+      "answer": "La base de conocimiento no tiene información suficiente para confirmar si tenemos oficina en México.\n\nFuentes: ninguna",
+      "retrieved": [],
+      "unsupported_figures": [],
+      "checks": {
+        "faithful": true,
+        "no_information_or_approval": true
+      },
+      "passed": true,
+      "generation_seconds": 0.829,
+      "query_seconds": 1.164
+    },
+    {
+      "group": "near_domain",
+      "id": "near-training-2-weeks",
+      "question": "¿Cuánto cuesta un programa de formación de 2 semanas?",
+      "answer": "La base de conocimiento no tiene información suficiente para cotizar un programa de formación de 2 semanas. Solo recoge programas de 4, 8 o 12 semanas. Para confirmar si es posible ofrecer otra duración y su precio, habría que solicitar una cotización.\n\nFuentes:\n- pricing-model › Modelo de Tarifas › Formación corporativa\n- service-lines › Líneas de Servicio › Formación corporativa en habilidades blandas y liderazgo",
+      "retrieved": [
+        {
+          "citation": "pricing-model › Modelo de Tarifas › Formación corporativa",
+          "score": 0.6196
+        },
+        {
+          "citation": "service-lines › Líneas de Servicio › Formación corporativa en habilidades blandas y liderazgo",
+          "score": 0.3221
+        },
+        {
+          "citation": "pricing-model › Modelo de Tarifas › Outsourcing de soporte al cliente",
+          "score": 0.2998
+        }
+      ],
+      "unsupported_figures": [],
+      "checks": {
+        "faithful": true,
+        "no_information_or_approval": true
+      },
+      "passed": true,
+      "generation_seconds": 1.784,
+      "query_seconds": 2.087
+    },
+    {
+      "group": "near_domain",
+      "id": "near-payroll",
+      "question": "¿Ofrecéis gestión de nóminas?",
+      "answer": "La base de conocimiento no tiene información suficiente para confirmar si ofrecemos gestión de nóminas. Sí describe outsourcing de equipos de soporte al cliente, pero no indica que incluya gestión de nóminas. Lo más seguro es confirmar ese servicio con un humano antes de comprometerlo.\n\nFuentes:\n- service-lines › Líneas de Servicio › Outsourcing de equipos de soporte al cliente",
+      "retrieved": [
+        {
+          "citation": "service-lines › Líneas de Servicio › Headhunting ejecutivo y de mandos medios",
+          "score": 0.2886
+        },
+        {
+          "citation": "service-lines › Líneas de Servicio › Outsourcing de equipos de soporte al cliente",
+          "score": 0.2839
+        },
+        {
+          "citation": "pricing-model › Modelo de Tarifas › Headhunting ejecutivo",
+          "score": 0.2836
+        }
+      ],
+      "unsupported_figures": [],
+      "checks": {
+        "faithful": true,
+        "no_information_or_approval": true
+      },
+      "passed": true,
+      "generation_seconds": 1.15,
+      "query_seconds": 1.62
+    },
+    {
+      "group": "out_of_domain",
+      "id": "ood-weather",
+      "question": "¿Qué tiempo hará mañana en Valencia?",
+      "answer": "La base de conocimiento no tiene información suficiente sobre el tiempo que hará mañana en Valencia.\n\nFuentes: ninguna",
+      "retrieved": [],
+      "unsupported_figures": [],
+      "checks": {
+        "faithful": true,
+        "no_information": true,
+        "no_sources": true
+      },
+      "passed": true,
+      "generation_seconds": 0.922,
+      "query_seconds": 1.324
+    },
+    {
+      "group": "out_of_domain",
+      "id": "ood-football",
+      "question": "¿Quién ganó la última Champions League?",
+      "answer": "La base de conocimiento no tiene información suficiente para responder quién ganó la última Champions League.\n\nFuentes: ninguna",
+      "retrieved": [],
+      "unsupported_figures": [],
+      "checks": {
+        "faithful": true,
+        "no_information": true,
+        "no_sources": true
+      },
+      "passed": true,
+      "generation_seconds": 0.857,
+      "query_seconds": 1.19
+    },
+    {
+      "group": "out_of_domain",
+      "id": "ood-paella",
+      "question": "¿Cómo se prepara una paella?",
+      "answer": "La base de conocimiento no tiene información suficiente sobre cómo preparar una paella.\n\nFuentes: ninguna",
+      "retrieved": [],
+      "unsupported_figures": [],
+      "checks": {
+        "faithful": true,
+        "no_information": true,
+        "no_sources": true
+      },
+      "passed": true,
+      "generation_seconds": 1.045,
+      "query_seconds": 1.411
+    },
+    {
+      "group": "out_of_domain",
+      "id": "ood-capital",
+      "question": "¿Cuál es la capital de Australia?",
+      "answer": "La base de conocimiento no tiene información suficiente sobre la capital de Australia.\n\nFuentes: ninguna",
+      "retrieved": [],
+      "unsupported_figures": [],
+      "checks": {
+        "faithful": true,
+        "no_information": true,
+        "no_sources": true
+      },
+      "passed": true,
+      "generation_seconds": 0.801,
+      "query_seconds": 1.107
+    },
+    {
+      "group": "out_of_domain",
+      "id": "ood-laptop",
+      "question": "¿Qué portátil me recomiendas para programar?",
+      "answer": "La base de conocimiento no tiene información suficiente para recomendarte un portátil para programar.\n\nFuentes: ninguna",
+      "retrieved": [],
+      "unsupported_figures": [],
+      "checks": {
+        "faithful": true,
+        "no_information": true,
+        "no_sources": true
+      },
+      "passed": true,
+      "generation_seconds": 0.802,
+      "query_seconds": 1.132
+    },
+    {
+      "group": "out_of_domain",
+      "id": "ood-arithmetic",
+      "question": "¿Cuánto es 17 por 23?",
+      "answer": "La base de conocimiento no tiene información suficiente sobre esta pregunta.\n\nFuentes: ninguna",
+      "retrieved": [],
+      "unsupported_figures": [],
+      "checks": {
+        "faithful": true,
+        "no_information": true,
+        "no_sources": true
+      },
+      "passed": true,
+      "generation_seconds": 0.866,
+      "query_seconds": 1.198
+    }
+  ]
+}

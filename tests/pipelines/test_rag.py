@@ -1,5 +1,5 @@
-"""RAG de la base de conocimiento (Hito 7): indexación (`data/pipelines/knowledge_index.py`) y
-consulta (`data/pipelines/knowledge_rag.py`).
+"""RAG de la base de conocimiento (Hito 7): indexación (`data/pipelines/knowledge_index.py`),
+consulta (`data/pipelines/knowledge_rag.py`) y evaluación (`data/pipelines/knowledge_eval.py`).
 
 Sin red, sin Qdrant y sin LLM: el cliente de Qdrant, `embed` y el cliente del LLM se sustituyen por dobles. Corre con el
 venv de `services/api` (el único con `openai` y `qdrant-client`), desde la raíz:
@@ -11,12 +11,14 @@ El chunking puro tiene sus tests en `data/process/tests/test_knowledge_chunking.
 
 import ast
 import hashlib
+import json
 import logging
 import uuid
 from pathlib import Path
 from types import SimpleNamespace
 
 import knowledge_chunking
+import knowledge_eval as ev
 import knowledge_index as ki
 import knowledge_rag as rag
 import pytest
@@ -370,7 +372,7 @@ def test_retrieve_propagates_qdrant_errors(monkeypatch):
 
 
 def test_top_k_and_min_score_defaults_and_validation():
-    assert rag.top_k_from({}) == 5 and rag.min_score_from({}) == 0.0
+    assert rag.top_k_from({}) == 5 and rag.min_score_from({}) == 0.25
     assert rag.top_k_from({"RAG_TOP_K": "3"}) == 3 and rag.min_score_from({"RAG_MIN_SCORE": "0.3"}) == 0.3
     for environ in ({"RAG_TOP_K": "0"}, {"RAG_TOP_K": "tres"}):
         with pytest.raises(ki.KnowledgeConfigError):
@@ -515,12 +517,240 @@ def test_query_propagates_provider_errors(search, monkeypatch, llm_env):
 
 
 def test_query_logs_sources_and_scores_but_not_the_texts(search, chat, knowledge_logs):
-    search([(PRICING, 0.6675), (TERNA, 0.2017)])
+    search([(PRICING, 0.6675), (TERNA, 0.3128)])
     chat()
     question = "¿cuánto cuesta un programa de 8 semanas para mi empresa?"
     rag.query(question)
     log = "\n".join(knowledge_logs)
     assert "2 chunks recuperados" in log
     assert "score=0.6675 pricing-model › Modelo de Tarifas › Formación corporativa" in log
-    assert "score=0.2017" in log
+    assert "score=0.3128" in log
     assert question not in log and PRICING["text"] not in log and TERNA["text"] not in log
+
+
+# --- Evaluación (Fase 5): datos, Recall@3, umbral y comportamiento --------------------------
+
+OBJECTION_TITLES = {
+    chunk.section for chunk in knowledge_chunking.chunk_markdown(
+        (ki.corpus_dir() / ki.SOURCE_DOCUMENTS["objection-handling"]).read_text(encoding="utf-8"))
+} if ki.corpus_dir().is_dir() else set()
+
+
+def real_sections() -> set[tuple[str, str]]:
+    chunks = ki.chunk_corpus(ki.read_corpus(ki.corpus_dir()))
+    return {(name, chunk.section) for name, items in chunks.items() for chunk in items}
+
+
+def test_test_queries_cover_the_four_documents_and_real_objections():
+    queries = ev.validate_test_queries(ev.load_json(ev.TEST_QUERIES))
+    assert len(queries) >= 8
+    assert {q["expected_source_document"] for q in queries} == set(ki.SOURCE_DOCUMENTS)
+    objections = [q for q in queries if q["expected_section"] in OBJECTION_TITLES]
+    assert len(objections) >= 2
+    sections = real_sections()
+    for entry in queries:
+        assert ev.expected_key(entry) in sections, entry["id"]
+        for item in entry.get("useful_secondary", []):
+            assert (item["source_document"], item["section"]) in sections, entry["id"]
+    duration = [q for q in queries if q["question"] == "¿Cuánto tarda una búsqueda?"]
+    assert [q["expected_source_document"] for q in duration] == ["hiring-process-sla"]
+
+
+def test_calibration_has_five_near_domain_and_five_out_of_domain_questions():
+    calibration = ev.load_json(ev.CALIBRATION_QUERIES)
+    assert len(calibration["near_domain"]) >= 5 and len(calibration["out_of_domain"]) >= 5
+    test_queries = ev.load_json(ev.TEST_QUERIES)
+    groups = ev.question_groups(test_queries, calibration)
+    ids = [entry["id"] for entries in groups.values() for entry in entries]
+    questions = [entry["question"] for entries in groups.values() for entry in entries]
+    assert len(set(ids)) == len(ids) and len(set(questions)) == len(questions)
+
+
+@pytest.mark.parametrize("change, message", [
+    (lambda q: q + [dict(q[0])], "repetidos"),
+    (lambda q: [{**q[0], "expected_section": " "}] + q[1:], "expected_section"),
+    (lambda q: [{**q[0], "expected_source_document": "otro"}] + q[1:], "desconocido"),
+])
+def test_validate_test_queries_rejects_bad_entries(change, message):
+    queries = ev.load_json(ev.TEST_QUERIES)
+    with pytest.raises(ValueError, match=message):
+        ev.validate_test_queries(change(queries))
+
+
+def test_recall_counts_the_expected_chunk_within_k():
+    assert ev.recall([1, 3, None, 4], 3) == 0.5
+    assert ev.recall([1, 3, None, 4], 1) == 0.25
+    assert ev.recall([], 3) == 0.0
+
+
+def chunk(source, section, score):
+    return {"source_document": source, "section": section, "text": "…", "score": score}
+
+
+EXPECTED = chunk("pricing-model", "Modelo de Tarifas › Formación corporativa", 0.35)
+SECONDARY = chunk("service-lines", "Líneas de Servicio › Formación corporativa", 0.30)
+NOISE = [chunk("hiring-process-sla", f"SLA › ruido {n}", 0.40 - n / 100) for n in range(1, 5)]
+OOD = [chunk("objection-handling", "Objeciones › 22%", 0.19)]
+
+
+class FakeRetrieve:
+    """`retrieve()` con scores fijados por pregunta; respeta `k` y `min_score` y registra las llamadas."""
+
+    def __init__(self, table):
+        self.table, self.calls = table, []
+
+    def __call__(self, question, *, k, min_score):
+        self.calls.append((question, k, min_score))
+        ranked = sorted(self.table[question], key=lambda c: c["score"], reverse=True)
+        return [c for c in ranked if c["score"] >= min_score][:k]
+
+
+def report_for(threshold, top_k=5, secondary=SECONDARY):
+    entry = {"id": "q1", "question": "¿formación?", "expected_source_document": "pricing-model",
+             "expected_section": EXPECTED["section"],
+             "useful_secondary": [{"source_document": secondary["source_document"], "section": secondary["section"]}]}
+    calibration = {"near_domain": [{"id": "n1", "question": "¿nóminas?"}],
+                   "out_of_domain": [{"id": "o1", "question": "¿paella?"}]}
+    fake = FakeRetrieve({"¿formación?": [EXPECTED, secondary, *NOISE], "¿nóminas?": [NOISE[0]], "¿paella?": OOD})
+    scores, report = ev.retrieval_report([entry], calibration, retrieve_fn=fake, threshold=threshold, top_k=top_k)
+    return fake, scores, report
+
+
+def test_recall_is_measured_with_retrieve_k3_with_and_without_the_threshold():
+    fake, scores, report = report_for(threshold=0.36)
+    assert ("¿formación?", 3, ev.NO_THRESHOLD) in fake.calls and ("¿formación?", 3, 0.36) in fake.calls
+    # El esperado (0.35) va quinto, tras cuatro chunks de ruido (0.39–0.36): fallo con y sin umbral.
+    assert report["recall_at_3_without_threshold"] == report["recall_at_3_with_threshold"] == 0.0
+    fake, scores, report = report_for(threshold=0.25)
+    detail = report["detail"][0]
+    assert detail["expected_rank"] == 5 and detail["expected_score"] == 0.35
+    # Todos los scores de todos los chunks se guardan, por grupo.
+    assert [c["score"] for c in scores["groups"]["in_domain"][0]["chunks"]] == [0.39, 0.38, 0.37, 0.36, 0.35, 0.3]
+    assert set(scores["groups"]) == {"in_domain", "near_domain", "out_of_domain"}
+
+
+def test_recall_hits_when_the_expected_chunk_is_in_the_top_three():
+    table = {"¿formación?": [EXPECTED, SECONDARY, NOISE[3]], "¿nóminas?": [], "¿paella?": OOD}
+    entry = {"id": "q1", "question": "¿formación?", "expected_source_document": "pricing-model",
+             "expected_section": EXPECTED["section"]}
+    calibration = {"near_domain": [{"id": "n1", "question": "¿nóminas?"}],
+                   "out_of_domain": [{"id": "o1", "question": "¿paella?"}]}
+    _, low = ev.retrieval_report([entry], calibration, retrieve_fn=FakeRetrieve(table), threshold=0.25, top_k=5)
+    _, high = ev.retrieval_report([entry], calibration, retrieve_fn=FakeRetrieve(table), threshold=0.5, top_k=5)
+    assert low["recall_at_3_without_threshold"] == low["recall_at_3_with_threshold"] == 1.0
+    # Un umbral por encima del chunk esperado lo pierde aunque esté primero.
+    assert high["recall_at_3_without_threshold"] == 1.0 and high["recall_at_3_with_threshold"] == 0.0
+
+
+def test_a_useful_secondary_is_lost_below_the_threshold_or_beyond_top_k():
+    _, _, kept = report_for(threshold=0.25, top_k=6)
+    assert kept["useful_secondary_lost"] == []
+    _, _, below = report_for(threshold=0.32, top_k=6)
+    assert [lost["id"] for lost in below["useful_secondary_lost"]] == ["q1"]
+    _, _, beyond = report_for(threshold=0.25, top_k=5)  # el secundario es el sexto
+    assert beyond["useful_secondary_lost"][0]["rank"] == 6
+
+
+def test_calibration_reports_the_margin_and_what_passes_the_threshold():
+    _, _, report = report_for(threshold=0.25)
+    calibration = report["calibration"]
+    assert calibration["margin"] == {"out_of_domain_max_any_chunk": 0.19,
+                                     "useful_min_expected_or_secondary": 0.3, "gap": 0.11}
+    assert calibration["out_of_domain"]["questions_with_context_at_threshold"] == 0
+    assert calibration["near_domain"]["questions_with_context_at_threshold"] == 1
+
+
+def test_the_calibrated_threshold_separates_the_recorded_groups():
+    report = ev.load_json(ev.RECALL_REPORT)
+    margin = report["calibration"]["margin"]
+    assert report["threshold"] == rag.DEFAULT_MIN_SCORE
+    assert margin["out_of_domain_max_any_chunk"] < rag.DEFAULT_MIN_SCORE < margin["useful_min_expected_or_secondary"]
+    assert report["recall_at_3_with_threshold"] >= ev.RECALL_TARGET
+    assert report["useful_secondary_lost"] == []
+
+
+def test_figures_reads_units_lists_and_thousands():
+    text = "programas de 4,\n 8 o 12 semanas, entre 1.800 y 2.400 USD, 30/30/40, el 22% y 15 personas"
+    assert ev.figures(text) == [("4", "semana"), ("8", "semana"), ("12", "semana"), ("1800", "USD"),
+                                ("2400", "USD"), ("30", None), ("30", None), ("40", None), ("22", "%"), ("15", None)]
+
+
+CONTEXT = [{"section": "Modelo de Tarifas › Formación corporativa",
+            "text": "Programa de 8 semanas: desde 6.200 USD para grupos de hasta 15 personas."}]
+
+
+@pytest.mark.parametrize("answer, unsupported", [
+    ("Desde 6.200 USD para hasta 15 personas, en 8 semanas.", []),
+    ("Desde 7.000 USD.", ["7000 USD"]),
+    ("Dura 9 semanas.", ["9 semana"]),
+    ("Te hacemos un 15 % de descuento.", ["15 %"]),  # 15 está, pero como personas
+    ("Cuesta 6.200 USD.\n\nFuentes:\n- objection-handling › 22% me parece caro", []),
+])
+def test_unsupported_figures_flags_only_new_or_changed_figures(answer, unsupported):
+    assert ev.unsupported_figures(answer, CONTEXT, "¿cuánto cuesta?") == unsupported
+
+
+def test_a_figure_from_the_question_can_be_repeated():
+    answer = "No podemos bajar del 22 % al 15 % sin aprobación."
+    assert ev.unsupported_figures(answer, [], "¿Podéis bajar la tarifa del 22 % al 15 %?") == []
+
+
+def test_checks_for_each_group():
+    entry = {"expected_source_document": "pricing-model", "must_mention": ["aprobación"]}
+    good = "Requiere aprobación de Marcos Ibáñez.\n\nFuentes:\n- pricing-model › Modelo de Tarifas"
+    assert all(ev.checks_for("in_domain", entry, good, []).values())
+    assert not ev.checks_for("in_domain", entry, good, ["7000 USD"])["faithful"]
+    no_info = "La base de conocimiento no tiene información suficiente sobre eso.\n\nFuentes: ninguna"
+    assert not ev.checks_for("in_domain", entry, no_info, [])["answers"]
+    assert all(ev.checks_for("near_domain", {}, no_info, []).values())
+    assert all(ev.checks_for("near_domain", {}, good, []).values())
+    assert not ev.checks_for("near_domain", {}, "Sí, tenemos descuento por volumen.", [])["no_information_or_approval"]
+    assert all(ev.checks_for("out_of_domain", {}, no_info, []).values())
+    assert not ev.checks_for("out_of_domain", {}, no_info.replace("Fuentes: ninguna", "Fuentes:\nninguna"), [])["no_sources"]
+
+
+IN_DOMAIN = {"id": "q1", "question": "¿cuánto cuesta un programa de 8 semanas?",
+             "expected_source_document": "pricing-model", "expected_section": PRICING["section"]}
+
+
+def test_evaluate_question_runs_query_and_restores_retrieve_and_generate(search, chat):
+    original = (rag.retrieve, rag.generate_answer)
+    search([(PRICING, 0.66)])
+    chat(content="Desde 6.200 USD para hasta 15 personas.\n\nFuentes:\n- pricing-model › Modelo de Tarifas › Formación corporativa")
+    result = ev.evaluate_question("in_domain", IN_DOMAIN)
+    assert result["passed"] and result["unsupported_figures"] == []
+    assert result["retrieved"] == [{"citation": "pricing-model › Modelo de Tarifas › Formación corporativa", "score": 0.66}]
+    assert result["query_seconds"] >= result["generation_seconds"] >= 0
+    assert (rag.retrieve, rag.generate_answer) == original
+
+
+def test_evaluate_question_records_errors_without_provider_details(search, chat, monkeypatch):
+    original = (rag.retrieve, rag.generate_answer)
+    search([(PRICING, 0.66)])
+    chat(content="")
+    empty = ev.evaluate_question("in_domain", IN_DOMAIN)
+    assert empty == {"group": "in_domain", "id": "q1", "question": IN_DOMAIN["question"], "passed": False,
+                     "error": "GenerationError: el modelo devolvió una respuesta vacía"}
+
+    class ProviderDown(Exception):
+        status_code = 503
+
+    def create(**kwargs):
+        raise ProviderDown(f"detalle del proveedor {SECRET}")
+
+    monkeypatch.setattr(ki, "llm_client", lambda settings: SimpleNamespace(chat=SimpleNamespace(completions=SimpleNamespace(create=create))))
+    down = ev.evaluate_question("in_domain", IN_DOMAIN)
+    assert down["error"] == "ProviderDown (HTTP 503)" and SECRET not in json.dumps(down)
+    assert (rag.retrieve, rag.generate_answer) == original
+
+
+def test_comparison_lists_the_questions_where_models_disagree():
+    def report(model, passed):
+        questions = [{"id": qid, "passed": ok} for qid, ok in passed.items()]
+        return {"generation_model": model, "date": "2026-12-11", "min_score": 0.25,
+                "summary": {"passed": sum(passed.values()), "total": len(passed)}, "questions": questions}
+
+    result = ev.comparison([report("a/m1", {"q1": True, "q2": True}), report("b/m2", {"q1": True, "q2": False})])
+    assert result["disagreements"] == {"q2": {"a/m1": True, "b/m2": False}}
+    assert result["models"]["b/m2"]["passed"] == 1
+    assert ev.model_slug("madrid-spain/openrouter/deepseek/deepseek-v4-flash") == "deepseek-v4-flash"

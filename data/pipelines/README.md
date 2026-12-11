@@ -43,7 +43,7 @@ Indexes the four documents of [`docs/company-knowledge-base/`](../../docs/compan
 
 ### Query: `knowledge_rag.py`
 
-- **`retrieve(query, *, k=RAG_TOP_K, min_score=RAG_MIN_SCORE)`:** `embed()` of the question and `query_points` (qdrant-client's current API) on `nexova_knowledge`, filtering `company = nexova`. It returns dicts (payload + `score`) from highest to lowest score, drops those below `min_score` and may return fewer than `k` or none. `RAG_TOP_K` (5 by default) and `RAG_MIN_SCORE` (0.0, provisional until the Phase 5 calibration) are read at import time: an invalid value fails at startup.
+- **`retrieve(query, *, k=RAG_TOP_K, min_score=RAG_MIN_SCORE)`:** `embed()` of the question and `query_points` (qdrant-client's current API) on `nexova_knowledge`, filtering `company = nexova`. It returns dicts (payload + `score`) from highest to lowest score, drops those below `min_score` and may return fewer than `k` or none. `RAG_TOP_K` (5 by default) and `RAG_MIN_SCORE` (0.25 by default, calibrated in Phase 5: [`data/eval/rag/evaluation_report.md`](../eval/rag/evaluation_report.md)) are read at import time: an invalid value fails at startup.
 - **`generate_answer(question, context)`:** the only call to `GENERATION_MODEL`, with a fixed temperature of **0.1** and up to 900 tokens. The system prompt carries the BRIEFING rules (§1, §4 and §6): a seller's voice, only the context, each figure with its case (never combining figures from different fragments), no discount on the 22 %, turnaround times as averages, transparency about competitors, plain text and "Fuentes:" at the end with the `source_document › section` labels (a title longer than 12 words is shortened in the citation to its first 8 + "…": today, the two SLA paragraphs). With an empty context the model is still called, in "no information" mode. An empty or truncated answer is a `GenerationError`.
 - **`query(question)`:** `retrieve()` + `generate_answer()`. It logs to the `nexova.knowledge` logger the number of chunks and, for each one, its score and citation; never the text of the question or of the chunks. Provider and Qdrant errors propagate.
 - **Manual test** from `services/api`, with the collection indexed:
@@ -54,6 +54,10 @@ Indexes the four documents of [`docs/company-knowledge-base/`](../../docs/compan
   ```
 
   To try another generation model without touching `.env`, set `$env:GENERATION_MODEL = "…"` in that shell (it wins over the file's).
+
+### Evaluation: `knowledge_eval.py`
+
+Recall@3 with and without the threshold, calibration of `RAG_MIN_SCORE` with in-domain, near-domain and out-of-domain questions, and behaviour checks of `query()` (discount → approval, no information, heuristic faithfulness) per generation model. Subcommands `retrieval`, `behaviour` and `compare`; commands, files and when to re-run them in [`data/eval/README.md`](../eval/README.md). Like the other `knowledge_*.py` files, it goes neither into the `nexova-pipeline` image (`data/.dockerignore`) nor into the API image (which only copies `knowledge_index.py` and `knowledge_rag.py`).
 
 Full instructions (in Spanish) in [README.es.md](./README.es.md).
 

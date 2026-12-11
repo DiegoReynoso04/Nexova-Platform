@@ -4,9 +4,19 @@ Estado vivo del proyecto. Cada entrada nueva se añade **arriba**, con fecha, y 
 
 ---
 
-## 2026-12-09/10 — Hito 7, RAG y base de conocimiento: Fases 0–3 (análisis, infraestructura, proveedor, indexación y consulta)
+## 2026-12-09/11 — Hito 7, RAG y base de conocimiento: Fases 0–5 (análisis, infraestructura, proveedor, indexación, consulta, tests y eval)
 
-**Estado: Fases 0–4 y comprobaciones del proveedor hechas y commiteadas en la rama `feature/rag-knowledge-base` (desde `main` en `b14fce5`; Fase 0 en `01c0a7e`, Fase 1 en `f2aed04`, proveedor en `a36ae22`, Fase 2 en `d9a7aaf`, Fase 3 en `e5cb050` y la regla de cifras por caso en `e72b8e8`; Fase 4 en el commit siguiente).** Sigue la Fase 5 (eval).
+**Estado: Fases 0–5 y comprobaciones del proveedor hechas y commiteadas en la rama `feature/rag-knowledge-base` (desde `main` en `b14fce5`; Fase 0 en `01c0a7e`, Fase 1 en `f2aed04`, proveedor en `a36ae22`, Fase 2 en `d9a7aaf`, Fase 3 en `e5cb050`, regla de cifras por caso en `e72b8e8`, Fase 4 en `95fde67`; Fase 5 en el commit siguiente).** Sigue la Fase 6 (`POST /knowledge/query`). Sin push ni PR (los hace el usuario).
+
+- **Fase 5 (eval y umbral, 2026-12-11; aprobada por el usuario: umbral 0.25 y gpt-6-luna):**
+  - `data/pipelines/knowledge_eval.py` (`retrieval`, `behaviour`, `compare`), `data/eval/test-queries.json` (13 del dominio, con «¿Cuánto tarda una búsqueda?»), `data/eval/rag/calibration-queries.json` (5 cercanas al dominio y 6 fuera), salidas e informe en `data/eval/rag/` (`evaluation_report.md` + `.es.md`), README de `data/eval` en los dos idiomas.
+  - Recall@3 100 % (13/13) con y sin umbral; Recall@1 92,3 %. `RAG_MIN_SCORE` = **0.25** (punto medio entre 0.1886, máximo fuera de dominio, y 0.3129, chunk útil más bajo); ningún secundario útil perdido; `retrieval` dos veces con archivos idénticos. Dentro de `api`: `min_score 0.25` y la pregunta del tiempo con «0 chunks recuperados».
+  - Comportamiento: gpt-6-luna 24/24 en dos rondas; deepseek-v4-flash 20/24 y 17/24 (6 respuestas vacías en 48, un descuento por volumen inventado, nóminas negadas). Se mantiene gpt-6-luna. DeepSeek pasado solo en la ejecución (hash del `.env` sin cambios).
+  - Tests: `test_rag.py` «65 passed» (`-W error`); 5 de 5 mutantes de `knowledge_eval.py` fallan.
+  - **Validación (salidas reales):** `services/api` unittest «Ran 760 tests … OK» y pytest «963 passed»; `data/process` «Ran 43 tests … OK»; `data/pipelines` «Ran 91 tests … OK (skipped=5)»; `tests/pipelines` «65 passed» (venv de `services/api`), «12 passed» (`data/pipelines`) y «112 passed» (raíz); `docker compose config --quiet`; servicios `healthy` y `/health` por `api:8000` y `localhost:3001/backend`.
+  - Docker Desktop se reinició durante la fase (`api`, `ui` y `flower` salieron con 255); el usuario levantó el stack de nuevo.
+- **Pendiente para la Fase 6 (petición del usuario, 2026-12-11):** las recuperaciones de ≈ 61 s apuntan a un embedding que agota el timeout de 30 s y se reintenta. Antes del endpoint, medir con un timeout corto para embeddings (p. ej. 10 s) y documentarlo; proponer timeout y reintentos para acotar el peor caso de `/knowledge/query` (orientativo ≤ 25 s) y, si se agota, 503 con mensaje claro, sin colgarse; repetir `knowledge_eval.py retrieval` después y confirmar que no cambian scores ni Recall.
+- **Pendiente para la Fase 7:** timeout de la UI acorde con ese peor caso y un estado de carga que no parezca colgado.
 
 - **Fase 4 (tests, 2026-12-11):** los 12 casos de la lista ya los cubrían los tests de las Fases 2 y 3; no se añade ninguno. Tabla caso → test en `docs/rag/analysis.md` §7. Cada archivo de `tests/pipelines` se recoge solo con su entorno (salidas: «43 tests collected» con `services/api`, «12» con `data/pipelines`, «112» con la raíz; «43 passed», «12 passed», «112 passed»). Prueba previa a la Fase 4, sin commit: las cuatro preguntas del master prompt con el umbral 0.0 (mismos scores que en la Fase 3). Sin push ni PR (los hace el usuario).
 

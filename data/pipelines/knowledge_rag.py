@@ -32,8 +32,11 @@ import knowledge_index as ki
 logger = logging.getLogger("nexova.knowledge")
 
 DEFAULT_TOP_K = 5
-# Provisional hasta la calibración de la Fase 5 (data/eval/rag/): 0.0 no descarta nada.
-DEFAULT_MIN_SCORE = 0.0
+# Calibrado en la Fase 5 (datos en data/eval/rag/recall_report.json; justificación en
+# data/eval/rag/evaluation_report.md §3):
+# punto medio entre el chunk más alto de las preguntas fuera de dominio (0.1886) y el chunk útil
+# más bajo de las del dominio (0.3129, la exclusión geográfica en «¿cuánto tarda una búsqueda?»).
+DEFAULT_MIN_SCORE = 0.25
 # Baja y fija: la respuesta debe repetir las cifras del contexto, no variar entre llamadas.
 GENERATION_TEMPERATURE = 0.1
 # Holgado para una respuesta breve con sus fuentes; si se agota, la respuesta está cortada.
