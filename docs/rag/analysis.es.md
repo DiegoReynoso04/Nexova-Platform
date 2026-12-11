@@ -255,3 +255,11 @@ Está **por verificar** en la Fase 1 (§2): si `--env-file` sobrescribe la varia
     3. Botón «Cancelar» (no lo pide el encargo): una espera de hasta 30 s sin salida sí parecería colgada.
     4. Ctrl/Cmd + Enter envía; Enter solo hace salto de línea.
     5. Los textos de error son propios por `code` (regla del backoffice), no el `detail` en español de la API, aunque digan lo mismo.
+
+- **2026-12-11 (Fase 8, documentación):** [`rag-design.es.md`](./rag-design.es.md) / [`rag-design.md`](./rag-design.md) (proceso con diagrama Mermaid, chunking con la tabla real, embeddings, idempotencia, prompt, eval con la comparación gpt-6-luna frente a deepseek-v4-flash, límites y reutilización desde LangGraph) y [`review.es.md`](./review.es.md) / [`review.md`](./review.md) (guía paso a paso con comandos y la tabla de criterios del ticket).
+  - **Normalización, medida para el documento:** el proveedor devuelve vectores sin normalizar (norma 5,37 de un embedding real) y Qdrant, con distancia coseno, los guarda normalizados (los 13 puntos con norma 1,0; colección `Cosine`, tamaño 1024, 13 puntos). El código no normaliza.
+  - **Comando de aislamiento de la guía, ejecutado:** solo `api` tiene `LLM_*`, `EMBEDDING_MODEL`, `GENERATION_MODEL` y `QDRANT_URL` (`ui`, `worker`, `flower` y `qdrant`, ninguna).
+  - **Navegador, completado para la Fase 7:** pregunta fuera de dominio → «La base de conocimiento no tiene información suficiente sobre el tiempo que hará mañana en Valencia.» y «Fuentes: ninguna», como respuesta; token estropeado en `localStorage` → la pregunta lleva a `/login` y el token se borra.
+  - **Decisiones tomadas sin consultar** (modo desatendido):
+    1. El ejemplo de LangGraph del §8 es ilustrativo y no se ejecuta: LangGraph no está autorizado como dependencia.
+    2. «Confirma que usaste modelos proporcionados por 4Geeks» (ticket, Fase 6) no se puede confirmar desde el repositorio: se documenta el gateway y los IDs que dio el usuario y queda en «no verificado».

@@ -71,7 +71,7 @@ La «interfaz mínima de consulta» del BRIEFING del Hito 7 ([`docs/training-rag
 - Campo de texto con contador (máximo 500 caracteres, como la API) y botón «Preguntar» deshabilitado si la pregunta está vacía, es demasiado larga o hay otra en curso.
 - Espera con contador de segundos, una nota a partir de 8 s y botón «Cancelar»; timeout de 30 s (el peor caso de la API es ≈ 23 s).
 - Respuesta en texto plano con su lista «Fuentes:»; errores como errores, con «Reintentar» y un texto distinto para «espera un minuto» (límite de frecuencia) y «avisa al equipo técnico» (configuración).
-- Cualquier usuario con sesión; sin telemetría propia ni librerías nuevas. Prueba manual: [`docs/rag/analysis.md`](../../docs/rag/analysis.md) §7 (Fase 7).
+- Cualquier usuario con sesión; sin telemetría propia ni librerías nuevas. Prueba manual: [`docs/rag/review.es.md`](../../docs/rag/review.es.md) §7.
 
 ### Autenticación — `/login`, `/register`, `/account/profile` (AUTH-02)
 

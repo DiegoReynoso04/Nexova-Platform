@@ -255,3 +255,11 @@ This is **to be verified** in Phase 1 (§2): if `--env-file` overrides the shell
     3. A "Cancelar" button (not asked for): a wait of up to 30 s with no way out would look hung.
     4. Ctrl/Cmd + Enter submits; plain Enter adds a line break.
     5. Error texts are the backoffice's own, by `code` (backoffice rule), not the API's Spanish `detail`, even though they say the same.
+
+- **2026-12-11 (Phase 8, documentation):** [`rag-design.md`](./rag-design.md) / [`rag-design.es.md`](./rag-design.es.md) (process with a Mermaid diagram, chunking with the real table, embeddings, idempotency, prompt, eval with the gpt-6-luna versus deepseek-v4-flash comparison, limits and reuse from LangGraph) and [`review.md`](./review.md) / [`review.es.md`](./review.es.md) (step-by-step guide with commands and the ticket's criteria table).
+  - **Normalisation, measured for the document:** the provider returns unnormalised vectors (norm 5.37 for a real embedding) and Qdrant, with cosine distance, stores them normalised (the 13 points with norm 1.0; `Cosine` collection, size 1024, 13 points). The code does not normalise.
+  - **The guide's isolation command, run:** only `api` has `LLM_*`, `EMBEDDING_MODEL`, `GENERATION_MODEL` and `QDRANT_URL` (`ui`, `worker`, `flower` and `qdrant`, none).
+  - **Browser, completed for Phase 7:** out-of-domain question → «La base de conocimiento no tiene información suficiente sobre el tiempo que hará mañana en Valencia.» and «Fuentes: ninguna», as an answer; a corrupted token in `localStorage` → the question leads to `/login` and the token is removed.
+  - **Decisions taken without consulting** (unattended mode):
+    1. The LangGraph example in §8 is illustrative and is not run: LangGraph is not an authorised dependency.
+    2. "Confirm you used models provided by 4Geeks" (ticket, Phase 6) cannot be confirmed from the repository: the gateway and the IDs the user gave are documented and it stays under "not verified".
