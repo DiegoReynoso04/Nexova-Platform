@@ -86,6 +86,8 @@ import {
   type OutboundOrderCreated,
 } from '@/types/inventory';
 
+import type { KnowledgeAnswer } from '@/types/knowledge';
+
 const COST_VARIANCE_DIRECTIONS = ['increase', 'decrease'] as const;
 import {
   SUPPLIER_CATEGORIES,
@@ -862,4 +864,16 @@ export function normalizePipelineRun(input: unknown): PipelineRun {
     week_from: readIsoDate(value, 'week_from', 'response'),
     week_to: readIsoDate(value, 'week_to', 'response'),
   };
+}
+
+// ---------------------------------------------------------------------------
+// Base de conocimiento de ventas (services/api/SPECS.md Parte K)
+// ---------------------------------------------------------------------------
+
+/** Solo se lee `answer`. Una respuesta vacía nunca se muestra como si fuera una respuesta. */
+export function normalizeKnowledgeAnswer(input: unknown): KnowledgeAnswer {
+  const value = expectObject(input, 'response');
+  const answer = readString(value, 'answer', 'response');
+  if (answer.trim() === '') throw new UnexpectedResponseError('response.answer', 'non-empty string', 'empty string');
+  return { answer };
 }

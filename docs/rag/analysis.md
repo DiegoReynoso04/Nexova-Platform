@@ -132,7 +132,7 @@ None is called `rag.py` (the `conftest.py` collision) and there is no exception 
 
 **H. UI in `uis/backoffice` → `/knowledge`.**
 - **Layers:** `app/knowledge/page.tsx` (Server Component) → `components/knowledge/…` (`'use client'`) → `hooks/use-knowledge-query.ts` → `services/knowledge.service.ts` → `lib/api-client.ts`, with `unknown` only in `services/normalizers.ts`.
-- **Backoffice scope:** `uis/backoffice/CLAUDE.md` limits the backoffice to "six pieces, and only these six". Phase 7 adds the seventh, citing the Milestone 7 BRIEFING as the authorisation.
+- **Backoffice scope:** `uis/backoffice/CLAUDE.md` limited the backoffice to "six pieces, and only these six". Phase 7 adds the seventh, citing the Milestone 7 BRIEFING as the authorisation (done: §7).
 - **Telemetry:** `/knowledge` is not in the telemetry contract's enums, so it does not emit `page_viewed` (same criterion as `/reporting`).
 
 ## 5. Where `setup()` and the eval run
@@ -243,3 +243,15 @@ This is **to be verified** in Phase 1 (§2): if `--env-file` overrides the shell
     6. `knowledge_rag` is imported on the first query, not at startup: the API starts without the RAG variables.
     7. The Docker check used HTTP requests equivalent to `/docs` (the route is in the OpenAPI with 200, 401, 422 and 503), registering a test user in the stack's local TinyDB (`rag-check-…@example.com`). It was not deleted (no-deletion rule).
   - **Tests:** `services/api/tests/test_knowledge_api.py` (21 tests) and the endpoint count in `test_serialization.py` (38 → 39). `test_rag.py` goes from 65 to 74 (timeouts, batch retries and `failure_reason`).
+
+- **2026-12-11 (Phase 7, `/knowledge` UI in `uis/backoffice`):** rules in `uis/backoffice/CLAUDE.md` ("Base de conocimiento de ventas"), which moves to seven pieces citing BRIEFING §7 ("Interfaz mínima de consulta").
+  - **Layers:** `app/knowledge/page.tsx` → `components/knowledge/knowledge-query-view.tsx` → `hooks/use-knowledge-query.ts` → `services/knowledge.service.ts` → `lib/api-client.ts`; `normalizeKnowledgeAnswer` reads only `answer` and rejects an empty one. "Base de conocimiento" link in the header. No `page_viewed` or `client_request_failed` (outside the contract's enums) and no new dependencies.
+  - **Timeout and waiting:** UI timeout of 30 s (API worst case ≈ 23 s + proxy). The wait shows a spinner, a fixed text for screen readers, a visible seconds counter and, from 8 s on, a note that it answers or warns within 30 s; a "Cancelar" button.
+  - **In the browser** (Docker stack, local test user `rag-ui-…@example.com`): without a session, `/knowledge` goes to `/login`; button disabled with an empty field; «¿Cuánto cuesta un programa de formación de 8 semanas?» → counter "1 s" with "Cancelar" and a plain-text answer with «Fuentes: pricing-model › Modelo de Tarifas › Formación corporativa»; with `qdrant` stopped, «El asistente no está disponible» with "Reintentar" (and `qdrant` started right after); 501 characters → counter in red and button disabled; 375 px without horizontal scroll (`scrollWidth` 375 = `clientWidth`); "Cancelar" at 0.4 s → back to the initial state and the late answer does not appear (8 s later).
+  - **Validation:** `tsc` and `lint` without errors, `build` with `/knowledge`, `node:test` "tests 701, pass 701" (18 from `tests/knowledge.test.mjs` and the new `production-source` rule) and Jest "288 passed" (7 from `knowledge-format`).
+  - **Decisions taken without consulting** (unattended mode; also in the final report):
+    1. **No dark theme:** the master prompt asks for light/dark, but the backoffice has no dark theme on any page (`app/globals.css` only defines light tokens). Adding a global one changes the other pieces without being able to review them; the page only uses the tokens, so it will follow the theme once it exists.
+    2. A seconds counter and a note from 8 s instead of made-up phases ("searching…", "writing…"): the API does not report progress.
+    3. A "Cancelar" button (not asked for): a wait of up to 30 s with no way out would look hung.
+    4. Ctrl/Cmd + Enter submits; plain Enter adds a line break.
+    5. Error texts are the backoffice's own, by `code` (backoffice rule), not the API's Spanish `detail`, even though they say the same.

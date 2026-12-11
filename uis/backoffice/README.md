@@ -64,6 +64,15 @@ El «Reporte Semanal de Desempeño por Oficina y Programa» para Laura (CEO) y E
 - Estados de carga, vacío, error y almacenamiento no disponible (503), sin códigos ni nombres técnicos. Cualquier usuario con sesión; sin librerías nuevas.
 - **Prueba manual** (con la API contra el Postgres efímero, nunca la demo): [`docs/reporting/subflows-dashboard-review.md`](../../docs/reporting/subflows-dashboard-review.md).
 
+### `/knowledge` — base de conocimiento de ventas (Hito 7, RAG)
+
+La «interfaz mínima de consulta» del BRIEFING del Hito 7 ([`docs/training-rag/milestone-7-rag-knowledge-base.md`](../../docs/training-rag/milestone-7-rag-knowledge-base.md) §7): una pregunta comercial y la respuesta generada con la base de conocimiento de ventas, por `POST /knowledge/query` (proxy `/backend`; contrato en [`services/api/SPECS.md`](../../services/api/SPECS.md) Parte K). Reglas en [`CLAUDE.md`](./CLAUDE.md) («Base de conocimiento de ventas»).
+
+- Campo de texto con contador (máximo 500 caracteres, como la API) y botón «Preguntar» deshabilitado si la pregunta está vacía, es demasiado larga o hay otra en curso.
+- Espera con contador de segundos, una nota a partir de 8 s y botón «Cancelar»; timeout de 30 s (el peor caso de la API es ≈ 23 s).
+- Respuesta en texto plano con su lista «Fuentes:»; errores como errores, con «Reintentar» y un texto distinto para «espera un minuto» (límite de frecuencia) y «avisa al equipo técnico» (configuración).
+- Cualquier usuario con sesión; sin telemetría propia ni librerías nuevas. Prueba manual: [`docs/rag/analysis.md`](../../docs/rag/analysis.md) §7 (Fase 7).
+
 ### Autenticación — `/login`, `/register`, `/account/profile` (AUTH-02)
 
 Contexto: [`docs/auth-frontend.md`](../../docs/auth-frontend.md); contrato: [`services/api/SPECS.md`](../../services/api/SPECS.md) Parte C.
@@ -154,12 +163,14 @@ app/
 │   ├── orders/inbound/page.tsx # Entrada de activos (lee ?asset_id=)
 │   └── orders/outbound/page.tsx # Salida de activos (lee ?asset_id=)
 ├── reporting/page.tsx          # Reporte semanal de desempeño por oficina y programa
+├── knowledge/page.tsx          # Base de conocimiento de ventas (Hito 7, RAG)
 └── globals.css                 # Tailwind v4 + paleta y tokens semánticos compartidos con talent-pipeline-tracker
 
 components/
 ├── ui/                         # primitivas: button, loading-spinner, alert, nav-link, input
 ├── auth/                       # sesión, guard, navegación de cuenta, login, registro, perfil y contraseñas
 ├── reporting/                  # vista cliente (weekly-performance-view), bloques por KPI, comparación de oficinas, selector de semana y frescura
+├── knowledge/                  # vista cliente (knowledge-query-view): pregunta, espera con contador y cancelación, respuesta y errores
 ├── incidents/                  # vista cliente (incident-analysis-view) + componentes presentacionales
 ├── suppliers/                  # vista cliente (supplier-directory-view) + filtros, tabla, formulario, badges
 ├── incident-manager/           # vistas cliente (board, form) + resumen, filtros, tabla, formulario, errores
@@ -173,6 +184,7 @@ hooks/use-incident-form.ts      # envío del formulario del gestor (formKey para
 hooks/use-auth-session.ts       # sesión: token de localStorage + validación con GET /auth/me
 hooks/use-auth-form.ts          # envío de /login, /register y los formularios de contraseña
 hooks/use-profile.ts            # /account/profile: GET /auth/me + PUT /profiles/me
+hooks/use-knowledge-query.ts    # /knowledge: reducer + sesión (una pregunta a la vez, cancelación, carreras)
 hooks/use-inventory-assets.ts   # Activos (también el selector de los formularios)
 hooks/use-inbound-form.ts       # envío de la entrada (formKey)
 hooks/use-outbound-form.ts      # activo elegido, stock reactivo y envío de la salida

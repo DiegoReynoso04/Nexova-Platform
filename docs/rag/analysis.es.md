@@ -132,7 +132,7 @@ Ninguno se llama `rag.py` (choque de `conftest.py`) y no hay excepción a la reg
 
 **H. UI en `uis/backoffice` → `/knowledge`.**
 - **Capas:** `app/knowledge/page.tsx` (Server Component) → `components/knowledge/…` (`'use client'`) → `hooks/use-knowledge-query.ts` → `services/knowledge.service.ts` → `lib/api-client.ts`, con `unknown` solo en `services/normalizers.ts`.
-- **Alcance del backoffice:** `uis/backoffice/CLAUDE.md` limita el backoffice a «seis piezas, y solo estas seis». La Fase 7 añade la séptima, citando el BRIEFING del Hito 7 como autorización.
+- **Alcance del backoffice:** `uis/backoffice/CLAUDE.md` limitaba el backoffice a «seis piezas, y solo estas seis». La Fase 7 añade la séptima, citando el BRIEFING del Hito 7 como autorización (hecho: §7).
 - **Telemetría:** `/knowledge` no está en los enums del contrato de telemetría, así que no emite `page_viewed` (mismo criterio que `/reporting`).
 
 ## 5. Dónde corren `setup()` y la eval
@@ -243,3 +243,15 @@ Está **por verificar** en la Fase 1 (§2): si `--env-file` sobrescribe la varia
     6. `knowledge_rag` se importa en la primera consulta, no al arrancar: la API arranca sin las variables del RAG.
     7. La prueba con Docker se hizo con peticiones HTTP equivalentes a las de `/docs` (la ruta está en el OpenAPI con 200, 401, 422 y 503), registrando un usuario de prueba en la TinyDB local del stack (`rag-check-…@example.com`). No se ha borrado (regla de no borrar datos).
   - **Tests:** `services/api/tests/test_knowledge_api.py` (21 tests) y el recuento de endpoints de `test_serialization.py` (38 → 39). `test_rag.py` pasa de 65 a 74 (tiempos, reintentos por lotes y `failure_reason`).
+
+- **2026-12-11 (Fase 7, UI `/knowledge` en `uis/backoffice`):** reglas en `uis/backoffice/CLAUDE.md` («Base de conocimiento de ventas»), que pasa a siete piezas citando el BRIEFING §7 («Interfaz mínima de consulta»).
+  - **Capas:** `app/knowledge/page.tsx` → `components/knowledge/knowledge-query-view.tsx` → `hooks/use-knowledge-query.ts` → `services/knowledge.service.ts` → `lib/api-client.ts`; `normalizeKnowledgeAnswer` solo lee `answer` y rechaza una vacía. Enlace «Base de conocimiento» en la cabecera. Sin `page_viewed` ni `client_request_failed` (fuera de los enums del contrato) y sin dependencias nuevas.
+  - **Timeout y espera:** timeout de la UI de 30 s (peor caso de la API ≈ 23 s + proxy). La espera muestra spinner, un texto fijo para el lector de pantalla, un contador de segundos visible y, desde los 8 s, una nota de que responde o avisa en menos de 30 s; botón «Cancelar».
+  - **En el navegador** (stack de Docker, usuario de prueba local `rag-ui-…@example.com`): sin sesión, `/knowledge` lleva a `/login`; botón deshabilitado con el campo vacío; «¿Cuánto cuesta un programa de formación de 8 semanas?» → contador «1 s» con «Cancelar» y respuesta en texto plano con «Fuentes: pricing-model › Modelo de Tarifas › Formación corporativa»; con `qdrant` parado, «El asistente no está disponible» con «Reintentar» (y `qdrant` arrancado justo después); 501 caracteres → contador en rojo y botón deshabilitado; 375 px sin scroll horizontal (`scrollWidth` 375 = `clientWidth`); «Cancelar» a los 0,4 s → vuelve al estado inicial y la respuesta tardía no aparece (8 s después).
+  - **Validación:** `tsc` y `lint` sin errores, `build` con `/knowledge`, `node:test` «tests 701, pass 701» (18 de `tests/knowledge.test.mjs` y la regla nueva de `production-source`) y Jest «288 passed» (7 de `knowledge-format`).
+  - **Decisiones tomadas sin consultar** (modo desatendido; también en el informe final):
+    1. **Sin tema oscuro:** el master prompt pide claro/oscuro, pero el backoffice no tiene tema oscuro en ninguna página (`app/globals.css` solo define tokens claros). Añadir uno global cambia las demás piezas sin poder revisarlas; la página usa solo los tokens, así que seguirá el tema cuando exista.
+    2. Contador de segundos y nota desde los 8 s en lugar de fases inventadas («buscando…», «redactando…»): la API no informa del progreso.
+    3. Botón «Cancelar» (no lo pide el encargo): una espera de hasta 30 s sin salida sí parecería colgada.
+    4. Ctrl/Cmd + Enter envía; Enter solo hace salto de línea.
+    5. Los textos de error son propios por `code` (regla del backoffice), no el `detail` en español de la API, aunque digan lo mismo.
