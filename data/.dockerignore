@@ -16,6 +16,11 @@
 raw
 eval
 
+# RAG (Hito 7): corre con el venv de services/api (openai y qdrant-client), que
+# esta imagen no tiene; la API los recibe por su propio contexto `pipelines`.
+pipelines/knowledge_*.py
+process/knowledge_*.py
+
 # Artefactos de tests y cobertura.
 **/.coverage
 **/.coverage.*

@@ -705,6 +705,34 @@ describe('código de producción', () => {
     }
   });
 
+  // Base de conocimiento (/knowledge, Hito 7): la ruta de la API solo en su servicio, la vista pasa por su
+  // hook, la respuesta se pinta como texto (nunca HTML) y no hay telemetría propia (no está en el contrato).
+  test('la base de conocimiento: ruta de la API solo en su servicio, vista por su hook y respuesta como texto', () => {
+    for (const file of [
+      'app/knowledge/page.tsx',
+      'components/knowledge/knowledge-query-view.tsx',
+      'hooks/use-knowledge-query.ts',
+      'services/knowledge.service.ts',
+      'lib/knowledge-format.ts',
+      'lib/knowledge-routes.ts',
+      'types/knowledge.ts',
+    ]) {
+      assert.ok(PRODUCTION_FILES.includes(file), file);
+    }
+    for (const file of PRODUCTION_FILES.filter((path) => path !== 'services/knowledge.service.ts')) {
+      assert.doesNotMatch(codeWithoutComments(file), /['\x60]\/knowledge\/query/, file);
+    }
+    assert.match(codeWithoutComments('app/knowledge/page.tsx'), /export const metadata/);
+    assert.doesNotMatch(codeWithoutComments('app/knowledge/page.tsx'), /['"]use client['"]/);
+    const view = codeWithoutComments('components/knowledge/knowledge-query-view.tsx');
+    assert.match(view, /from '@\/hooks\/use-knowledge-query'/);
+    assert.doesNotMatch(view, /services\/knowledge\.service|dangerouslySetInnerHTML|innerHTML|\.detail\b/);
+    assert.match(view, /whitespace-pre-wrap/);
+    for (const file of PRODUCTION_FILES.filter((path) => path.includes('knowledge'))) {
+      assert.doesNotMatch(codeWithoutComments(file), /\btrack\(|lib\/telemetry'|localStorage|sessionStorage/, file);
+    }
+  });
+
   test('el reporte semanal no muestra el centinela, la fase ni la clase de error de la corrida', () => {
     // `_unassigned` solo existe como constante tipada (types/reporting.ts); la pantalla dice «Sin programa asignado».
     const withSentinel = PRODUCTION_FILES.filter((file) => /['"`]_unassigned['"`]/.test(codeWithoutComments(file)));

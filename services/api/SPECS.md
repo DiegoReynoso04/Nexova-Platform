@@ -14,6 +14,7 @@ Una sola aplicación FastAPI (`app/main.py`) con estos dominios:
 - **Parte H (§45–§48): telemetría** — `POST /telemetry/events` (colector), `direct_stock_edit_rejected`, la tabla `telemetry_events` y `GET /telemetry/report`.
 - **Parte I (§49–§53): reporte de desempeño de negocio** — `GET /reporting/weekly-office-program-performance`, `GET /reporting/pipeline-runs/latest` y `POST /reporting/pipeline-runs` (`services/reporting`); lee el esquema `reporting` que escribe el pipeline de `data/pipelines` y dispara corridas por la REST de Prefect.
 - **Parte J (§54–§58): cola de tareas asíncronas (DEV-55)** — `GET /telemetry/report` encola y responde `202`; `GET /tasks/{task_id}` da el estado y el resultado. Redis y el worker de `services/task_queue`.
+- **Parte K (§59–§62): base de conocimiento de ventas (Hito 7, RAG)** — `POST /knowledge/query`: una pregunta comercial y su respuesta generada con los documentos de `docs/company-knowledge-base/` (Qdrant y un proveedor compatible con OpenAI, desde `data/pipelines/knowledge_rag.py`).
 
 Este documento distingue **dos orígenes** de requisitos. Mezclarlos sería atribuir al cliente decisiones que no tomó.
 
@@ -178,6 +179,7 @@ Formato único: `{"detail": ..., "code": "..."}`.
 | 503 | `pipeline_unavailable` | `POST /reporting/pipeline-runs` sin `PIPELINE_PREFECT_API_URL` o con el servidor de Prefect caído (Parte I) | `the pipeline orchestrator is not available` — nunca la URL |
 | 404 | `task_not_found` | `GET /tasks/{id}` con un id que no existe, caducó, no es un UUID o es de otro usuario (Parte J, §56) | `task not found` |
 | 503 | `task_queue_unavailable` | `GET /telemetry/report` o `GET /tasks/{id}` sin `REDIS_URL` o con Redis o el broker caídos (Parte J) | `the task queue is not available` — nunca la URL |
+| 503 | `knowledge_not_configured` / `knowledge_rate_limited` / `knowledge_timeout` / `knowledge_unavailable` / `knowledge_generation_failed` | `POST /knowledge/query`: falta configuración del RAG, el proveedor limita la frecuencia (con `Retry-After: 60`), no responde a tiempo, el proveedor o Qdrant no están disponibles, o el modelo no genera una respuesta válida (Parte K, §61) | mensaje fijo **en español** (lo lee la persona de ventas) — nunca la URL, el modelo, la clase ni el mensaje de la excepción |
 | 404 | `not_found` | ruta inexistente | `Not Found` |
 | 405 | `method_not_allowed` | método no soportado; incluye la cabecera `Allow` con los métodos permitidos | `Method Not Allowed` |
 | 413 | `file_too_large` | **body HTTP** mayor que `MAX_UPLOAD_BYTES` (por `Content-Length` o contando bytes en streaming si no hay `Content-Length`) | `request body exceeds the <N> bytes limit` |
@@ -235,6 +237,7 @@ Variables de entorno del proceso (la API no carga archivos `.env` por sí sola; 
 | `TELEMETRY_COST_VARIANCE_WINDOW` | `3` | entero de 1 a 100. Entradas anteriores con coste del mismo activo y proveedor con las que se calcula la referencia (P10) |
 | `REDIS_URL` | vacío | opcional; `redis://` o `rediss://` con host, puerto y base 0–14, o la API no arranca (el mensaje nunca repite la URL; `repr(Settings)` no la muestra). Redis de la cola de tareas (Parte J): broker en esa base y resultados y metadatos en la siguiente. Sin ella, `GET /telemetry/report` y `GET /tasks/{id}` responden 503 `task_queue_unavailable` |
 | `PIPELINE_PREFECT_API_URL` | vacío | opcional; `http://` o `https://`, o la API no arranca. API REST del servidor de Prefect del perfil `pipelines` (con Docker, `http://prefect-server:4200/api`). Sin ella, `POST /reporting/pipeline-runs` responde 503 `pipeline_unavailable`; las lecturas de `/reporting` funcionan igual (Parte I) |
+| `LLM_BASE_URL`, `LLM_API_KEY`, `EMBEDDING_MODEL`, `GENERATION_MODEL`, `QDRANT_URL`, `RAG_TOP_K`, `RAG_MIN_SCORE` | vacío (`RAG_TOP_K` 5, `RAG_MIN_SCORE` 0.25) | opcionales para arrancar: **no las lee `Settings`** sino `data/pipelines/knowledge_index.py` y `knowledge_rag.py`, en la primera consulta. Sin ellas (o con un valor inválido), la API arranca y solo `POST /knowledge/query` responde 503 `knowledge_not_configured` (Parte K). Declaradas en `.env.example`; con Docker, solo en `api` |
 
 ---
 
@@ -1073,3 +1076,39 @@ Ticket #DEV-55 (enunciado solo local en `contexts/dev-55/`). Análisis y decisio
 - **Configuración:** `REDIS_URL` (§7). En Compose, `REDIS_URL=redis://:${REDIS_PASSWORD}@redis:6379/0` en el `.env`; el worker recibe además `DATABASE_URL`.
 - **Tests:** `tests/test_telemetry_report.py` (el contrato de §48 adaptado al 202: el resultado se lee de `/tasks`) y `tests/test_tasks_api.py`, con el cliente real de `task_queue` y dobles en memoria (`task_queue.memory`); los de la cola, en `services/task_queue/tests/`.
 - **Frontend:** el backoffice (`/telemetry`) encola y sondea `GET /tasks/{id}` desde la parada 4 (A16; reglas en `uis/backoffice/CLAUDE.md`, «Reporte técnico»).
+
+---
+
+# Parte K — Base de conocimiento de ventas (Hito 7, RAG)
+
+Briefing: [`docs/training-rag/milestone-7-rag-knowledge-base.md`](../../docs/training-rag/milestone-7-rag-knowledge-base.md). Análisis y decisiones: [`docs/rag/analysis.md`](../../docs/rag/analysis.md) (§4 G y §7). La recuperación y la generación viven en [`data/pipelines/knowledge_rag.py`](../../data/pipelines/knowledge_rag.py) (`query()`), que la imagen copia en `/pipelines`; la API no recupera ni genera: el router solo llama a `query()` (`app/modules/knowledge/`).
+
+## 59. `POST /knowledge/query`
+
+- Bearer, cualquier rol. Sin token o con uno no válido → 401 `not_authenticated` (antes de validar el body).
+- **Body:** `{"question": str}`. Se quitan los espacios de los extremos; vacía, solo espacios o con más de **500 caracteres** → 422 `validation_error`. Un campo no previsto (p. ej. `top_k`) → 422 (`extra="forbid"`). El 422 nunca repite la pregunta (§5).
+- **200:** `{"answer": str}` y ninguna otra clave: el texto plano de la respuesta, con la lista «Fuentes:» que escribe el modelo. **Nunca** chunks, scores ni payloads de Qdrant: solo van al log del servidor (`nexova.knowledge`: conteo, scores y citas, sin textos).
+- **`Cache-Control: no-store`** en el 200 y en el 503: cada respuesta se genera para una pregunta.
+- **Pregunta fuera del dominio:** 200. Ningún chunk supera `RAG_MIN_SCORE`, el modelo recibe el contexto vacío y responde que la base de conocimiento no tiene información suficiente (comprobado en la eval: `data/eval/rag/evaluation_report.md`). No es un error.
+
+## 60. El handler no bloquea el bucle de eventos
+
+`query()` es síncrona y tarda segundos (embedding, Qdrant y generación). El handler es `def`, así que FastAPI lo ejecuta en su threadpool y el bucle sigue atendiendo otras peticiones (`GET /health` responde mientras una consulta lenta está en curso; lo comprueba `tests/test_knowledge_api.py`).
+
+## 61. Fallos → 503 (nunca un 200 vacío)
+
+| Causa (`knowledge_rag.failure_reason`) | `code` | `detail` |
+|---|---|---|
+| Falta una variable del RAG o tiene un valor inválido | `knowledge_not_configured` | El asistente de conocimiento no está configurado. Avisa al equipo técnico. |
+| El proveedor responde 429 (límite de frecuencia del gateway) | `knowledge_rate_limited` (+ `Retry-After: 60`) | El asistente está recibiendo demasiadas consultas. Vuelve a intentarlo en un minuto. |
+| Timeout del proveedor (embedding o generación) o de Qdrant | `knowledge_timeout` | El asistente no ha respondido a tiempo. Vuelve a intentarlo en unos segundos. |
+| Qdrant caído, error 5xx o de conexión del proveedor, o cualquier otro fallo | `knowledge_unavailable` | El asistente de conocimiento no está disponible en este momento. Vuelve a intentarlo más tarde. |
+| El modelo devuelve una respuesta vacía o cortada (`GenerationError`) | `knowledge_generation_failed` | No se ha podido generar una respuesta. Vuelve a intentarlo o reformula la pregunta. |
+
+- Cada 503 deja una línea en el log por `app/core/errors.py` (`log_knowledge_failure`): `knowledge query failed: reason=<causa> error=<clase>[ http_status=<n>]`. Nunca el mensaje de la excepción (puede llevar la URL, el modelo o el cuerpo de la respuesta del proveedor) ni la pregunta.
+- **Tiempo acotado** (medición en `docs/rag/analysis.md` §7): la consulta interactiva no reintenta (`LLM_MAX_RETRIES = 0`: tras un 429 el SDK esperaría el `Retry-After: 60` del gateway) y cada llamada tiene su límite: conexión 2 s, embedding 4 s, Qdrant 3 s y generación 12 s. Peor caso ≈ 2 + 4 + 3 + 2 + 12 = 23 s. Con el servicio `qdrant` de Compose parado, el 503 tarda ~8,5 s (el nombre `qdrant` tarda ~4 s en no resolverse en el DNS de Docker, como Redis en §56). Los scripts por lotes (`setup()`, la eval) sí reintentan (`use_batch_retries()`).
+
+## 62. Configuración y tests
+
+- **Configuración:** las variables del RAG (§7) no las lee `Settings`: la API arranca sin ellas y `knowledge_rag` se importa en la primera consulta. Con Docker, solo `api` las recibe (por su `env_file`; lo fija `tests/test_knowledge_architecture.py`).
+- **Tests:** `tests/test_knowledge_api.py`, con `app.state.knowledge_query` simulada y las excepciones reales del SDK de OpenAI, de qdrant-client y de `knowledge_*.py`: 200 con solo `answer`, 401, 422 (vacío, en blanco, demasiado largo, tipo, campo extra), un 503 por causa sin detalles internos, `Retry-After`, el log por `core/errors.py`, la API sin configuración del RAG, el handler que no es una corrutina y una consulta lenta que no bloquea `/health`. La recuperación y la generación se prueban en `tests/pipelines/test_rag.py` (venv de `services/api`).

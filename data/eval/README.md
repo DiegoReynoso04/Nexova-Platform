@@ -5,4 +5,41 @@ This folder is for **evaluation and validation**: evaluation datasets, golden se
 - **Main purpose**: centralize evaluation inputs and outputs so improvements stay measurable across project milestones.
 - **Recommendation**: document each evaluation set (what it measures, how it was built, success criteria) and avoid sensitive data; use synthetic or anonymized data when needed.
 
+## Sales RAG (Milestone 7)
+
+Evaluation of retrieval, of the `min_score` threshold and of the behaviour of `query()` (`data/pipelines/knowledge_rag.py`). Results and the threshold's justification in [`rag/evaluation_report.md`](./rag/evaluation_report.md).
+
+| File | What it is |
+|---|---|
+| `test-queries.json` | 13 in-domain questions: `id`, `question`, `expected_source_document`, `expected_section` (the payload's `section`, not the `chunk_index`). Optional: `useful_secondary` (chunks the answer needs besides the expected one) and `must_mention` (text the answer must contain) |
+| `rag/calibration-queries.json` | 5 near-domain questions (no answer in the corpus) and 6 out-of-domain ones |
+| `rag/retrieval_scores.json` | The score of **every** chunk for each question of the three groups. Deterministic: two runs give the same file |
+| `rag/recall_report.json` | Recall@3 with `retrieve(k=3)` without a threshold and with the production one, Recall@1, useful secondaries, score distribution per group and margin |
+| `rag/behaviour_<model>.json` | `query()` over the 24 questions: answer, retrieved chunks and scores, checks, unsupported figures and latencies. Not deterministic |
+| `rag/first-run/` | The first `behaviour` round of both models (before recording why a `GenerationError` happened and the retrieval time) |
+| `rag/model_comparison.json` | Summary of the `behaviour_*.json` files and the questions where the models disagree |
+
+**Commands.** From `services/api`, with Qdrant indexed (`data/pipelines/README.md`, `knowledge_index.py`) and the `services/api` venv, in PowerShell:
+
+```powershell
+$env:QDRANT_URL = "http://127.0.0.1:6333"
+# Retrieval and threshold (embeddings and Qdrant only; exits 1 if Recall@3 with the threshold < 80 %):
+uv run --no-sync --env-file ../../.env python ../../data/pipelines/knowledge_eval.py retrieval
+# Behaviour with the GENERATION_MODEL from .env:
+uv run --no-sync --env-file ../../.env python ../../data/pipelines/knowledge_eval.py behaviour
+# Another model, for this run only (the shell variable wins over .env, which is not touched):
+$env:GENERATION_MODEL = "madrid-spain/openrouter/deepseek/deepseek-v4-flash"
+uv run --no-sync --env-file ../../.env python ../../data/pipelines/knowledge_eval.py behaviour
+Remove-Item Env:GENERATION_MODEL
+# Compare the behaviour_*.json files (no network):
+uv run --no-sync python ../../data/pipelines/knowledge_eval.py compare
+```
+
+Any `LLM_*`, `EMBEDDING_MODEL`, `GENERATION_MODEL`, `RAG_TOP_K` or `RAG_MIN_SCORE` left in the shell from another test wins over `.env`: remove them first. When to re-run:
+
+- `retrieval`: after changing the corpus, the chunking, `EMBEDDING_MODEL`, the threshold or the questions.
+- `behaviour`: after changing the prompt, the temperature or `GENERATION_MODEL`.
+
+The script's tests (no network) are in `tests/pipelines/test_rag.py`. One of them checks that the default threshold still sits between the groups recorded in `recall_report.json`.
+
 > _Spanish version: [README.es.md](./README.es.md)._

@@ -4,7 +4,7 @@ Fuente de verdad de negocio: `contexts/CONTEXT.md` si existe en tu checkout (car
 
 ## Alcance actual
 
-El backoffice tiene seis piezas de negocio, y **solo estas seis**, más un reporte técnico (`/telemetry`, sección propia abajo), protegidas por la autenticación de AUTH-02 (sección propia abajo):
+El backoffice tiene siete piezas de negocio, y **solo estas siete**, más un reporte técnico (`/telemetry`, sección propia abajo), protegidas por la autenticación de AUTH-02 (sección propia abajo):
 
 1. **Vista de entrada (`/`)** — ficha de empresa y roadmap. Se mantiene tal cual.
 2. **Análisis de incidentes de soporte (`/incidents`)** — capacidad de negocio **autorizada** por el tech lead como Fase 3 del procesador de incidentes de Nexova (rama `feature/incident-analyzer`). Ver sección propia abajo.
@@ -12,6 +12,7 @@ El backoffice tiene seis piezas de negocio, y **solo estas seis**, más un repor
 4. **Gestor centralizado de incidencias (`/incident-manager`, `/incident-manager/new`)** — autorizado por el usuario el 2026-10-07 (rama `feature/centralized-incident-manager`, fase F5). Distinto de `/incidents`. Ver sección propia abajo.
 5. **Inventario de equipos y materiales (`/inventory/products`, `/inventory/orders/inbound`, `/inventory/orders/outbound`, `/inventory/orders`)** — autorizado por el usuario el 2026-10-19 (frontend del Hito 5, rama `feature/inventory-frontend`) sobre la API de `services/api` (SPECS Parte F). Ver sección propia abajo.
 6. **Reporte semanal de desempeño por oficina y programa (`/reporting`)** — autorizado por el usuario el 2026-11-12 (Parte 3 del hito Data Pipelines, rama `feature/business-pipeline-subflows`) sobre `GET /reporting/…` de `services/api` (SPECS Parte I). Ver sección propia abajo.
+7. **Base de conocimiento de ventas (`/knowledge`)** — la «interfaz mínima de consulta» que pide el BRIEFING del Hito 7 ([`docs/training-rag/milestone-7-rag-knowledge-base.md`](../../docs/training-rag/milestone-7-rag-knowledge-base.md) §7, «Entregables esperados»; rama `feature/rag-knowledge-base`), sobre `POST /knowledge/query` de `services/api` (SPECS Parte K). Ver sección propia abajo.
 
 Cualquier otra capacidad de negocio (gestión de personas, operaciones, comunicación interna…) sigue **prohibida** sin un contexto de hito propio que la respalde — mismo criterio que `uis/talent-pipeline-tracker` (que tiene su `SPECS.md`).
 
@@ -203,6 +204,23 @@ Reglas específicas (lo no citado sigue las de `/telemetry`: capas, sin librerí
 - **Estados** (exclusivos): cargando (esqueleto con la misma rejilla, sin layout shift), con datos, vacío («No hubo actividad registrada en esta semana»), semana sin calcular, y error con «Reintentar». El 503 `storage_unavailable` tiene su propio texto («Los datos no están disponibles ahora mismo»). **Ningún texto muestra códigos, nombres de columnas ni `error_class`** (`reportingErrorCopy`, probado con Jest).
 - **Fuera de la telemetría a propósito:** como `/telemetry`, `/reporting` no está en los enums del contrato, así que la página no emite `page_viewed`. Añadirlo sería la versión `1.1.0`.
 - **Tests:** `tests/reporting.test.mjs` (normalizadores, servicio, reducers y sesiones), `__tests__/utils/reporting-format.test.ts` (Jest: semanas, subtotales, monedas, frescura y textos) y las dos reglas de `tests/production-source.test.mjs` (rutas de la API solo en el servicio; sin el centinela ni la fase de la corrida en pantalla).
+
+## Base de conocimiento de ventas (`/knowledge`)
+
+Hito 7 (RAG). Fuentes de verdad, por orden: el BRIEFING [`docs/training-rag/milestone-7-rag-knowledge-base.md`](../../docs/training-rag/milestone-7-rag-knowledge-base.md) (§7: «Interfaz mínima de consulta funcionando contra ese endpoint») y el contrato [`services/api/SPECS.md`](../../services/api/SPECS.md) Parte K (§59–§62). Decisiones en [`docs/rag/analysis.md`](../../docs/rag/analysis.md) (§4 H y §7). Mismas reglas que `/incidents` para no inventar campos ni endpoints.
+
+Reglas específicas (lo no citado sigue las de `/telemetry`: capas, sin `console.*` ni persistencia en el navegador):
+
+- **Capas:** `app/knowledge/page.tsx` (Server Component, metadata) → `components/knowledge/knowledge-query-view.tsx` (`'use client'`) → `hooks/use-knowledge-query.ts` (reducer puro + sesión sin React + hook) → `services/knowledge.service.ts` (único módulo con `/knowledge/query`) → `lib/api-client.ts`. `unknown` solo en `services/normalizers.ts` (`normalizeKnowledgeAnswer`, que solo lee `answer` y rechaza una respuesta vacía). Sin variable de entorno nueva: va por `NEXT_PUBLIC_API_URL` (con Docker, `/backend`). Ruta en `lib/knowledge-routes.ts`; textos y límites en `lib/knowledge-format.ts`.
+- **Quién lo ve:** cualquier usuario con sesión. Enlace «Base de conocimiento» en la cabecera, después de «Reporte semanal».
+- **Formulario:** un `<textarea>` con su `<label>`, contador «N / 500 caracteres» (el límite de la API, sin los espacios de los extremos) y botón «Preguntar» **deshabilitado** con la pregunta vacía, en blanco, de más de 500 caracteres o con otra en curso; una pregunta no válida no sale del navegador. Ctrl/Cmd + Enter envía.
+- **Espera que no parece colgada:** spinner, el texto fijo «Buscando en la base de conocimiento y redactando la respuesta…» (`role="status"`, anunciado una vez) y un contador de segundos visible (`aria-hidden`, cambia cada segundo). A partir de 8 s (`SLOW_ANSWER_AFTER_SECONDS`), una nota explica que el asistente responde o avisa en menos de 30 s. Botón «Cancelar»: aborta la petición y descarta la respuesta tardía; preguntar de nuevo cancela la anterior.
+- **Timeout de la UI: 30 s** (`KNOWLEDGE_TIMEOUT_MS`), por encima del peor caso de la API (≈ 23 s, SPECS §61) más el proxy `/backend`.
+- **Respuesta en texto plano:** `whitespace-pre-wrap` sobre un `<p>`, nunca HTML (`dangerouslySetInnerHTML` prohibido), con la pregunta a la que responde encima. La lista «Fuentes:» la escribe el modelo dentro de `answer`.
+- **Errores como errores:** `Alert` de error con título y texto por tipo (`knowledgeErrorCopy`) y «Reintentar» (salvo sesión caducada y pregunta no válida). Los cinco 503 de la API se distinguen por `code` (configuración → «Avisa al equipo técnico»; 429 → «Espera un minuto»; timeout; no disponible; generación fallida). El `detail` de la API nunca se muestra. Ningún texto muestra códigos HTTP, URLs, modelos ni nombres de variables (Jest).
+- **Tema:** solo los tokens de `app/globals.css` (`bg-surface`, `text-ink`, `border-border`…). El backoffice no tiene tema oscuro; la página lo seguirá cuando los tokens lo tengan.
+- **Fuera de la telemetría a propósito:** `/knowledge` y `/knowledge/query` no están en los enums del contrato, así que la página no emite `page_viewed` ni `client_request_failed` (mismo criterio que `/reporting`).
+- **Tests:** `tests/knowledge.test.mjs` (normalizador, servicio con el cliente real, reducer y sesión: cancelación, carreras y `dispose`), `__tests__/utils/knowledge-format.test.ts` (Jest: límites, estado de carga y textos) y la regla de `tests/production-source.test.mjs` (ruta de la API solo en el servicio, vista por su hook, respuesta como texto, sin telemetría ni almacenamiento).
 
 ## Docker (#infra-40)
 

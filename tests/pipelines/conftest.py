@@ -12,7 +12,9 @@ imagen `nexova-pipeline:dev`), porque `pipeline.py` lo importa.
 
 Esta carpeta tiene también `test_sales_forecast.py` (modelo de predicción de ventas) y
 `test_sales_forecast_evaluation.py` (su evaluación técnica), que corren con el entorno de la raíz
-(`uv run python -m pytest tests/pipelines/test_sales_forecast.py`). Cada
+(`uv run python -m pytest tests/pipelines/test_sales_forecast.py`), y `test_rag.py` (RAG del
+Hito 7), que corre con el venv de `services/api`, el único con `openai` y `qdrant-client`
+(`services/api/.venv/Scripts/python -m pytest tests/pipelines/test_rag.py`). Cada
 entorno tiene solo las dependencias de su archivo, así que aquí no se recoge el archivo cuyo entorno
 falta y la cabecera de pytest lo dice. Con Prefect instalado, `pipeline` se importa como siempre (si
 le falta otra dependencia, falla alto como antes).
@@ -37,11 +39,14 @@ for _path in (ROOT / "packages" / "shared", ROOT / "data" / "process", ROOT / "d
 # Qué entorno es: el de `data/pipelines` (Prefect) o el de la raíz (pandas, numpy y scikit-learn).
 HAS_PIPELINE_ENV = importlib.util.find_spec("prefect") is not None
 HAS_FORECAST_ENV = all(importlib.util.find_spec(name) is not None for name in ("pandas", "numpy", "sklearn"))
+# El de `services/api` (RAG del Hito 7): los dos SDK que usan `knowledge_index` y `knowledge_rag`.
+HAS_RAG_ENV = all(importlib.util.find_spec(name) is not None for name in ("openai", "qdrant_client"))
 # Mensajes en ASCII: la consola de Windows rompe las tildes de la cabecera de pytest.
 _NOT_COLLECTED = {
     "test_pipeline.py": (HAS_PIPELINE_ENV, "sin Prefect en este entorno; usa el venv de data/pipelines"),
     "test_sales_forecast.py": (HAS_FORECAST_ENV, "sin pandas/numpy/scikit-learn; usa `uv run` desde la raiz"),
     "test_sales_forecast_evaluation.py": (HAS_FORECAST_ENV, "sin pandas/numpy/scikit-learn; usa `uv run` desde la raiz"),
+    "test_rag.py": (HAS_RAG_ENV, "sin openai/qdrant-client; usa el venv de services/api"),
 }
 collect_ignore = [name for name, (available, _) in _NOT_COLLECTED.items() if not available]
 

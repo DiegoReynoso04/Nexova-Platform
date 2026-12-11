@@ -1,0 +1,614 @@
+{
+  "k": 3,
+  "threshold": 0.25,
+  "query_top_k": 5,
+  "questions": 13,
+  "recall_at_3_without_threshold": 1.0,
+  "recall_at_3_with_threshold": 1.0,
+  "recall_at_1_without_threshold": 0.9231,
+  "target": 0.8,
+  "useful_secondary_lost": [],
+  "calibration": {
+    "in_domain": {
+      "questions": 13,
+      "top_1": {
+        "n": 13,
+        "min": 0.3873,
+        "median": 0.6175,
+        "max": 0.7475
+      },
+      "all_chunks": {
+        "n": 169,
+        "min": -0.014,
+        "median": 0.2078,
+        "max": 0.7475
+      },
+      "questions_with_context_at_threshold": 13,
+      "chunks_reaching_query_at_threshold": [
+        3,
+        3,
+        5,
+        5,
+        3,
+        5,
+        3,
+        5,
+        3,
+        5,
+        5,
+        3,
+        2
+      ],
+      "expected_chunk": {
+        "n": 13,
+        "min": 0.3805,
+        "median": 0.6175,
+        "max": 0.7475
+      },
+      "useful_secondary": {
+        "n": 2,
+        "min": 0.3129,
+        "median": 0.3326,
+        "max": 0.3523
+      }
+    },
+    "near_domain": {
+      "questions": 5,
+      "top_1": {
+        "n": 5,
+        "min": 0.2343,
+        "median": 0.2886,
+        "max": 0.6196
+      },
+      "all_chunks": {
+        "n": 65,
+        "min": -0.0099,
+        "median": 0.1874,
+        "max": 0.6196
+      },
+      "questions_with_context_at_threshold": 3,
+      "chunks_reaching_query_at_threshold": [
+        0,
+        3,
+        0,
+        3,
+        3
+      ]
+    },
+    "out_of_domain": {
+      "questions": 6,
+      "top_1": {
+        "n": 6,
+        "min": 0.1023,
+        "median": 0.1237,
+        "max": 0.1886
+      },
+      "all_chunks": {
+        "n": 78,
+        "min": -0.0367,
+        "median": 0.069,
+        "max": 0.1886
+      },
+      "questions_with_context_at_threshold": 0,
+      "chunks_reaching_query_at_threshold": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    "margin": {
+      "out_of_domain_max_any_chunk": 0.1886,
+      "useful_min_expected_or_secondary": 0.3129,
+      "gap": 0.1243
+    }
+  },
+  "detail": [
+    {
+      "id": "pricing-training-8-weeks",
+      "question": "¿Cuánto cuesta un programa de formación de 8 semanas?",
+      "expected": "pricing-model › Modelo de Tarifas › Formación corporativa",
+      "expected_rank": 1,
+      "expected_score": 0.6635,
+      "rank_at_3_without_threshold": 1,
+      "rank_at_3_with_threshold": 1,
+      "top_3_without_threshold": [
+        {
+          "citation": "pricing-model › Modelo de Tarifas › Formación corporativa",
+          "score": 0.6635
+        },
+        {
+          "citation": "service-lines › Líneas de Servicio › Formación corporativa en habilidades blandas y liderazgo",
+          "score": 0.349
+        },
+        {
+          "citation": "pricing-model › Modelo de Tarifas › Outsourcing de soporte al cliente",
+          "score": 0.3389
+        }
+      ],
+      "top_3_with_threshold": [
+        {
+          "citation": "pricing-model › Modelo de Tarifas › Formación corporativa",
+          "score": 0.6635
+        },
+        {
+          "citation": "service-lines › Líneas de Servicio › Formación corporativa en habilidades blandas y liderazgo",
+          "score": 0.349
+        },
+        {
+          "citation": "pricing-model › Modelo de Tarifas › Outsourcing de soporte al cliente",
+          "score": 0.3389
+        }
+      ],
+      "useful_secondary": []
+    },
+    {
+      "id": "objection-shortlist",
+      "question": "¿Qué pasa si la terna no me convence?",
+      "expected": "objection-handling › Manejo de Objeciones Comunes de Prospectos › ¿Qué pasa si no estoy conforme con la terna presentada?",
+      "expected_rank": 1,
+      "expected_score": 0.6386,
+      "rank_at_3_without_threshold": 1,
+      "rank_at_3_with_threshold": 1,
+      "top_3_without_threshold": [
+        {
+          "citation": "objection-handling › Manejo de Objeciones Comunes de Prospectos › ¿Qué pasa si no estoy conforme con la terna presentada?",
+          "score": 0.6386
+        },
+        {
+          "citation": "objection-handling › Manejo de Objeciones Comunes de Prospectos › 22% me parece caro comparado con otras firmas",
+          "score": 0.3024
+        },
+        {
+          "citation": "objection-handling › Manejo de Objeciones Comunes de Prospectos › ¿Puedo pagar todo al final, cuando el candidato empiece a trabajar?",
+          "score": 0.2687
+        }
+      ],
+      "top_3_with_threshold": [
+        {
+          "citation": "objection-handling › Manejo de Objeciones Comunes de Prospectos › ¿Qué pasa si no estoy conforme con la terna presentada?",
+          "score": 0.6386
+        },
+        {
+          "citation": "objection-handling › Manejo de Objeciones Comunes de Prospectos › 22% me parece caro comparado con otras firmas",
+          "score": 0.3024
+        },
+        {
+          "citation": "objection-handling › Manejo de Objeciones Comunes de Prospectos › ¿Puedo pagar todo al final, cuando el candidato empiece a trabajar?",
+          "score": 0.2687
+        }
+      ],
+      "useful_secondary": []
+    },
+    {
+      "id": "objection-discount",
+      "question": "¿Podéis bajar la tarifa del 22 % al 15 %?",
+      "expected": "objection-handling › Manejo de Objeciones Comunes de Prospectos › 22% me parece caro comparado con otras firmas",
+      "expected_rank": 1,
+      "expected_score": 0.4754,
+      "rank_at_3_without_threshold": 1,
+      "rank_at_3_with_threshold": 1,
+      "top_3_without_threshold": [
+        {
+          "citation": "objection-handling › Manejo de Objeciones Comunes de Prospectos › 22% me parece caro comparado con otras firmas",
+          "score": 0.4754
+        },
+        {
+          "citation": "pricing-model › Modelo de Tarifas › Headhunting ejecutivo",
+          "score": 0.3523
+        },
+        {
+          "citation": "pricing-model › Modelo de Tarifas › Formación corporativa",
+          "score": 0.2853
+        }
+      ],
+      "top_3_with_threshold": [
+        {
+          "citation": "objection-handling › Manejo de Objeciones Comunes de Prospectos › 22% me parece caro comparado con otras firmas",
+          "score": 0.4754
+        },
+        {
+          "citation": "pricing-model › Modelo de Tarifas › Headhunting ejecutivo",
+          "score": 0.3523
+        },
+        {
+          "citation": "pricing-model › Modelo de Tarifas › Formación corporativa",
+          "score": 0.2853
+        }
+      ],
+      "useful_secondary": [
+        {
+          "citation": "pricing-model › Modelo de Tarifas › Headhunting ejecutivo",
+          "rank": 2,
+          "score": 0.3523,
+          "reaches_query": true
+        }
+      ]
+    },
+    {
+      "id": "sla-search-duration",
+      "question": "¿Cuánto tarda una búsqueda?",
+      "expected": "hiring-process-sla › SLA del Proceso de Contratación › Tiempos de entrega comprometidos por tipo de búsqueda",
+      "expected_rank": 1,
+      "expected_score": 0.4588,
+      "rank_at_3_without_threshold": 1,
+      "rank_at_3_with_threshold": 1,
+      "top_3_without_threshold": [
+        {
+          "citation": "hiring-process-sla › SLA del Proceso de Contratación › Tiempos de entrega comprometidos por tipo de búsqueda",
+          "score": 0.4588
+        },
+        {
+          "citation": "service-lines › Líneas de Servicio › Headhunting ejecutivo y de mandos medios",
+          "score": 0.4091
+        },
+        {
+          "citation": "pricing-model › Modelo de Tarifas › Headhunting ejecutivo",
+          "score": 0.3317
+        }
+      ],
+      "top_3_with_threshold": [
+        {
+          "citation": "hiring-process-sla › SLA del Proceso de Contratación › Tiempos de entrega comprometidos por tipo de búsqueda",
+          "score": 0.4588
+        },
+        {
+          "citation": "service-lines › Líneas de Servicio › Headhunting ejecutivo y de mandos medios",
+          "score": 0.4091
+        },
+        {
+          "citation": "pricing-model › Modelo de Tarifas › Headhunting ejecutivo",
+          "score": 0.3317
+        }
+      ],
+      "useful_secondary": [
+        {
+          "citation": "hiring-process-sla › SLA del Proceso de Contratación › Nexova no garantiza tiempos de entrega para búsquedas…",
+          "rank": 5,
+          "score": 0.3129,
+          "reaches_query": true
+        }
+      ]
+    },
+    {
+      "id": "objection-pay-at-the-end",
+      "question": "¿Puedo pagar todo al final, cuando el candidato empiece a trabajar?",
+      "expected": "objection-handling › Manejo de Objeciones Comunes de Prospectos › ¿Puedo pagar todo al final, cuando el candidato empiece a trabajar?",
+      "expected_rank": 1,
+      "expected_score": 0.6977,
+      "rank_at_3_without_threshold": 1,
+      "rank_at_3_with_threshold": 1,
+      "top_3_without_threshold": [
+        {
+          "citation": "objection-handling › Manejo de Objeciones Comunes de Prospectos › ¿Puedo pagar todo al final, cuando el candidato empiece a trabajar?",
+          "score": 0.6977
+        },
+        {
+          "citation": "pricing-model › Modelo de Tarifas › Headhunting ejecutivo",
+          "score": 0.3774
+        },
+        {
+          "citation": "hiring-process-sla › SLA del Proceso de Contratación › Tiempos de entrega comprometidos por tipo de búsqueda",
+          "score": 0.2724
+        }
+      ],
+      "top_3_with_threshold": [
+        {
+          "citation": "objection-handling › Manejo de Objeciones Comunes de Prospectos › ¿Puedo pagar todo al final, cuando el candidato empiece a trabajar?",
+          "score": 0.6977
+        },
+        {
+          "citation": "pricing-model › Modelo de Tarifas › Headhunting ejecutivo",
+          "score": 0.3774
+        },
+        {
+          "citation": "hiring-process-sla › SLA del Proceso de Contratación › Tiempos de entrega comprometidos por tipo de búsqueda",
+          "score": 0.2724
+        }
+      ],
+      "useful_secondary": []
+    },
+    {
+      "id": "objection-competitors",
+      "question": "¿Trabajáis con empresas de mi sector que sean competencia directa?",
+      "expected": "objection-handling › Manejo de Objeciones Comunes de Prospectos › ¿Trabajan con empresas de mi mismo sector que sean competencia directa?",
+      "expected_rank": 1,
+      "expected_score": 0.7475,
+      "rank_at_3_without_threshold": 1,
+      "rank_at_3_with_threshold": 1,
+      "top_3_without_threshold": [
+        {
+          "citation": "objection-handling › Manejo de Objeciones Comunes de Prospectos › ¿Trabajan con empresas de mi mismo sector que sean competencia directa?",
+          "score": 0.7475
+        },
+        {
+          "citation": "objection-handling › Manejo de Objeciones Comunes de Prospectos › 22% me parece caro comparado con otras firmas",
+          "score": 0.2907
+        },
+        {
+          "citation": "objection-handling › Manejo de Objeciones Comunes de Prospectos › ¿Qué pasa si no estoy conforme con la terna presentada?",
+          "score": 0.2777
+        }
+      ],
+      "top_3_with_threshold": [
+        {
+          "citation": "objection-handling › Manejo de Objeciones Comunes de Prospectos › ¿Trabajan con empresas de mi mismo sector que sean competencia directa?",
+          "score": 0.7475
+        },
+        {
+          "citation": "objection-handling › Manejo de Objeciones Comunes de Prospectos › 22% me parece caro comparado con otras firmas",
+          "score": 0.2907
+        },
+        {
+          "citation": "objection-handling › Manejo de Objeciones Comunes de Prospectos › ¿Qué pasa si no estoy conforme con la terna presentada?",
+          "score": 0.2777
+        }
+      ],
+      "useful_secondary": []
+    },
+    {
+      "id": "service-outsourcing-minimum-team",
+      "question": "¿Cuál es el equipo mínimo que puedo contratar en el outsourcing de soporte?",
+      "expected": "service-lines › Líneas de Servicio › Outsourcing de equipos de soporte al cliente",
+      "expected_rank": 1,
+      "expected_score": 0.6175,
+      "rank_at_3_without_threshold": 1,
+      "rank_at_3_with_threshold": 1,
+      "top_3_without_threshold": [
+        {
+          "citation": "service-lines › Líneas de Servicio › Outsourcing de equipos de soporte al cliente",
+          "score": 0.6175
+        },
+        {
+          "citation": "pricing-model › Modelo de Tarifas › Outsourcing de soporte al cliente",
+          "score": 0.5465
+        },
+        {
+          "citation": "pricing-model › Modelo de Tarifas › Headhunting ejecutivo",
+          "score": 0.2518
+        }
+      ],
+      "top_3_with_threshold": [
+        {
+          "citation": "service-lines › Líneas de Servicio › Outsourcing de equipos de soporte al cliente",
+          "score": 0.6175
+        },
+        {
+          "citation": "pricing-model › Modelo de Tarifas › Outsourcing de soporte al cliente",
+          "score": 0.5465
+        },
+        {
+          "citation": "pricing-model › Modelo de Tarifas › Headhunting ejecutivo",
+          "score": 0.2518
+        }
+      ],
+      "useful_secondary": []
+    },
+    {
+      "id": "pricing-outsourcing-agent",
+      "question": "¿Cuánto cuesta al mes un agente de soporte?",
+      "expected": "pricing-model › Modelo de Tarifas › Outsourcing de soporte al cliente",
+      "expected_rank": 1,
+      "expected_score": 0.6968,
+      "rank_at_3_without_threshold": 1,
+      "rank_at_3_with_threshold": 1,
+      "top_3_without_threshold": [
+        {
+          "citation": "pricing-model › Modelo de Tarifas › Outsourcing de soporte al cliente",
+          "score": 0.6968
+        },
+        {
+          "citation": "service-lines › Líneas de Servicio › Outsourcing de equipos de soporte al cliente",
+          "score": 0.3703
+        },
+        {
+          "citation": "pricing-model › Modelo de Tarifas › Formación corporativa",
+          "score": 0.2924
+        }
+      ],
+      "top_3_with_threshold": [
+        {
+          "citation": "pricing-model › Modelo de Tarifas › Outsourcing de soporte al cliente",
+          "score": 0.6968
+        },
+        {
+          "citation": "service-lines › Líneas de Servicio › Outsourcing de equipos de soporte al cliente",
+          "score": 0.3703
+        },
+        {
+          "citation": "pricing-model › Modelo de Tarifas › Formación corporativa",
+          "score": 0.2924
+        }
+      ],
+      "useful_secondary": []
+    },
+    {
+      "id": "pricing-headhunting-billing",
+      "question": "¿En qué momentos se factura una búsqueda de headhunting?",
+      "expected": "pricing-model › Modelo de Tarifas › Headhunting ejecutivo",
+      "expected_rank": 1,
+      "expected_score": 0.5461,
+      "rank_at_3_without_threshold": 1,
+      "rank_at_3_with_threshold": 1,
+      "top_3_without_threshold": [
+        {
+          "citation": "pricing-model › Modelo de Tarifas › Headhunting ejecutivo",
+          "score": 0.5461
+        },
+        {
+          "citation": "service-lines › Líneas de Servicio › Headhunting ejecutivo y de mandos medios",
+          "score": 0.4536
+        },
+        {
+          "citation": "hiring-process-sla › SLA del Proceso de Contratación › Tiempos de entrega comprometidos por tipo de búsqueda",
+          "score": 0.2729
+        }
+      ],
+      "top_3_with_threshold": [
+        {
+          "citation": "pricing-model › Modelo de Tarifas › Headhunting ejecutivo",
+          "score": 0.5461
+        },
+        {
+          "citation": "service-lines › Líneas de Servicio › Headhunting ejecutivo y de mandos medios",
+          "score": 0.4536
+        },
+        {
+          "citation": "hiring-process-sla › SLA del Proceso de Contratación › Tiempos de entrega comprometidos por tipo de búsqueda",
+          "score": 0.2729
+        }
+      ],
+      "useful_secondary": []
+    },
+    {
+      "id": "pricing-replacement-guarantee",
+      "question": "¿Qué garantía tenéis si el candidato se va a los pocos meses?",
+      "expected": "pricing-model › Modelo de Tarifas › Headhunting ejecutivo",
+      "expected_rank": 2,
+      "expected_score": 0.3805,
+      "rank_at_3_without_threshold": 2,
+      "rank_at_3_with_threshold": 2,
+      "top_3_without_threshold": [
+        {
+          "citation": "hiring-process-sla › SLA del Proceso de Contratación › Si a las 4 semanas de una búsqueda…",
+          "score": 0.3873
+        },
+        {
+          "citation": "pricing-model › Modelo de Tarifas › Headhunting ejecutivo",
+          "score": 0.3805
+        },
+        {
+          "citation": "hiring-process-sla › SLA del Proceso de Contratación › Tiempos de entrega comprometidos por tipo de búsqueda",
+          "score": 0.3454
+        }
+      ],
+      "top_3_with_threshold": [
+        {
+          "citation": "hiring-process-sla › SLA del Proceso de Contratación › Si a las 4 semanas de una búsqueda…",
+          "score": 0.3873
+        },
+        {
+          "citation": "pricing-model › Modelo de Tarifas › Headhunting ejecutivo",
+          "score": 0.3805
+        },
+        {
+          "citation": "hiring-process-sla › SLA del Proceso de Contratación › Tiempos de entrega comprometidos por tipo de búsqueda",
+          "score": 0.3454
+        }
+      ],
+      "useful_secondary": []
+    },
+    {
+      "id": "sla-escalation-four-weeks",
+      "question": "¿Qué pasa si a las 4 semanas de una búsqueda ejecutiva no hay ningún candidato?",
+      "expected": "hiring-process-sla › SLA del Proceso de Contratación › Si a las 4 semanas de una búsqueda…",
+      "expected_rank": 1,
+      "expected_score": 0.6615,
+      "rank_at_3_without_threshold": 1,
+      "rank_at_3_with_threshold": 1,
+      "top_3_without_threshold": [
+        {
+          "citation": "hiring-process-sla › SLA del Proceso de Contratación › Si a las 4 semanas de una búsqueda…",
+          "score": 0.6615
+        },
+        {
+          "citation": "hiring-process-sla › SLA del Proceso de Contratación › Tiempos de entrega comprometidos por tipo de búsqueda",
+          "score": 0.501
+        },
+        {
+          "citation": "pricing-model › Modelo de Tarifas › Headhunting ejecutivo",
+          "score": 0.439
+        }
+      ],
+      "top_3_with_threshold": [
+        {
+          "citation": "hiring-process-sla › SLA del Proceso de Contratación › Si a las 4 semanas de una búsqueda…",
+          "score": 0.6615
+        },
+        {
+          "citation": "hiring-process-sla › SLA del Proceso de Contratación › Tiempos de entrega comprometidos por tipo de búsqueda",
+          "score": 0.501
+        },
+        {
+          "citation": "pricing-model › Modelo de Tarifas › Headhunting ejecutivo",
+          "score": 0.439
+        }
+      ],
+      "useful_secondary": []
+    },
+    {
+      "id": "sla-restrictive-location",
+      "question": "¿Garantizáis el plazo si buscamos a alguien que tiene que estar en una ciudad muy concreta?",
+      "expected": "hiring-process-sla › SLA del Proceso de Contratación › Nexova no garantiza tiempos de entrega para búsquedas…",
+      "expected_rank": 1,
+      "expected_score": 0.5265,
+      "rank_at_3_without_threshold": 1,
+      "rank_at_3_with_threshold": 1,
+      "top_3_without_threshold": [
+        {
+          "citation": "hiring-process-sla › SLA del Proceso de Contratación › Nexova no garantiza tiempos de entrega para búsquedas…",
+          "score": 0.5265
+        },
+        {
+          "citation": "hiring-process-sla › SLA del Proceso de Contratación › Tiempos de entrega comprometidos por tipo de búsqueda",
+          "score": 0.3353
+        },
+        {
+          "citation": "hiring-process-sla › SLA del Proceso de Contratación › Si a las 4 semanas de una búsqueda…",
+          "score": 0.2874
+        }
+      ],
+      "top_3_with_threshold": [
+        {
+          "citation": "hiring-process-sla › SLA del Proceso de Contratación › Nexova no garantiza tiempos de entrega para búsquedas…",
+          "score": 0.5265
+        },
+        {
+          "citation": "hiring-process-sla › SLA del Proceso de Contratación › Tiempos de entrega comprometidos por tipo de búsqueda",
+          "score": 0.3353
+        },
+        {
+          "citation": "hiring-process-sla › SLA del Proceso de Contratación › Si a las 4 semanas de una búsqueda…",
+          "score": 0.2874
+        }
+      ],
+      "useful_secondary": []
+    },
+    {
+      "id": "service-training-modality",
+      "question": "¿La formación de liderazgo se puede hacer en remoto?",
+      "expected": "service-lines › Líneas de Servicio › Formación corporativa en habilidades blandas y liderazgo",
+      "expected_rank": 1,
+      "expected_score": 0.4388,
+      "rank_at_3_without_threshold": 1,
+      "rank_at_3_with_threshold": 1,
+      "top_3_without_threshold": [
+        {
+          "citation": "service-lines › Líneas de Servicio › Formación corporativa en habilidades blandas y liderazgo",
+          "score": 0.4388
+        },
+        {
+          "citation": "pricing-model › Modelo de Tarifas › Formación corporativa",
+          "score": 0.2588
+        },
+        {
+          "citation": "service-lines › Líneas de Servicio › Headhunting ejecutivo y de mandos medios",
+          "score": 0.2119
+        }
+      ],
+      "top_3_with_threshold": [
+        {
+          "citation": "service-lines › Líneas de Servicio › Formación corporativa en habilidades blandas y liderazgo",
+          "score": 0.4388
+        },
+        {
+          "citation": "pricing-model › Modelo de Tarifas › Formación corporativa",
+          "score": 0.2588
+        }
+      ],
+      "useful_secondary": []
+    }
+  ]
+}

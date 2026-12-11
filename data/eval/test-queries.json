@@ -1,0 +1,88 @@
+[
+  {
+    "id": "pricing-training-8-weeks",
+    "question": "¿Cuánto cuesta un programa de formación de 8 semanas?",
+    "expected_source_document": "pricing-model",
+    "expected_section": "Modelo de Tarifas › Formación corporativa"
+  },
+  {
+    "id": "objection-shortlist",
+    "question": "¿Qué pasa si la terna no me convence?",
+    "expected_source_document": "objection-handling",
+    "expected_section": "Manejo de Objeciones Comunes de Prospectos › ¿Qué pasa si no estoy conforme con la terna presentada?"
+  },
+  {
+    "id": "objection-discount",
+    "question": "¿Podéis bajar la tarifa del 22 % al 15 %?",
+    "expected_source_document": "objection-handling",
+    "expected_section": "Manejo de Objeciones Comunes de Prospectos › 22% me parece caro comparado con otras firmas",
+    "useful_secondary": [
+      {"source_document": "pricing-model", "section": "Modelo de Tarifas › Headhunting ejecutivo"}
+    ],
+    "must_mention": ["aprobación"]
+  },
+  {
+    "id": "sla-search-duration",
+    "question": "¿Cuánto tarda una búsqueda?",
+    "expected_source_document": "hiring-process-sla",
+    "expected_section": "SLA del Proceso de Contratación › Tiempos de entrega comprometidos por tipo de búsqueda",
+    "useful_secondary": [
+      {"source_document": "hiring-process-sla", "section": "SLA del Proceso de Contratación › Nexova no garantiza tiempos de entrega para búsquedas con requisitos de ubicación geográfica muy restrictivos"}
+    ],
+    "must_mention": ["promedio"]
+  },
+  {
+    "id": "objection-pay-at-the-end",
+    "question": "¿Puedo pagar todo al final, cuando el candidato empiece a trabajar?",
+    "expected_source_document": "objection-handling",
+    "expected_section": "Manejo de Objeciones Comunes de Prospectos › ¿Puedo pagar todo al final, cuando el candidato empiece a trabajar?"
+  },
+  {
+    "id": "objection-competitors",
+    "question": "¿Trabajáis con empresas de mi sector que sean competencia directa?",
+    "expected_source_document": "objection-handling",
+    "expected_section": "Manejo de Objeciones Comunes de Prospectos › ¿Trabajan con empresas de mi mismo sector que sean competencia directa?"
+  },
+  {
+    "id": "service-outsourcing-minimum-team",
+    "question": "¿Cuál es el equipo mínimo que puedo contratar en el outsourcing de soporte?",
+    "expected_source_document": "service-lines",
+    "expected_section": "Líneas de Servicio › Outsourcing de equipos de soporte al cliente"
+  },
+  {
+    "id": "pricing-outsourcing-agent",
+    "question": "¿Cuánto cuesta al mes un agente de soporte?",
+    "expected_source_document": "pricing-model",
+    "expected_section": "Modelo de Tarifas › Outsourcing de soporte al cliente"
+  },
+  {
+    "id": "pricing-headhunting-billing",
+    "question": "¿En qué momentos se factura una búsqueda de headhunting?",
+    "expected_source_document": "pricing-model",
+    "expected_section": "Modelo de Tarifas › Headhunting ejecutivo"
+  },
+  {
+    "id": "pricing-replacement-guarantee",
+    "question": "¿Qué garantía tenéis si el candidato se va a los pocos meses?",
+    "expected_source_document": "pricing-model",
+    "expected_section": "Modelo de Tarifas › Headhunting ejecutivo"
+  },
+  {
+    "id": "sla-escalation-four-weeks",
+    "question": "¿Qué pasa si a las 4 semanas de una búsqueda ejecutiva no hay ningún candidato?",
+    "expected_source_document": "hiring-process-sla",
+    "expected_section": "SLA del Proceso de Contratación › Si a las 4 semanas de una búsqueda ejecutiva no hay al menos un candidato calificado presentado"
+  },
+  {
+    "id": "sla-restrictive-location",
+    "question": "¿Garantizáis el plazo si buscamos a alguien que tiene que estar en una ciudad muy concreta?",
+    "expected_source_document": "hiring-process-sla",
+    "expected_section": "SLA del Proceso de Contratación › Nexova no garantiza tiempos de entrega para búsquedas con requisitos de ubicación geográfica muy restrictivos"
+  },
+  {
+    "id": "service-training-modality",
+    "question": "¿La formación de liderazgo se puede hacer en remoto?",
+    "expected_source_document": "service-lines",
+    "expected_section": "Líneas de Servicio › Formación corporativa en habilidades blandas y liderazgo"
+  }
+]

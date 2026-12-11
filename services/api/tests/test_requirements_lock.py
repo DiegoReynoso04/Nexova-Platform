@@ -8,6 +8,11 @@ leyendo los archivos con `tomllib`, sin llamar a uv.
 DEV-55 (A14): `requirements-flower.txt` es lo que instala el target `flower` de
 services/Dockerfile: las dependencias principales más el grupo `flower` de uv. Flower
 es solo de desarrollo y nunca entra en `requirements.txt` (la imagen de la API).
+
+Hito 7 (RAG): `qdrant-client` depende de `httpx[http2]` en tiempo de ejecución, así que
+`httpx` ya no es solo de desarrollo. Un paquete del grupo `dev` puede estar fijado solo si
+alguna dependencia de producción lo necesita según `uv.lock` (`runtime_packages`); las
+herramientas de test (`pytest`, `pytest-cov`) nunca.
 """
 
 import re
@@ -63,6 +68,36 @@ def read_lock() -> dict[str, str]:
     return {normalize(package["name"]): package["version"] for package in lock["package"] if "version" in package}
 
 
+# Las herramientas de test: nunca en la imagen, las necesite o no otra dependencia.
+TEST_TOOLS = {"pytest", "pytest-cov"}
+
+
+def runtime_packages() -> set[str]:
+    """Paquetes que instala la imagen según `uv.lock`: el cierre de las dependencias del proyecto.
+
+    Sigue `dependencies` y, si una dependencia pide extras, sus `optional-dependencies`. No
+    sigue los grupos (`dev-dependencies`) ni evalúa los marcadores (sobreaproxima: un paquete
+    de otra plataforma cuenta como de producción, que es lo prudente para este test).
+    """
+    with LOCKFILE.open("rb") as handle:
+        packages = {normalize(package["name"]): package for package in tomllib.load(handle)["package"]}
+    project = normalize(read_pyproject()["project"]["name"])
+    seen: set[str] = set()
+    pending = [(dependency["name"], tuple(dependency.get("extra", ()))) for dependency in packages[project]["dependencies"]]
+    while pending:
+        name, extras = pending.pop()
+        name = normalize(name)
+        package = packages[name]
+        edges = list(package.get("dependencies", ()))
+        for extra in extras:
+            edges.extend(package.get("optional-dependencies", {}).get(extra, ()))
+        if name in seen and not extras:
+            continue
+        seen.add(name)
+        pending.extend((edge["name"], tuple(edge.get("extra", ()))) for edge in edges)
+    return seen
+
+
 def read_pyproject() -> dict:
     with PYPROJECT.open("rb") as handle:
         return tomllib.load(handle)
@@ -100,8 +135,8 @@ class RequirementsFollowLockTests(unittest.TestCase):
 
     def test_dev_group_is_not_pinned(self) -> None:
         dev = {requirement_name(specifier) for specifier in self.pyproject["dependency-groups"]["dev"]}
-        self.assertTrue({"pytest", "pytest-cov"} <= dev)
-        for name in sorted(dev):
+        self.assertTrue(TEST_TOOLS <= dev)
+        for name in sorted((dev - runtime_packages()) | TEST_TOOLS):
             with self.subTest(package=name):
                 self.assertNotIn(name, self.pinned, f"{name} is a dev dependency, not for the image; {REGENERATE}")
 
@@ -153,7 +188,7 @@ class FlowerRequirementsFollowLockTests(unittest.TestCase):
 
     def test_dev_group_and_monorepo_packages_are_not_pinned(self) -> None:
         dev = {requirement_name(spec) for spec in self.pyproject["dependency-groups"]["dev"]}
-        for name in sorted(dev | MONOREPO_PACKAGES):
+        for name in sorted((dev - runtime_packages()) | TEST_TOOLS | MONOREPO_PACKAGES):
             with self.subTest(package=name):
                 self.assertNotIn(name, self.flower, f"{name} must not be in requirements-flower.txt; {REGENERATE_FLOWER}")
 

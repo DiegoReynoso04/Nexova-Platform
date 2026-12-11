@@ -212,6 +212,47 @@ class StorageUnavailableError(ApiError):
         super().__init__(503, "storage_unavailable", "storage is temporarily unavailable")
 
 
+class KnowledgeUnavailableError(ApiError):
+    """`POST /knowledge/query` no pudo responder (Hito 7; SPECS Parte K). 503 con un mensaje fijo.
+
+    En español porque lo lee la persona de ventas en `/knowledge`. Nunca la URL del proveedor o de
+    Qdrant, el modelo, la clase de la excepción ni su mensaje: eso va al log (`log_knowledge_failure`).
+    """
+
+    # causa (`knowledge_rag.FAILURE_REASONS`) → (code, detail)
+    MESSAGES: Mapping[str, tuple[str, str]] = {
+        "config": (
+            "knowledge_not_configured",
+            "El asistente de conocimiento no está configurado. Avisa al equipo técnico.",
+        ),
+        "rate_limited": (
+            "knowledge_rate_limited",
+            "El asistente está recibiendo demasiadas consultas. Vuelve a intentarlo en un minuto.",
+        ),
+        "timeout": (
+            "knowledge_timeout",
+            "El asistente no ha respondido a tiempo. Vuelve a intentarlo en unos segundos.",
+        ),
+        "unavailable": (
+            "knowledge_unavailable",
+            "El asistente de conocimiento no está disponible en este momento. Vuelve a intentarlo más tarde.",
+        ),
+        "generation": (
+            "knowledge_generation_failed",
+            "No se ha podido generar una respuesta. Vuelve a intentarlo o reformula la pregunta.",
+        ),
+    }
+    # El gateway pide 60 s tras un 429 (medido en la Fase 6); se repite el valor, no su cabecera.
+    RATE_LIMIT_RETRY_AFTER_SECONDS = 60
+
+    def __init__(self, reason: str) -> None:
+        code, detail = self.MESSAGES.get(reason, self.MESSAGES["unavailable"])
+        headers = {"Cache-Control": "no-store"}
+        if reason == "rate_limited":
+            headers["Retry-After"] = str(self.RATE_LIMIT_RETRY_AFTER_SECONDS)
+        super().__init__(503, code, detail, headers)
+
+
 def error_response(
     status_code: int, code: str, detail: object, headers: Mapping[str, str] | None = None
 ) -> JSONResponse:
@@ -316,6 +357,18 @@ def log_email_delivery_failure(exc: Exception) -> None:
     del destinatario ni el enlace con el token.
     """
     logger.error("password reset email could not be delivered: %s", type(exc).__name__)
+
+
+def log_knowledge_failure(reason: str, exc: BaseException) -> None:
+    """`POST /knowledge/query` respondió 503: la causa, la clase y el estado HTTP del proveedor.
+
+    Nunca `str(exc)`: los errores del SDK y de qdrant-client pueden llevar la URL, el modelo o el
+    cuerpo de la respuesta del proveedor. Tampoco la pregunta.
+    """
+    status = getattr(exc, "status_code", None)
+    logger.error(
+        "knowledge query failed: reason=%s error=%s%s", reason, type(exc).__name__, f" http_status={status}" if status else ""
+    )
 
 
 def log_storage_failure(store: str, exc: BaseException) -> None:

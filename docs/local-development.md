@@ -76,6 +76,7 @@ docker compose exec worker celery -A task_queue.celery_app call task_queue.ping 
 | `redis` | Broker y result backend de la cola de tareas (DEV-55) | `127.0.0.1:6379` (entre contenedores, `redis:6379`) | `REDIS_PASSWORD` | §3.1 |
 | `worker` | Worker de Celery (`services/task_queue`): calcula el reporte técnico fuera de la API | Sin puertos | — | §3.1 |
 | `flower` | Monitor de la cola (solo desarrollo) | `http://localhost:5555` | `FLOWER_BASIC_AUTH` | §3.1 |
+| `qdrant` | Base vectorial de la base de conocimiento de ventas (RAG, Hito 7). La API arranca sin ella; con Qdrant parado, solo `POST /knowledge/query` responde 503 | `127.0.0.1:6333` (entre contenedores, `qdrant:6333`) | Ninguna (solo localhost) | [`docs/rag/analysis.md`](./rag/analysis.md) |
 
 **Cómo hablan entre sí:** el navegador solo habla con el backoffice. Las peticiones a la API van a `http://localhost:3001/backend/…` (mismo origen, sin CORS) y el servidor de Next las reenvía a `http://api:8000` por el nombre del servicio en la red de Docker (`API_INTERNAL_URL`, rewrite de `uis/backoffice/next.config.ts`). El puerto 8000 se publica para `/docs`.
 

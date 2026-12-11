@@ -76,3 +76,38 @@ Los eventos van dentro de un `EventBatch` para que Prefect no guarde sus `event_
 La suite `unittest` de `data/pipelines` se ejecuta con el Python del entorno (en la imagen necesitaría montar también `docs/` y `docker-compose.yml`, que algunos de sus tests leen). En Git Bash, `MSYS_NO_PATHCONV=1` delante y `$(pwd -W)` en lugar de `${PWD}`. Sin `__init__.py` en `tests/` ni en `tests/pipelines/`: con él chocaría con `data/pipelines/tests`. Tras cambiar la dependencia de desarrollo: `uv lock` y `uv export --frozen --only-group dev --no-emit-project --format requirements-txt -o requirements-dev.txt`.
 
 Tras un merge que cambie `data/pipelines` o `data/process`, hay que **reconstruir la imagen** `nexova-pipeline` (el worker monta el código del host, pero la imagen lleva una copia que usan los `docker run` de arriba y el arranque sin montajes): `docker compose --profile pipelines build`, que solo construye la imagen y **no arranca nada**. **Arrancar el perfil `pipelines` contra la demo es una decisión aparte** (con `up` arrancaría Prefect y el worker con el cron activo): ese perfil sigue apagado a propósito, y solo se arranca con la confirmación del usuario.
+
+## Base de conocimiento de ventas (Hito 7, RAG): `knowledge_index.py`
+
+Indexa los cuatro documentos de [`docs/company-knowledge-base/`](../../docs/company-knowledge-base/) en la colección `nexova_knowledge` de Qdrant. No es un flow de Prefect ni corre en la imagen `nexova-pipeline` (está excluido en `data/.dockerignore`): necesita `openai` y `qdrant-client`, que solo tiene el venv de `services/api`. Diseño y decisiones en [`docs/rag/analysis.md`](../../docs/rag/analysis.md) (§4 B, C y F).
+
+- **`embed(text)`:** vector con `EMBEDDING_MODEL` por el endpoint compatible con OpenAI (`LLM_BASE_URL`, `LLM_API_KEY`). Falla si falta una variable o si `EMBEDDING_MODEL` y `GENERATION_MODEL` coinciden; los errores del proveedor se propagan. La API lo usa a través de `knowledge_rag.query()` y recibe este archivo como `/pipelines/knowledge_index.py`.
+- **`setup()`:** lee el corpus, lo parte con [`data/process/knowledge_chunking.py`](../process/knowledge_chunking.py), calcula un embedding por chunk (`section` + texto) **antes** de tocar Qdrant y recrea la colección (coseno, con la dimensión de los vectores reales: hoy 1024). Payload: `company`, `source_document`, `section`, `language`, `chunk_index` y `text`. IDs `uuid5` de `source_document:chunk_index`: dos ejecuciones escriben los mismos 13 puntos.
+- **Cuándo ejecutarlo:** tras cambiar el corpus, el chunking o `EMBEDDING_MODEL`, y la primera vez en una máquina nueva (el volumen `qdrant-data` guarda la colección). Desde `services/api`, con Qdrant en marcha (`docker compose up -d qdrant`), en PowerShell:
+
+  ```powershell
+  $env:QDRANT_URL = "http://127.0.0.1:6333"
+  uv run --no-sync --env-file ../../.env python ../../data/pipelines/knowledge_index.py
+  ```
+
+  `uv run --env-file` carga el `.env` de la raíz en el proceso sin imprimirlo y la `QDRANT_URL` de la terminal gana a la del archivo. Imprime los chunks por documento y el total; sale con 2 si falta configuración y con 1 si falla el proveedor o Qdrant (sin traza ni secretos).
+- **Tests:** [`tests/pipelines/test_rag.py`](../../tests/pipelines/test_rag.py), sin red, Qdrant ni LLM, con el venv de `services/api`: `services\api\.venv\Scripts\python -m pytest tests/pipelines/test_rag.py` (Windows) o `services/api/.venv/bin/python -m pytest tests/pipelines/test_rag.py`. Con otro entorno, `conftest.py` no lo recoge y lo dice en la cabecera.
+
+### Consulta: `knowledge_rag.py`
+
+- **`retrieve(query, *, k=RAG_TOP_K, min_score=RAG_MIN_SCORE)`:** `embed()` de la pregunta y `query_points` (la API vigente de qdrant-client) sobre `nexova_knowledge`, filtrando `company = nexova`. Devuelve dicts (payload + `score`) de mayor a menor score, descarta los que no llegan a `min_score` y puede devolver menos de `k` o ninguno. `RAG_TOP_K` (5 por defecto) y `RAG_MIN_SCORE` (0.25 por defecto, calibrado en la Fase 5: [`data/eval/rag/evaluation_report.es.md`](../eval/rag/evaluation_report.es.md)) se leen al importar `knowledge_rag`: un valor inválido falla ahí (en la API, que lo importa en la primera consulta, es un 503 `knowledge_not_configured`).
+- **`generate_answer(question, context)`:** la única llamada a `GENERATION_MODEL`, con temperatura **0.1** fija y hasta 900 tokens. El prompt de sistema lleva las reglas del BRIEFING (§1, §4 y §6): voz de vendedor, solo el contexto, cada cifra con su caso (sin combinar cifras de fragmentos distintos), ningún descuento sobre el 22 %, plazos como promedios, transparencia con la competencia, texto plano y «Fuentes:» al final con las etiquetas `source_document › section` (un título de más de 12 palabras se acorta en la cita a sus 8 primeras + «…»: hoy, los dos párrafos del SLA). Con el contexto vacío también se llama al modelo, en modo «sin información». Una respuesta vacía o cortada es `GenerationError`.
+- **`query(question)`:** `retrieve()` + `generate_answer()`. Registra en el logger `nexova.knowledge` el número de chunks y, por cada uno, su score y su cita; nunca el texto de la pregunta ni el de los chunks. Los errores del proveedor o de Qdrant se propagan; `failure_reason(error)` los clasifica por tipo (`config`, `rate_limited`, `timeout`, `unavailable`, `generation`) para el 503 de `POST /knowledge/query` (`services/api/SPECS.md` Parte K).
+- **Tiempos y reintentos (Fase 6):** cada llamada tiene su límite (conexión 2 s, embedding 4 s, Qdrant 3 s, generación 12 s; peor caso ≈ 23 s) y el cliente **no reintenta**: el gateway responde 429 con `Retry-After: 60` tras unas 40 llamadas seguidas y el SDK esperaría ese minuto. Los scripts por lotes (`knowledge_index.py`, la prueba manual de abajo y `knowledge_eval.py`) llaman a `use_batch_retries()` y sí reintentan (2), respetando ese `Retry-After`. Medición en [`docs/rag/analysis.md`](../../docs/rag/analysis.md) §7.
+- **Prueba manual** desde `services/api`, con la colección indexada:
+
+  ```powershell
+  $env:QDRANT_URL = "http://127.0.0.1:6333"
+  uv run --no-sync --env-file ../../.env python ../../data/pipelines/knowledge_rag.py "¿cuánto tarda una búsqueda?"
+  ```
+
+  Para probar otro modelo de generación sin tocar el `.env`, `$env:GENERATION_MODEL = "…"` en esa terminal (gana al del archivo).
+
+### Evaluación: `knowledge_eval.py`
+
+Recall@3 con y sin umbral, calibración de `RAG_MIN_SCORE` con preguntas del dominio, cercanas al dominio y fuera de dominio, y comprobaciones de comportamiento de `query()` (descuento → aprobación, sin información, faithfulness heurística) por modelo de generación. Subcomandos `retrieval`, `behaviour` y `compare`; comandos, archivos y cuándo repetirlo en [`data/eval/README.es.md`](../eval/README.es.md). Como los otros `knowledge_*.py`, no entra en la imagen `nexova-pipeline` (`data/.dockerignore`) ni en la de la API (que solo copia `knowledge_index.py` y `knowledge_rag.py`).

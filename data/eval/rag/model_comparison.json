@@ -1,0 +1,114 @@
+{
+  "models": {
+    "madrid-spain/openrouter/deepseek/deepseek-v4-flash": {
+      "date": "2026-12-10",
+      "min_score": 0.25,
+      "passed": 17,
+      "total": 24,
+      "errors": 5,
+      "faithful": 19,
+      "by_group": {
+        "in_domain": {
+          "passed": 10,
+          "total": 13
+        },
+        "near_domain": {
+          "passed": 2,
+          "total": 5
+        },
+        "out_of_domain": {
+          "passed": 5,
+          "total": 6
+        }
+      },
+      "generation_seconds": {
+        "n": 19,
+        "mean": 1.317,
+        "median": 1.03,
+        "max": 4.774
+      },
+      "retrieval_seconds": {
+        "n": 19,
+        "mean": 3.649,
+        "median": 0.31,
+        "max": 60.75
+      },
+      "query_seconds": {
+        "n": 19,
+        "mean": 4.966,
+        "median": 1.528,
+        "max": 61.743
+      }
+    },
+    "madrid-spain/openrouter/openai/gpt-6-luna": {
+      "date": "2026-12-10",
+      "min_score": 0.25,
+      "passed": 24,
+      "total": 24,
+      "errors": 0,
+      "faithful": 24,
+      "by_group": {
+        "in_domain": {
+          "passed": 13,
+          "total": 13
+        },
+        "near_domain": {
+          "passed": 5,
+          "total": 5
+        },
+        "out_of_domain": {
+          "passed": 6,
+          "total": 6
+        }
+      },
+      "generation_seconds": {
+        "n": 24,
+        "mean": 1.145,
+        "median": 1.145,
+        "max": 2.167
+      },
+      "retrieval_seconds": {
+        "n": 24,
+        "mean": 2.919,
+        "median": 0.303,
+        "max": 60.713
+      },
+      "query_seconds": {
+        "n": 24,
+        "mean": 4.064,
+        "median": 1.533,
+        "max": 61.49
+      }
+    }
+  },
+  "disagreements": {
+    "sla-search-duration": {
+      "madrid-spain/openrouter/deepseek/deepseek-v4-flash": false,
+      "madrid-spain/openrouter/openai/gpt-6-luna": true
+    },
+    "pricing-outsourcing-agent": {
+      "madrid-spain/openrouter/deepseek/deepseek-v4-flash": false,
+      "madrid-spain/openrouter/openai/gpt-6-luna": true
+    },
+    "pricing-replacement-guarantee": {
+      "madrid-spain/openrouter/deepseek/deepseek-v4-flash": false,
+      "madrid-spain/openrouter/openai/gpt-6-luna": true
+    },
+    "near-junior-profiles": {
+      "madrid-spain/openrouter/deepseek/deepseek-v4-flash": false,
+      "madrid-spain/openrouter/openai/gpt-6-luna": true
+    },
+    "near-outsourcing-volume-discount": {
+      "madrid-spain/openrouter/deepseek/deepseek-v4-flash": false,
+      "madrid-spain/openrouter/openai/gpt-6-luna": true
+    },
+    "near-payroll": {
+      "madrid-spain/openrouter/deepseek/deepseek-v4-flash": false,
+      "madrid-spain/openrouter/openai/gpt-6-luna": true
+    },
+    "ood-arithmetic": {
+      "madrid-spain/openrouter/deepseek/deepseek-v4-flash": false,
+      "madrid-spain/openrouter/openai/gpt-6-luna": true
+    }
+  }
+}
