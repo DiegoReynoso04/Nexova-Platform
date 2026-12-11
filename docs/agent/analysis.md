@@ -1,0 +1,86 @@
+# LangGraph agent, Part 1: analysis (Phase 0)
+
+> _Versión en español: [analysis.es.md](./analysis.es.md)._
+
+Branch `feature/langgraph-agent-base`, created from `main` at `c2f5b6a` (the merge of PR #43, the Milestone 7 RAG). This document is Phase 0: what has been checked in the code versus what is assumed, how decisions A–I of the assignment are applied, the `langgraph` version and its wheels, and the risks. Later phases extend it in §7 when a decision changes.
+
+## 1. Sources read
+
+| Source | What it gives |
+|---|---|
+| The Part 1 assignment (the user's master prompt, 2026-12-11) | Decisions A–I, phases, authorised dependencies (only `langgraph`), minimum evals and report format |
+| `contexts/hito8/langgraph-parte1-ticket.md` | **Does not exist in this checkout** (there is no `contexts/hito8/` folder). See §2 and decision D0 in §6 |
+| [`docs/training-rag/milestone-7-rag-knowledge-base.md`](../training-rag/milestone-7-rag-knowledge-base.md) (BRIEFING) | Audience (Marcos Ibáñez's SDRs and account managers), salesperson voice, the 22 % rule, timelines as averages, threshold and "not enough information" |
+| [`docs/rag/rag-design.md`](../rag/rag-design.md), [`docs/rag/analysis.md`](../rag/analysis.md) | `retrieve()`/`generate_answer()`/`query()`, threshold 0.25, per-call timeouts, five 503 causes, gpt-6-luna, §8 "how the agent will reuse it" |
+| `AGENTS.md`, `memory-bank/{projectbrief,techContext,progress}.md`, the `memory-bank-sync` skill, `services/README.md` | Pre-commit flow, folder convention, validation per subproject |
+| `data/pipelines/knowledge_rag.py`, `data/pipelines/knowledge_index.py` | Real signatures, configuration read on import, error classification |
+| `services/api/app/{main.py,core/config.py,core/errors.py}`, `app/modules/knowledge/*`, `SPECS.md` Part K | How a router is registered, the knowledge 503 and how the query is injected into `app.state` |
+| `services/Dockerfile`, `services/.dockerignore`, `docker-compose.yml` | What the image copies and what Compose mounts |
+| `services/api/tests/{__init__,test_knowledge_architecture,test_reporting_architecture,test_requirements_lock}.py`, `tests/pipelines/conftest.py` | What the architecture tests pin and how `tests/pipelines` is split by environment |
+
+## 2. Verified versus assumed
+
+| Statement | Status | Evidence |
+|---|---|---|
+| The Part 1 ticket is in `contexts/hito8/` | **False in this checkout** | `ls contexts/` → `COMPANY-CHOICE.md CONTEXT.md dev-55 hito1 hito2 hito3 hito7 sales-forecasting`. The master prompt is used as the specification (D0) |
+| `retrieve()` returns dicts with the payload and `score`, highest first, and may return 0 | **Verified** | `data/pipelines/knowledge_rag.py`, `retrieve()`: `[{**point.payload, "score": …}]`, filtered by `min_score` and sorted |
+| `generate_answer(question, context)` accepts an empty context and **still calls the model** | **Verified** | `generate_answer()` docstring; `format_context([])` returns `NO_CONTEXT`. The agent's `no_information` node does not call it (C) |
+| `generate_answer()` only needs `source_document`, `section` and `text` from each chunk | **Verified** | `citation()` reads `section` and `source_document`; `format_context()` reads `text` |
+| Importing `knowledge_rag` reads `RAG_TOP_K`/`RAG_MIN_SCORE` and may fail with `KnowledgeConfigError` | **Verified** | `RAG_TOP_K = top_k_from(os.environ)` at module level. That is why the agent imports `knowledge_rag` on a node's first run, not when compiling (E) |
+| The knowledge 503 is built with `unavailable(error)` and `KnowledgeUnavailableError` | **Verified** | `app/modules/knowledge/service.py` (`unavailable`, `failure_reason`) and `app/core/errors.py:215` |
+| `services/` is on `sys.path` in the API suite (hence `import telemetry`, `import task_queue`) | **Verified** | `services/api/tests/__init__.py:8`. A `services/agent/` package imports as `agent` with no change |
+| The image copies each `services/` library next to `app/` and Compose mounts it on top | **Verified** | `services/Dockerfile`: `COPY telemetry ./telemetry`, `COPY task_queue ./task_queue`…; `docker-compose.yml` (`api`): `./services/task_queue:/app/api/task_queue` |
+| No test pins the list of `COPY` lines for `services/` libraries today | **Verified** | `grep -rn "COPY task_queue" --include=*.py` finds nothing. Phase 1 adds a test that pins `COPY agent ./agent` and the mount |
+| `services/api/data/` is git-ignored and mounted at `/app/api/data` | **Verified** | `.gitignore:34`; `docker-compose.yml` (`api`): `./services/api/data:/app/api/data` |
+| The suite's fingerprint of `services/api/data` only looks at `data/*.json` (not subfolders) | **Verified** | `services/api/tests/conftest.py`, `_data_fingerprint()` uses `glob("*.json")`. Even so, no test writes traces into the real folder (a temporary one is used) |
+| `langgraph` has Python 3.14 wheels on Windows and Linux, with its transitive dependencies | **Verified** | §3 |
+
+## 3. `langgraph`: version, transitive dependencies and wheels
+
+Resolved with `uv pip compile` (uv 0.12.21) for `langgraph` with wheels only (`--only-binary :all:`), Python 3.14, for `x86_64-manylinux_2_28` and for `windows`: both resolve without building anything.
+
+- **`langgraph` 1.3.2**, with `langgraph-checkpoint` 4.3.2 (the `InMemorySaver`), `langgraph-prebuilt` 1.1.3, `langgraph-sdk` 0.4.16 and `langchain-core` 1.9.4.
+- **Transitive dependencies that matter:** `langsmith` 0.16.12 (brought by `langchain-core`), `ormsgpack`, `xxhash`, `zstandard`, `uuid-utils`, `jsonpatch`, `tenacity`, `pyyaml`, `requests` and `websockets`. None is direct: `pyproject.toml` only gains `langgraph`.
+- **`langsmith` is transitive and not authorised as a direct dependency.** It only sends traces if `LANGSMITH_TRACING`/`LANGCHAIN_TRACING_V2` are on and there is a key. The `agent` package forces those flags to `false` before importing `langgraph`, and a test checks it against a local endpoint that records connections (§4, "LangSmith").
+- **Possible clash:** the isolated resolution picks `httpx` 0.29, and the API's `dev` group pins `httpx>=0.28,<0.29`. uv resolves the whole project together, so Phase 1 checks which version ends up in `uv.lock`; if `langgraph` required 0.29, that would be a separate decision.
+
+## 4. How decisions A–I are applied
+
+**A. Location.** `services/agent/` (package `agent`): `state.py`, `nodes.py`, `graph.py`, `tracing.py`, `runner.py` and `cli.py`. It is an API library, like `telemetry` and `task_queue`: `COPY agent ./agent` in `services/Dockerfile` and `./services/agent:/app/api/agent` in Compose. The endpoint lives in `services/api/app/modules/agent/`. New architecture tests (`services/api/tests/test_agent_architecture.py`): the exact `COPY` and mount, `agent` without FastAPI or `app`, without direct `openai`/`qdrant_client`, without `query()`, `knowledge_rag` imported lazily, and only `app/modules/agent/` imports `agent` and nobody in `app/` imports `langgraph`.
+
+**B. State.** `AgentState` (`TypedDict`): `run_id`, `question`, `chunks` (`source_document`, `section`, `chunk_index`, `score`, `text`), `answer`, `outcome` (`answered`, `no_information` or `invalid_question`) and `error` (the invalid question's code). **No history:** Part 1 is single-question; the endpoint has no session or client `thread_id`, each run is a new `run_id` and the checkpoint is released when the trace is saved. Keeping history would be unused memory and a privacy risk. `outcome` is used instead of `route`: routes are decided by the routing functions (D) reading the state, and the trace records them (G).
+
+**C. Nodes.** `receive_question` (normalises: trims and collapses spaces; validates empty and > 500 characters, the same limit as `KnowledgeQuestion`, checked by a test), `retrieve` (`knowledge_rag.retrieve(question)`), `generate` (`knowledge_rag.generate_answer(question, chunks)`), `no_information` (fixed text with «Fuentes: ninguna», **no LLM**) and `invalid_question` (→ `END` with the error). **A deliberate difference from `/knowledge/query`:** there, with 0 chunks, the model receives the empty context and writes the sentence itself; here the agent does not spend a call to the gateway (which is rate-limited) when it already knows there is no context, and the answer is deterministic. Both use the same threshold, so they agree on when there is no information.
+
+**D. Conditional edges.** `route_after_question` (`error` → `invalid_question`, otherwise → `retrieve`) and `route_after_retrieve` (empty `chunks` → `no_information`, otherwise → `generate`). `add_conditional_edges` with an explicit map of destinations.
+
+**E. Compilation.** `build_graph(rag=None)` returns the uncompiled `StateGraph` and `compile_graph(checkpointer=None)` compiles it. `create_app` compiles it once and keeps it in `app.state`. `knowledge_rag` is imported on a node's first call, so compiling does not read the RAG configuration. A test with a broken graph (an edge to a missing node and an unconnected node) fails at compile time.
+
+**F. Checkpointing.** `langgraph`'s `InMemorySaver`, `thread_id = run_id` (uuid4). Test with `get_state_history`. In the API, the runner deletes the thread (`delete_thread`) as soon as the trace is on disk, whether the run succeeded or not: memory does not grow with runs.
+
+**G. Trace.** One JSON per run, our own (no LangSmith), written atomically to `AGENT_TRACES_DIR` (by default `services/api/data/agent_traces/`, git-ignored and mounted in Docker). Fields: `run_id`, date, generation model, threshold, question, outcome and, per node in order: name, start, duration, result (chosen route; number of chunks with `source_document`, `section` and `score`, without the text; answer length and text) and error (class only). Retention: a cap of 500 files, the oldest are deleted. A failed run's trace is saved too. Lookup: `python -m agent.cli show <run_id>`. **How each node is timed:** a wrapper per node that receives the recorder through the run's `config`; without one (someone calling the graph directly) it does nothing. Confirmed against the installed version in Phase 2.
+
+**H. Endpoint `POST /agent/query`.** Reuses `KnowledgeQuestion` (422 before the graph), answers `{"answer", "run_id"}`, `def` handler, token like the rest, `Cache-Control: no-store`. It only calls the runner in `app.state`. Failures go through `app.modules.knowledge.service.unavailable` (same five 503s, same log). Contract in `SPECS.md`, Part L.
+
+**I. Evals against traces.** Real traces (real Qdrant and gateway) saved as fixtures in `data/eval/agent/traces/`, generated with a documented command. The simulated failure is generated with the real graph and Qdrant unreachable (a closed port on `127.0.0.1`): the failure is real and the trace keeps only the error class. `tests/pipelines/test_agent_evals.py` reads the fixtures (five minimum evals and a check that they carry no secrets or URLs); `tests/pipelines/test_agent_graph.py` tests the graph with doubles, without network. `conftest.py` gains a `HAS_AGENT_ENV` gate.
+
+## 5. Risks
+
+- **The gateway is not deterministic** (not even at 0): the evals read recorded traces, so they are stable, but regenerating may change the text. The grounding checks look for facts (6.200 USD, Marcos Ibáñez, pricing-model), not whole sentences.
+- **Gateway rate limit** (429 after ~40 calls in a row): generating the fixtures is a handful of calls; the Docker checks are spaced out.
+- **The question goes into the trace** (the evals need it). It may contain a prospect's name. Mitigation: git-ignored folder, a 500-file cap and never chunks or secrets.
+- **Image weight:** `langgraph` and `langchain-core` add dependencies to the API; measured in Phase 1.
+- **`langsmith` installed:** mitigated with the forced flags and the test (§3).
+- **Missing ticket:** if the real ticket asks for something the master prompt does not include, it is not covered. The final report says so.
+
+## 6. Decisions taken without asking
+
+- **D0.** Without the ticket in the checkout, the specification is the master prompt. The criteria table of the final report is built from its requirements (A–I and evals) and says so.
+- **D1.** `outcome` in the state instead of `route` (B).
+- **D2.** `knowledge_rag` is loaded lazily through an injectable provider (`RagSteps`), which the tests replace without network.
+- **D3.** Failure fixture with a really unreachable Qdrant, instead of a double.
+- **D4.** Trace cap of 500 files.
+
+## 7. Change log of this analysis
+
+- **Phase 0 (2026-12-11):** first version.

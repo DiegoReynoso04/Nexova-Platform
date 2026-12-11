@@ -4,6 +4,12 @@ Estado vivo del proyecto. Cada entrada nueva se añade **arriba**, con fecha, y 
 
 ---
 
+## 2026-12-11 — Agente LangGraph, Parte 1 (Hito 8): migración del RAG a un grafo
+
+**Estado: en curso en la rama `feature/langgraph-agent-base` (desde `main` en `c2f5b6a`, la PR #43).** Modo desatendido (master prompt del usuario del 2026-12-11), un commit por fase. **El ticket `contexts/hito8/langgraph-parte1-ticket.md` no existe en este checkout:** se trabaja con el master prompt como especificación (D0 de `docs/agent/analysis.md`).
+
+- **Fase 0 (análisis):** `docs/agent/analysis.md` (+ `.es.md`): lo comprobado en el código, cómo se aplican A–I, `langgraph` 1.3.2 con wheels para Python 3.14 en Windows y Linux (`uv pip compile --only-binary :all:`), `langsmith` como transitiva y los riesgos. Sin código.
+
 ## 2026-12-09/11 — Hito 7, RAG y base de conocimiento: Fases 0–9 (análisis, infraestructura, proveedor, indexación, consulta, tests, eval, endpoint, UI, documentación y autoauditoría)
 
 **Estado: Fases 0–9 y comprobaciones del proveedor hechas y commiteadas en la rama `feature/rag-knowledge-base` (desde `main` en `b14fce5`; Fase 0 en `01c0a7e`, Fase 1 en `f2aed04`, proveedor en `a36ae22`, Fase 2 en `d9a7aaf`, Fase 3 en `e5cb050`, regla de cifras por caso en `e72b8e8`, Fase 4 en `95fde67`, Fase 5 en `bbdb40e`, Fase 6 en `51f1a8b`, Fase 7 en `c2d5f50`, Fase 8 en `378077d`; Fase 9 en el commit siguiente).** Hecho en modo desatendido (petición del usuario del 2026-12-11). Borrador de la PR en `contexts/hito7/pr-draft.md` e informe final en `contexts/hito7/informe-final.md` (los dos ignorados por git). **Pendiente del usuario:** revisar, push y abrir la PR «feat: rag knowledge base».
