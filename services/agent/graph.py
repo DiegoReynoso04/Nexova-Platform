@@ -12,16 +12,13 @@ importa `knowledge_rag`: la API arranca sin la configuración del RAG.
 from collections.abc import Callable
 from typing import Any
 
-from agent import no_langsmith
+# LangSmith ya está apagado: lo hace `agent/__init__.py` antes de que este módulo importe langgraph.
+from langgraph.checkpoint.base import BaseCheckpointSaver
+from langgraph.graph import END, START, StateGraph
+from langgraph.graph.state import CompiledStateGraph
 
-no_langsmith.switch_off()  # antes de importar langgraph (trae langchain-core y langsmith)
-
-from langgraph.checkpoint.base import BaseCheckpointSaver  # noqa: E402
-from langgraph.graph import END, START, StateGraph  # noqa: E402
-from langgraph.graph.state import CompiledStateGraph  # noqa: E402
-
-from agent import nodes  # noqa: E402
-from agent.state import AgentState  # noqa: E402
+from agent import nodes
+from agent.state import AgentState
 
 RECEIVE_QUESTION = "receive_question"
 RETRIEVE = "retrieve"

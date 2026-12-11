@@ -6,21 +6,25 @@ Corre con el venv de `services/api`, el único con `langgraph`:
 
 Cubre las rutas (respuesta, sin información, pregunta inválida), que los nodos llaman a
 `retrieve()` y a `generate_answer()` y nunca a `query()`, la compilación (incluido un grafo roto),
-que compilar no necesita la configuración del RAG, y que LangSmith no recibe nada.
+que compilar no necesita la configuración del RAG, que LangSmith no recibe nada, el historial de
+checkpoints de una corrida, y el runner: trace en disco (también el de un fallo), liberación del
+hilo, retención y la CLI de consulta.
 """
 
+import json
 import os
 import socket
 import subprocess
 import sys
 import threading
 import time
+import uuid
 from collections.abc import Iterator
 from pathlib import Path
 
 import pytest
 
-from agent import no_langsmith, nodes
+from agent import cli, no_langsmith, nodes
 from agent.graph import (
     GENERATE,
     INVALID_QUESTION,
@@ -32,7 +36,10 @@ from agent.graph import (
     build_graph,
     compile_graph,
 )
+from agent.runner import AgentRunner, build_runner, run_id_of
 from agent.state import NO_INFORMATION_ANSWER, QUESTION_MAX_LENGTH
+from agent.tracing import TraceStore, trace_node
+from langgraph.checkpoint.memory import InMemorySaver
 from langgraph.graph import END, START, StateGraph
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -305,3 +312,136 @@ def test_langsmith_receives_nothing_even_when_the_environment_switches_it_on(fak
     assert agent.stdout.strip() == "answered"
     time.sleep(1)
     assert received == []
+
+
+# --- Checkpointing -----------------------------------------------------------------------------
+
+
+def _history(rag: FakeRag, question: str) -> list:
+    graph = compile_graph(build_graph(lambda: rag), checkpointer=InMemorySaver())
+    config = {"configurable": {"thread_id": "thread-test"}}
+    graph.invoke({"run_id": "thread-test", "question": question}, config)
+    return list(reversed(list(graph.get_state_history(config))))  # del más antiguo al más reciente
+
+
+def test_checkpoint_history_has_one_entry_per_transition_of_an_answered_run() -> None:
+    history = _history(FakeRag([PRICING_CHUNK]), "¿Cuánto cuesta?")
+
+    assert [snapshot.next for snapshot in history] == [
+        ("__start__",), (RECEIVE_QUESTION,), (RETRIEVE,), (GENERATE,), ()]
+    assert [snapshot.metadata["step"] for snapshot in history] == [-1, 0, 1, 2, 3]
+    assert "chunks" not in history[2].values and len(history[3].values["chunks"]) == 1
+    assert "answer" not in history[3].values and history[4].values["answer"] == ANSWER
+    assert history[4].values["outcome"] == "answered"
+
+
+def test_checkpoint_history_of_a_run_without_context_ends_in_no_information() -> None:
+    history = _history(FakeRag([]), "¿Qué tiempo hará mañana en Valencia?")
+
+    assert [snapshot.next for snapshot in history] == [
+        ("__start__",), (RECEIVE_QUESTION,), (RETRIEVE,), (NO_INFORMATION,), ()]
+
+
+# --- Runner y trace ----------------------------------------------------------------------------
+
+RAG_SETTINGS = {"generation_model": "modelo-ficticio", "min_score": 0.25, "top_k": 5}
+
+
+def _runner(rag: FakeRag, directory: Path, max_traces: int = 500) -> AgentRunner:
+    return build_runner(directory, load_rag=lambda: rag, max_traces=max_traces, settings=lambda: RAG_SETTINGS)
+
+
+def _threads(runner: AgentRunner) -> set[str]:
+    saver = runner.graph.checkpointer
+    assert isinstance(saver, InMemorySaver)
+    return set(saver.storage)
+
+
+def test_an_answered_run_leaves_a_trace_and_releases_its_thread(tmp_path: Path) -> None:
+    runner = _runner(FakeRag([PRICING_CHUNK]), tmp_path)
+    result = runner.run("  ¿Cuánto cuesta un programa de formación de 8 semanas?  ")
+
+    assert (result.outcome, result.answer, result.error) == ("answered", ANSWER, None)
+    assert str(uuid.UUID(result.run_id)) == result.run_id
+    assert _threads(runner) == set()
+
+    trace = json.loads((tmp_path / f"{result.run_id}.json").read_text(encoding="utf-8"))
+    assert trace["run_id"] == result.run_id
+    assert trace["question"] == "¿Cuánto cuesta un programa de formación de 8 semanas?"
+    assert (trace["generation_model"], trace["min_score"], trace["top_k"]) == ("modelo-ficticio", 0.25, 5)
+    assert (trace["outcome"], trace["answer"], trace["error"]) == ("answered", ANSWER, None)
+    assert trace["path"] == [RECEIVE_QUESTION, RETRIEVE, GENERATE]
+    assert [node["route"] for node in trace["nodes"]] == [RETRIEVE, GENERATE, "__end__"]
+    assert all(node["error"] is None and node["duration_ms"] >= 0 and node["started_at"] for node in trace["nodes"])
+    retrieve = trace["nodes"][1]["result"]
+    assert retrieve == {"chunks": 1, "sources": [
+        {"source_document": "pricing-model", "section": "Modelo de Tarifas › Formación corporativa", "score": 0.71}]}
+    assert trace["nodes"][2]["result"] == {"answer_length": len(ANSWER), "answer": ANSWER, "outcome": "answered"}
+    assert PRICING_CHUNK["text"] not in json.dumps(trace, ensure_ascii=False)
+
+
+def test_an_invalid_question_leaves_its_trace_without_retrieving(tmp_path: Path) -> None:
+    rag = FakeRag([PRICING_CHUNK])
+    result = _runner(rag, tmp_path).run("   ")
+
+    assert (result.outcome, result.answer, result.error, rag.calls) == ("invalid_question", None, "question_empty", [])
+    trace = json.loads((tmp_path / f"{result.run_id}.json").read_text(encoding="utf-8"))
+    assert trace["path"] == [RECEIVE_QUESTION, INVALID_QUESTION]
+    assert trace["nodes"][1]["result"] == {"answer_length": 0, "answer": None, "outcome": "invalid_question",
+                                           "error": "question_empty"}
+
+
+def test_a_failed_node_is_in_the_trace_with_its_class_and_no_answer(tmp_path: Path) -> None:
+    runner = _runner(FakeRag([PRICING_CHUNK], fail_on="retrieve"), tmp_path)
+    with pytest.raises(ConnectionError) as raised:
+        runner.run("¿Cuánto cuesta?")
+
+    run_id = run_id_of(raised.value)
+    assert run_id is not None and _threads(runner) == set()
+    trace = json.loads((tmp_path / f"{run_id}.json").read_text(encoding="utf-8"))
+    assert (trace["outcome"], trace["answer"]) == ("failed", None)
+    assert trace["error"] == {"node": RETRIEVE, "class": "ConnectionError"}
+    assert trace["path"] == [RECEIVE_QUESTION, RETRIEVE]
+    assert trace["nodes"][1]["error"] == "ConnectionError" and trace["nodes"][1]["result"] is None
+    assert trace["nodes"][1]["route"] is None
+    assert "simulado" not in json.dumps(trace, ensure_ascii=False)  # nunca el mensaje de la excepción
+
+
+def test_retention_keeps_only_the_newest_traces(tmp_path: Path) -> None:
+    runner = _runner(FakeRag([]), tmp_path, max_traces=3)
+    run_ids = []
+    for index in range(5):
+        run_ids.append(runner.run(f"pregunta {index}").run_id)
+        time.sleep(0.02)
+    assert {path.stem for path in tmp_path.glob("*.json")} == set(run_ids[-3:])
+
+
+def test_a_trace_that_cannot_be_written_does_not_lose_the_answer(tmp_path: Path) -> None:
+    not_a_directory = tmp_path / "file"
+    not_a_directory.write_text("", encoding="utf-8")
+    runner = _runner(FakeRag([PRICING_CHUNK]), not_a_directory)
+    result = runner.run("¿Cuánto cuesta?")
+    assert result.answer == ANSWER and _threads(runner) == set()
+
+
+def test_without_a_recorder_the_traced_graph_still_runs() -> None:
+    graph = compile_graph(build_graph(lambda: FakeRag([PRICING_CHUNK]), wrap=trace_node))
+    assert graph.invoke({"run_id": "r", "question": "¿Cuánto cuesta?"})["outcome"] == "answered"
+
+
+def test_the_store_only_accepts_uuid_run_ids(tmp_path: Path) -> None:
+    store = TraceStore(tmp_path)
+    for bad in ("../secrets", "not-a-uuid", ""):
+        with pytest.raises(ValueError):
+            store.path(bad)
+
+
+def test_cli_shows_and_lists_traces(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    result = _runner(FakeRag([PRICING_CHUNK]), tmp_path).run("¿Cuánto cuesta?")
+
+    assert cli.main(["--traces-dir", str(tmp_path), "show", result.run_id]) == 0
+    assert json.loads(capsys.readouterr().out)["run_id"] == result.run_id
+    assert cli.main(["--traces-dir", str(tmp_path), "list"]) == 0
+    assert result.run_id in capsys.readouterr().out
+    assert cli.main(["--traces-dir", str(tmp_path), "show", str(uuid.uuid4())]) == 1
+    assert cli.main(["--traces-dir", str(tmp_path), "show", "../secrets"]) == 2

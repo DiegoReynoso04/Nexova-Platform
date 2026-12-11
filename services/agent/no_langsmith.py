@@ -2,7 +2,7 @@
 
 `langgraph` trae `langchain-core`, que trae `langsmith` (transitiva, no autorizada como directa).
 LangSmith solo envía trazas si una de estas banderas vale `true` y hay una clave. `switch_off()` las
-fija a `false` en el entorno del proceso **antes** de importar `langgraph` (lo llama `agent.graph`),
+fija a `false` en el entorno del proceso **antes** de importar `langgraph` (lo llama `agent/__init__.py`),
 aunque el `.env` o el sistema las activen. El trace de cada corrida es propio (`agent.tracing`).
 
 Lo comprueba `tests/pipelines/test_agent_graph.py` con un endpoint local que cuenta conexiones.
