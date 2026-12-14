@@ -9,6 +9,9 @@
 - Lo que nunca entra: el texto de los chunks (solo `source_document`, `section` y `score`), el
   mensaje de una excepción (solo su clase: puede llevar la URL del proveedor o de Qdrant), claves ni URLs.
 - La pregunta sí entra (la necesitan los evals), cortada a `QUESTION_MAX_LENGTH`.
+- **Versión 2:** añade `checkpoints`, los del hilo de la corrida leídos con `get_state_history` antes
+  de borrarlo (`checkpoint_summary`), del más antiguo al más reciente. La versión 1 (sin esa clave)
+  se sigue leyendo; una versión desconocida no (`TraceVersionError`).
 - `TraceStore` escribe cada trace de forma atómica y conserva como mucho `max_files` (por defecto
   500): al guardar uno nuevo, borra los más antiguos.
 """
@@ -18,7 +21,7 @@ import logging
 import os
 import time
 import uuid
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
@@ -32,7 +35,8 @@ from agent.state import QUESTION_MAX_LENGTH
 logger = logging.getLogger("nexova.agent")
 
 TRACE_KEY = "nexova_trace"
-TRACE_VERSION = 1
+TRACE_VERSION = 2
+READABLE_TRACE_VERSIONS = (1, 2)
 END = "__end__"
 DEFAULT_MAX_TRACES = 500
 
@@ -79,6 +83,34 @@ def summarize(node: str, state: Mapping[str, Any], update: Mapping[str, Any]) ->
     return summary
 
 
+class TraceVersionError(ValueError):
+    """Un trace con una `trace_version` que esta versión del agente no sabe leer."""
+
+
+def checkpoint_summary(snapshots: Iterable[Any]) -> list[dict[str, Any]]:
+    """Los checkpoints de un hilo (los `StateSnapshot` de `get_state_history`), del más antiguo al más reciente.
+
+    De cada uno: `checkpoint_id`, `step` (`metadata.step`), `source` (`input` el de la entrada, `loop`
+    el resto), `written_by` y `next`. langgraph 1.3 ya no guarda en la metadata qué nodo escribió un
+    checkpoint: es el que el checkpoint anterior tenía como siguiente (`__start__` en el paso 0; nadie
+    en el de la entrada). Ni el estado ni sus valores: eso ya está, resumido, en `nodes`.
+    """
+    ordered = sorted(snapshots, key=lambda snapshot: (snapshot.metadata or {}).get("step", -1))
+    summary: list[dict[str, Any]] = []
+    previous_next: tuple[str, ...] | None = None
+    for snapshot in ordered:
+        metadata = snapshot.metadata or {}
+        summary.append({
+            "checkpoint_id": snapshot.config["configurable"]["checkpoint_id"],
+            "step": metadata.get("step"),
+            "source": metadata.get("source"),
+            "written_by": ", ".join(previous_next) if previous_next else None,
+            "next": list(snapshot.next),
+        })
+        previous_next = tuple(snapshot.next)
+    return summary
+
+
 @dataclass
 class TraceRecorder:
     run_id: str
@@ -113,8 +145,11 @@ class TraceRecorder:
         return update
 
     def document(self, final_state: Mapping[str, Any] | None, error: BaseException | None,
-                 settings: Mapping[str, Any]) -> dict[str, Any]:
-        """El JSON de la corrida. Con `error`, la corrida falló: sin respuesta, y el nodo que falló."""
+                 settings: Mapping[str, Any], checkpoints: list[dict[str, Any]] | None = None) -> dict[str, Any]:
+        """El JSON de la corrida. Con `error`, la corrida falló: sin respuesta, y el nodo que falló.
+
+        `checkpoints` es `checkpoint_summary` del hilo; `None` si la corrida no tenía checkpointer o no
+        se pudo leer."""
         if error is None and self.nodes and self.nodes[-1]["route"] is None:
             self.nodes[-1]["route"] = END
         failed = next((entry["node"] for entry in self.nodes if entry["error"]), None)
@@ -135,6 +170,7 @@ class TraceRecorder:
             "duration_ms": round((self.clock() - self._started) * 1000, 1),
             "path": [entry["node"] for entry in self.nodes],
             "nodes": self.nodes,
+            "checkpoints": checkpoints,
         }
 
 
@@ -182,8 +218,25 @@ class TraceStore:
         return removed
 
     def load(self, run_id: str) -> dict[str, Any]:
-        return json.loads(self.path(run_id).read_text(encoding="utf-8"))
+        return readable(json.loads(self.path(run_id).read_text(encoding="utf-8")))
 
     def latest(self, limit: int = 20) -> list[dict[str, Any]]:
+        """Los `limit` traces más recientes que se saben leer (uno de versión desconocida se salta)."""
         traces = sorted(self.directory.glob("*.json"), key=lambda path: path.stat().st_mtime_ns, reverse=True)
-        return [json.loads(path.read_text(encoding="utf-8")) for path in traces[:limit]]
+        found: list[dict[str, Any]] = []
+        for path in traces:
+            if len(found) == limit:
+                break
+            try:
+                found.append(readable(json.loads(path.read_text(encoding="utf-8"))))
+            except TraceVersionError:
+                continue
+        return found
+
+
+def readable(trace: dict[str, Any]) -> dict[str, Any]:
+    """El trace tal cual si su versión se sabe leer (1 o 2); si no, `TraceVersionError`."""
+    version = trace.get("trace_version")
+    if version not in READABLE_TRACE_VERSIONS:
+        raise TraceVersionError(f"trace_version {version!r} no soportada (se leen {READABLE_TRACE_VERSIONS})")
+    return trace

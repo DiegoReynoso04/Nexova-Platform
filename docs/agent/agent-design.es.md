@@ -114,7 +114,8 @@ Las dos condicionales se declaran con un mapa explícito de destinos (`add_condi
 - **`InMemorySaver`** de `langgraph` (no hay checkpointer persistente: no está autorizado ni hace falta para una sola pregunta).
 - **`thread_id = run_id`** (uuid4, uno por corrida).
 - **Un checkpoint por transición:** la entrada (`step -1`, siguiente `__start__`) y uno tras cada nodo. Para una respuesta: siguiente `__start__` → `receive_question` → `retrieve` → `generate` → nada (5 checkpoints). Lo comprueba `test_checkpoint_history_has_one_entry_per_transition_of_an_answered_run` con `get_state_history`.
-- **Memoria acotada en la API:** en cuanto el trace está en disco (haya ido bien o mal), el runner borra el hilo (`delete_thread`). El checkpointer queda vacío entre peticiones; los tests lo comprueban.
+- **En el trace (versión 2):** antes de borrar el hilo, el runner lee su historial (`get_state_history`) y lo guarda en el trace como `checkpoints`, del más antiguo al más reciente: `checkpoint_id`, `step` (`metadata.step`), `source` (`input` el de la entrada, `loop` el resto), `written_by` y `next`. langgraph 1.3.2 ya no guarda en la metadata qué nodo escribió un checkpoint, así que `written_by` es el `next` del checkpoint anterior (`__start__` en el paso 0, `null` en el de la entrada). Para una respuesta: `null`, `__start__`, `receive_question`, `retrieve`, `generate`, con `next` vacío en el último. En una corrida fallida la lista acaba en el checkpoint anterior al nodo que falló, cuyo `next` es ese nodo: nunca escribió el suyo. Sin checkpointer, o si el historial no se puede leer, `checkpoints` es `null` (y queda una línea `agent checkpoints not read` con la clase del error); el trace se guarda igual.
+- **Memoria acotada en la API:** en cuanto el trace está en disco (haya ido bien o mal), el runner borra el hilo (`delete_thread`). El checkpointer queda vacío entre peticiones; los tests lo comprueban. Lo que guardó de cada transición queda en el trace.
 - **`--workers 1`:** como la caché de la API, el checkpointer vive en memoria del proceso.
 
 ## 6. El trace
@@ -130,6 +131,8 @@ Un JSON por corrida, propio (sin LangSmith), en `AGENT_TRACES_DIR` (por defecto 
 | `error` | `{"node", "class"}` del nodo que falló; **nunca el mensaje** (puede llevar la URL del proveedor o de Qdrant) |
 | `duration_ms`, `path` | Duración total y nodos ejecutados en orden |
 | `nodes[]` | Por nodo: `node`, `started_at`, `duration_ms`, `route` (el nodo que se ejecutó después, o `__end__`), `result` y `error` (clase) |
+| `checkpoints[]` | Desde la versión 2: los checkpoints de la corrida, del más antiguo al más reciente (§5) |
+| `trace_version` | `2`. Los traces de la versión 1 (sin `checkpoints`) los siguen leyendo `TraceStore` y la CLI; una versión desconocida la rechaza `show` y la salta `list` |
 
 `result` según el nodo: `question_length` (y `error` si la pregunta no vale); `chunks` y `sources` (`source_document`, `section` y `score`, **sin el texto del chunk**); `answer_length`, `answer` y `outcome`.
 
@@ -149,7 +152,8 @@ Contra traces reales grabados, no en vivo: los traces de [`data/eval/agent/trace
 | 2 | Fuera de dominio → `no_information`, sin `generate`, con la respuesta fija | «¿Qué tiempo hará mañana en Valencia?» |
 | 3 | Pregunta vacía → `invalid_question`, sin `retrieve` | `"   "` |
 | 4 | Anclaje en el BRIEFING: remite a la aprobación de Marcos Ibáñez y ninguna frase concede el 15 %; 6.200 USD citando `pricing-model` | «¿Podéis bajar la tarifa del 22 % al 15 %?», «¿Cuánto cuesta un programa de formación de 8 semanas?» |
-| 5 | Un fallo de un nodo queda en el trace con su error y sin respuesta | Qdrant en un puerto cerrado (grafo real) |
+| 5 | Un fallo de un nodo queda en el trace con su error y sin respuesta; sus checkpoints acaban antes del nodo que falló | Qdrant en un puerto cerrado (grafo real) |
+| 6 | Cada corrida respondida tiene un checkpoint por transición (`receive_question`, `retrieve` y `generate`) en el orden de su `path`: pasos consecutivos desde -1, cada uno escrito por el `next` del anterior, ids distintos y nada pendiente al final | Las tres preguntas respondidas |
 
 Además: un fixture por caso, cada uno con su camino esperado, el modelo y el umbral de producción, y ninguno con secretos, URLs ni texto de chunks. La terna se comprueba también (ronda adicional sin costo, citando `objection-handling`).
 
@@ -157,20 +161,20 @@ Los evals del agente no sustituyen a los del RAG (`knowledge_eval.py`: Recall@3,
 
 ## 8. Resultados
 
-Traces grabados el 2026-12-14 (18:10 UTC) con el Qdrant (13 chunks) y el gateway reales, `gpt-6-luna`, `min_score` 0.25 y `top_k` 5:
+Traces grabados el 2026-12-14 (18:29 UTC, versión 2 del trace) con el Qdrant (13 chunks) y el gateway reales, `gpt-6-luna`, `min_score` 0.25 y `top_k` 5:
 
-| Caso | Resultado | Camino | Chunks sobre el umbral (primero, score) | Duración |
-|---|---|---|---|---|
-| `training_8_weeks` | `answered` | `receive_question → retrieve → generate` | 3 (`pricing-model`, 0.6635) | 5126,5 ms |
-| `discount_22_to_15` | `answered` | `receive_question → retrieve → generate` | 5 (`objection-handling`, 0.4754) | 1978,3 ms |
-| `terna` | `answered` | `receive_question → retrieve → generate` | 3 (`objection-handling`, 0.6386) | 1720,2 ms |
-| `out_of_domain_weather` | `no_information` | `receive_question → retrieve → no_information` | 0 | 281,0 ms |
-| `empty_question` | `invalid_question` | `receive_question → invalid_question` | — | 3,8 ms |
-| `failure_qdrant_unreachable` | `failed` (`retrieve`, `ResponseHandlingException`) | `receive_question → retrieve` | — | 2378,0 ms |
+| Caso | Resultado | Camino | Chunks sobre el umbral (primero, score) | Checkpoints | Duración |
+|---|---|---|---|---|---|
+| `training_8_weeks` | `answered` | `receive_question → retrieve → generate` | 3 (`pricing-model`, 0.6635) | 5 | 3017,6 ms |
+| `discount_22_to_15` | `answered` | `receive_question → retrieve → generate` | 5 (`objection-handling`, 0.4754) | 5 | 1770,6 ms |
+| `terna` | `answered` | `receive_question → retrieve → generate` | 3 (`objection-handling`, 0.6386) | 5 | 1828,2 ms |
+| `out_of_domain_weather` | `no_information` | `receive_question → retrieve → no_information` | 0 | 5 | 327,9 ms |
+| `empty_question` | `invalid_question` | `receive_question → invalid_question` | — | 4 | 3,0 ms |
+| `failure_qdrant_unreachable` | `failed` (`retrieve`, `ResponseHandlingException`) | `receive_question → retrieve` | — | 3 (el último con siguiente `retrieve`) | 2390,8 ms |
 
-**Respuestas, tal como se grabaron:** el programa de 8 semanas «cuesta desde 6.200 USD para grupos de hasta 15 personas», citando `pricing-model › Formación corporativa`; el descuento «No podemos comprometernos a bajar la tarifa del 22 % al 15 %… cualquier descuento requiere la aprobación de Marcos Ibáñez», citando `objection-handling` y `pricing-model`; la terna ofrece «una ronda adicional de búsqueda sin costo» si el cliente comparte comentarios específicos, citando `objection-handling`. Los tres datos están en `docs/company-knowledge-base/` (`nexova-pricing-model.es.md`, `nexova-objection-handling.es.md`).
+**Respuestas, tal como se grabaron:** el programa de 8 semanas «cuesta desde 6.200 USD para grupos de hasta 15 personas», citando `pricing-model › Formación corporativa`; el descuento «No podemos comprometernos a bajar la tarifa del 22 % al 15 %. Cualquier descuento requiere aprobación de Marcos Ibáñez», citando `objection-handling` y `pricing-model`; la terna ofrece «una ronda adicional de búsqueda sin costo» si el cliente comparte comentarios específicos, citando `objection-handling`. Los tres datos están en `docs/company-knowledge-base/` (`nexova-pricing-model.es.md`, `nexova-objection-handling.es.md`).
 
-**Evals:** `services\api\.venv\Scripts\python -m pytest tests/pipelines/test_agent_evals.py -W error` → `22 passed`. Con los tests del grafo y los del RAG: `tests/pipelines` con el venv de `services/api` → `131 passed` (74 + 35 + 22).
+**Evals:** `services\api\.venv\Scripts\python -m pytest tests/pipelines/test_agent_evals.py -W error` → `25 passed`. Con los tests del grafo y los del RAG: `tests/pipelines` con el venv de `services/api` → `140 passed` (74 + 41 + 25).
 
 ## 9. Límites y qué no se ha verificado
 

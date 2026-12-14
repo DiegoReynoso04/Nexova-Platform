@@ -37,7 +37,7 @@ docker compose exec -T api sh -c 'env | cut -d= -f1 | grep -E "^(LANGSMITH|LANGC
 
 | What | Command | Expected |
 |---|---|---|
-| Graph with a RAG double (routes, compilation, broken graph, checkpointing, trace, CLI, LangSmith) | `services\api\.venv\Scripts\python -m pytest tests/pipelines/test_agent_graph.py -W error` | `35 passed` |
+| Graph with a RAG double (routes, compilation, broken graph, checkpointing, trace, CLI, LangSmith) | `services\api\.venv\Scripts\python -m pytest tests/pipelines/test_agent_graph.py -W error` | `41 passed` |
 | Evals against the recorded traces | `services\api\.venv\Scripts\python -m pytest tests/pipelines/test_agent_evals.py -W error` | All passed (§3) |
 | The RAG, unchanged | `services\api\.venv\Scripts\python -m pytest tests/pipelines/test_rag.py` | `74 passed` |
 | API (unittest; includes `test_agent_api.py`, `test_agent_architecture.py` and `test_knowledge_api.py`) | `services\api\.venv\Scripts\python -m unittest discover -s services/api/tests -t services/api` | `OK` |
@@ -87,7 +87,7 @@ docker compose exec api python -m agent.cli show <run_id>
 docker compose exec api python -m agent.cli list --limit 5
 ```
 
-**Expected:** the question, the model, `min_score` and `top_k`, the path (`receive_question → retrieve → generate`), each node with its start, duration and route, the sources with their score (without text) and the answer. In the 503 case: `outcome: failed`, the node and the **error class only** (no message, which may carry a URL). Exit codes: 0 found, 1 not found, 2 wrong use. The folder keeps the last 500 traces.
+**Expected:** the question, the model, `min_score` and `top_k`, the path (`receive_question → retrieve → generate`), each node with its start, duration and route, the sources with their score (without text), the answer and, since `trace_version` 2, the five `checkpoints` of the run (written by `null`, `__start__`, `receive_question`, `retrieve` and `generate`), read before the thread was released. In the 503 case: `outcome: failed`, the node and the **error class only** (no message, which may carry a URL). Exit codes: 0 found, 1 not found, 2 wrong use. The folder keeps the last 500 traces.
 
 ## 6. The ticket's criteria
 

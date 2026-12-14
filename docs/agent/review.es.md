@@ -37,7 +37,7 @@ docker compose exec -T api sh -c 'env | cut -d= -f1 | grep -E "^(LANGSMITH|LANGC
 
 | Qué | Comando | Esperado |
 |---|---|---|
-| Grafo con un doble del RAG (rutas, compilación, grafo roto, checkpointing, trace, CLI, LangSmith) | `services\api\.venv\Scripts\python -m pytest tests/pipelines/test_agent_graph.py -W error` | `35 passed` |
+| Grafo con un doble del RAG (rutas, compilación, grafo roto, checkpointing, trace, CLI, LangSmith) | `services\api\.venv\Scripts\python -m pytest tests/pipelines/test_agent_graph.py -W error` | `41 passed` |
 | Evals contra los traces grabados | `services\api\.venv\Scripts\python -m pytest tests/pipelines/test_agent_evals.py -W error` | Todos pasan (§3) |
 | El RAG, sin cambios | `services\api\.venv\Scripts\python -m pytest tests/pipelines/test_rag.py` | `74 passed` |
 | API (unittest; incluye `test_agent_api.py`, `test_agent_architecture.py` y `test_knowledge_api.py`) | `services\api\.venv\Scripts\python -m unittest discover -s services/api/tests -t services/api` | `OK` |
@@ -87,7 +87,7 @@ docker compose exec api python -m agent.cli show <run_id>
 docker compose exec api python -m agent.cli list --limit 5
 ```
 
-**Esperado:** la pregunta, el modelo, `min_score` y `top_k`, el camino (`receive_question → retrieve → generate`), cada nodo con su inicio, duración y ruta, las fuentes con su score (sin texto) y la respuesta. En el caso del 503: `outcome: failed`, el nodo y **solo la clase del error** (sin mensaje, que puede llevar una URL). Códigos de salida: 0 encontrado, 1 no encontrado, 2 uso incorrecto. La carpeta guarda los últimos 500 traces.
+**Esperado:** la pregunta, el modelo, `min_score` y `top_k`, el camino (`receive_question → retrieve → generate`), cada nodo con su inicio, duración y ruta, las fuentes con su score (sin texto), la respuesta y, desde la versión 2 del trace, los cinco `checkpoints` de la corrida (escritos por `null`, `__start__`, `receive_question`, `retrieve` y `generate`), leídos antes de liberar el hilo. En el caso del 503: `outcome: failed`, el nodo y **solo la clase del error** (sin mensaje, que puede llevar una URL). Códigos de salida: 0 encontrado, 1 no encontrado, 2 uso incorrecto. La carpeta guarda los últimos 500 traces.
 
 ## 6. Los criterios del ticket
 

@@ -1,17 +1,17 @@
 {
   "case_id": "discount_22_to_15",
-  "trace_version": 1,
-  "run_id": "060b59b4-820a-466f-8a1f-eab7b773a009",
-  "created_at": "2026-12-14T18:10:53.285+00:00",
+  "trace_version": 2,
+  "run_id": "04c5250b-0c31-4bd9-8dd8-9a519691c8cb",
+  "created_at": "2026-12-14T18:29:17.489+00:00",
   "question": "¿Podéis bajar la tarifa del 22 % al 15 %?",
   "question_length": 41,
   "generation_model": "madrid-spain/openrouter/openai/gpt-6-luna",
   "min_score": 0.25,
   "top_k": 5,
   "outcome": "answered",
-  "answer": "No podemos comprometernos a bajar la tarifa del 22 % al 15 %. La tarifa estándar es del 22 % del salario anual bruto del cargo contratado, y cualquier descuento requiere la aprobación de Marcos Ibáñez. Podemos explicar que la tarifa incluye una garantía de reemplazo gratuito de 6 meses y la verificación de referencias, que ayuda a reducir el riesgo de una mala contratación. El siguiente paso es remitir la solicitud de descuento a Marcos Ibáñez para su aprobación.\n\nFuentes:\n- objection-handling › Manejo de Objeciones Comunes de Prospectos › 22% me parece caro comparado con otras firmas\n- pricing-model › Modelo de Tarifas › Headhunting ejecutivo",
+  "answer": "No podemos comprometernos a bajar la tarifa del 22 % al 15 %. Cualquier descuento requiere aprobación de Marcos Ibáñez; remítele la solicitud para que la revise. Mientras tanto, puedes explicar que la tarifa incluye una garantía de reemplazo gratuito si el candidato deja el cargo antes de 6 meses por causas atribuibles al proceso de selección, además de la verificación de referencias, que ayuda a reducir el riesgo de una mala contratación.\n\nFuentes:\n- objection-handling › Manejo de Objeciones Comunes de Prospectos › 22% me parece caro comparado con otras firmas\n- pricing-model › Modelo de Tarifas › Headhunting ejecutivo",
   "error": null,
-  "duration_ms": 1978.3,
+  "duration_ms": 1770.6,
   "path": [
     "receive_question",
     "retrieve",
@@ -20,7 +20,7 @@
   "nodes": [
     {
       "node": "receive_question",
-      "started_at": "2026-12-14T18:10:53.287+00:00",
+      "started_at": "2026-12-14T18:29:17.491+00:00",
       "duration_ms": 0.0,
       "route": "retrieve",
       "result": {
@@ -30,8 +30,8 @@
     },
     {
       "node": "retrieve",
-      "started_at": "2026-12-14T18:10:53.287+00:00",
-      "duration_ms": 457.3,
+      "started_at": "2026-12-14T18:29:17.491+00:00",
+      "duration_ms": 404.0,
       "route": "generate",
       "result": {
         "chunks": 5,
@@ -67,15 +67,60 @@
     },
     {
       "node": "generate",
-      "started_at": "2026-12-14T18:10:53.745+00:00",
-      "duration_ms": 1517.0,
+      "started_at": "2026-12-14T18:29:17.896+00:00",
+      "duration_ms": 1362.4,
       "route": "__end__",
       "result": {
-        "answer_length": 651,
-        "answer": "No podemos comprometernos a bajar la tarifa del 22 % al 15 %. La tarifa estándar es del 22 % del salario anual bruto del cargo contratado, y cualquier descuento requiere la aprobación de Marcos Ibáñez. Podemos explicar que la tarifa incluye una garantía de reemplazo gratuito de 6 meses y la verificación de referencias, que ayuda a reducir el riesgo de una mala contratación. El siguiente paso es remitir la solicitud de descuento a Marcos Ibáñez para su aprobación.\n\nFuentes:\n- objection-handling › Manejo de Objeciones Comunes de Prospectos › 22% me parece caro comparado con otras firmas\n- pricing-model › Modelo de Tarifas › Headhunting ejecutivo",
+        "answer_length": 627,
+        "answer": "No podemos comprometernos a bajar la tarifa del 22 % al 15 %. Cualquier descuento requiere aprobación de Marcos Ibáñez; remítele la solicitud para que la revise. Mientras tanto, puedes explicar que la tarifa incluye una garantía de reemplazo gratuito si el candidato deja el cargo antes de 6 meses por causas atribuibles al proceso de selección, además de la verificación de referencias, que ayuda a reducir el riesgo de una mala contratación.\n\nFuentes:\n- objection-handling › Manejo de Objeciones Comunes de Prospectos › 22% me parece caro comparado con otras firmas\n- pricing-model › Modelo de Tarifas › Headhunting ejecutivo",
         "outcome": "answered"
       },
       "error": null
+    }
+  ],
+  "checkpoints": [
+    {
+      "checkpoint_id": "1f1f7ec4-575f-67cd-bfff-ad563e52a6ef",
+      "step": -1,
+      "source": "input",
+      "written_by": null,
+      "next": [
+        "__start__"
+      ]
+    },
+    {
+      "checkpoint_id": "1f1f7ec4-5761-6a13-8000-b292fc215a05",
+      "step": 0,
+      "source": "loop",
+      "written_by": "__start__",
+      "next": [
+        "receive_question"
+      ]
+    },
+    {
+      "checkpoint_id": "1f1f7ec4-5762-6ffd-8001-530a96b5635d",
+      "step": 1,
+      "source": "loop",
+      "written_by": "receive_question",
+      "next": [
+        "retrieve"
+      ]
+    },
+    {
+      "checkpoint_id": "1f1f7ec4-5b3e-6ca4-8002-90deeb154fe5",
+      "step": 2,
+      "source": "loop",
+      "written_by": "retrieve",
+      "next": [
+        "generate"
+      ]
+    },
+    {
+      "checkpoint_id": "1f1f7ec4-683e-6a07-8003-588ef292873a",
+      "step": 3,
+      "source": "loop",
+      "written_by": "generate",
+      "next": []
     }
   ]
 }

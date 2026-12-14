@@ -39,7 +39,7 @@ from agent.graph import (
 )
 from agent.runner import AgentRunner, build_runner, run_id_of
 from agent.state import NO_INFORMATION_ANSWER, QUESTION_MAX_LENGTH, AgentState
-from agent.tracing import TraceStore, trace_node
+from agent.tracing import TRACE_VERSION, TraceStore, TraceVersionError, trace_node
 from langgraph.checkpoint.memory import InMemorySaver
 from langgraph.graph import END, START, StateGraph
 
@@ -429,6 +429,39 @@ def test_an_answered_run_leaves_a_trace_and_releases_its_thread(tmp_path: Path) 
         {"source_document": "pricing-model", "section": "Modelo de Tarifas › Formación corporativa", "score": 0.71}]}
     assert trace["nodes"][2]["result"] == {"answer_length": len(ANSWER), "answer": ANSWER, "outcome": "answered"}
     assert PRICING_CHUNK["text"] not in json.dumps(trace, ensure_ascii=False)
+    assert trace["trace_version"] == TRACE_VERSION == 2
+
+
+def _transitions(trace: dict) -> list[tuple]:
+    return [(checkpoint["step"], checkpoint["source"], checkpoint["written_by"], checkpoint["next"])
+            for checkpoint in trace["checkpoints"]]
+
+
+def test_the_trace_keeps_one_checkpoint_per_transition_read_before_the_thread_is_released(tmp_path: Path) -> None:
+    runner = _runner(FakeRag([PRICING_CHUNK]), tmp_path)
+    result = runner.run("¿Cuánto cuesta un programa de formación de 8 semanas?")
+
+    assert _threads(runner) == set()  # el hilo ya no existe; sus checkpoints están en el trace
+    trace = json.loads((tmp_path / f"{result.run_id}.json").read_text(encoding="utf-8"))
+    assert _transitions(trace) == [
+        (-1, "input", None, ["__start__"]),
+        (0, "loop", "__start__", [RECEIVE_QUESTION]),
+        (1, "loop", RECEIVE_QUESTION, [RETRIEVE]),
+        (2, "loop", RETRIEVE, [GENERATE]),
+        (3, "loop", GENERATE, []),
+    ]
+    ids = [checkpoint["checkpoint_id"] for checkpoint in trace["checkpoints"]]
+    assert len(set(ids)) == len(ids) and ids == sorted(ids)  # ids de langgraph: crecen con el tiempo
+    assert set(trace["checkpoints"][0]) == {"checkpoint_id", "step", "source", "written_by", "next"}
+
+
+def test_an_invalid_question_has_its_checkpoints_too(tmp_path: Path) -> None:
+    result = _runner(FakeRag([PRICING_CHUNK]), tmp_path).run("   ")
+    trace = json.loads((tmp_path / f"{result.run_id}.json").read_text(encoding="utf-8"))
+    assert [entry[2:] for entry in _transitions(trace)] == [
+        (None, ["__start__"]), ("__start__", [RECEIVE_QUESTION]), (RECEIVE_QUESTION, [INVALID_QUESTION]),
+        (INVALID_QUESTION, []),
+    ]
 
 
 def test_an_invalid_question_leaves_its_trace_without_retrieving(tmp_path: Path) -> None:
@@ -456,6 +489,33 @@ def test_a_failed_node_is_in_the_trace_with_its_class_and_no_answer(tmp_path: Pa
     assert trace["nodes"][1]["error"] == "ConnectionError" and trace["nodes"][1]["result"] is None
     assert trace["nodes"][1]["route"] is None
     assert "simulado" not in json.dumps(trace, ensure_ascii=False)  # nunca el mensaje de la excepción
+    # El último checkpoint es el anterior al nodo que falló: `retrieve` no llegó a escribir el suyo.
+    assert [entry[2:] for entry in _transitions(trace)] == [
+        (None, ["__start__"]), ("__start__", [RECEIVE_QUESTION]), (RECEIVE_QUESTION, [RETRIEVE]),
+    ]
+
+
+def test_without_a_checkpointer_the_trace_says_so(tmp_path: Path) -> None:
+    graph = compile_graph(build_graph(lambda: FakeRag([PRICING_CHUNK]), wrap=trace_node))
+    result = AgentRunner(graph, TraceStore(tmp_path), lambda: RAG_SETTINGS).run("¿Cuánto cuesta?")
+    trace = json.loads((tmp_path / f"{result.run_id}.json").read_text(encoding="utf-8"))
+    assert result.answer == ANSWER and trace["checkpoints"] is None
+
+
+def test_checkpoints_that_cannot_be_read_do_not_lose_the_trace(tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+                                                                caplog: pytest.LogCaptureFixture) -> None:
+    runner = _runner(FakeRag([PRICING_CHUNK]), tmp_path)
+
+    def broken_history(config: object) -> object:
+        raise RuntimeError("historial roto")
+
+    monkeypatch.setattr(runner.graph, "get_state_history", broken_history)
+    with caplog.at_level("WARNING", logger="nexova.agent"):
+        result = runner.run("¿Cuánto cuesta?")
+    trace = json.loads((tmp_path / f"{result.run_id}.json").read_text(encoding="utf-8"))
+    assert result.answer == ANSWER and trace["checkpoints"] is None and _threads(runner) == set()
+    assert f"agent checkpoints not read: run_id={result.run_id} error=RuntimeError" in caplog.text
+    assert "historial roto" not in caplog.text
 
 
 def test_retention_keeps_only_the_newest_traces(tmp_path: Path) -> None:
@@ -478,6 +538,41 @@ def test_a_trace_that_cannot_be_written_does_not_lose_the_answer(tmp_path: Path)
 def test_without_a_recorder_the_traced_graph_still_runs() -> None:
     graph = compile_graph(build_graph(lambda: FakeRag([PRICING_CHUNK]), wrap=trace_node))
     assert graph.invoke({"run_id": "r", "question": "¿Cuánto cuesta?"})["outcome"] == "answered"
+
+
+def _write_trace(directory: Path, trace: dict) -> None:
+    (directory / f"{trace['run_id']}.json").write_text(json.dumps(trace, ensure_ascii=False), encoding="utf-8")
+
+
+def _version_1_trace() -> dict:
+    """Un trace como los que guardaba la versión 1 (sin `checkpoints`)."""
+    return {"trace_version": 1, "run_id": str(uuid.uuid4()), "created_at": "2026-12-14T18:13:25.406+00:00",
+            "question": "¿Cuánto cuesta?", "question_length": 15, "generation_model": "modelo-ficticio",
+            "min_score": 0.25, "top_k": 5, "outcome": "no_information", "answer": NO_INFORMATION_ANSWER,
+            "error": None, "duration_ms": 12.0, "path": [RECEIVE_QUESTION, RETRIEVE, NO_INFORMATION], "nodes": []}
+
+
+def test_version_1_traces_are_still_read(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    old = _version_1_trace()
+    _write_trace(tmp_path, old)
+    assert TraceStore(tmp_path).load(old["run_id"]) == old
+    assert cli.main(["--traces-dir", str(tmp_path), "show", old["run_id"]]) == 0
+    assert json.loads(capsys.readouterr().out) == old
+    assert cli.main(["--traces-dir", str(tmp_path), "list"]) == 0
+    assert old["run_id"] in capsys.readouterr().out
+
+
+def test_an_unknown_trace_version_is_refused_by_show_and_skipped_by_list(
+        tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    future = {**_version_1_trace(), "trace_version": 99}
+    readable = _version_1_trace()
+    _write_trace(tmp_path, future)
+    _write_trace(tmp_path, readable)
+    with pytest.raises(TraceVersionError, match="99"):
+        TraceStore(tmp_path).load(future["run_id"])
+    assert cli.main(["--traces-dir", str(tmp_path), "show", future["run_id"]]) == 1
+    assert "trace_version 99" in capsys.readouterr().err
+    assert [trace["run_id"] for trace in TraceStore(tmp_path).latest()] == [readable["run_id"]]
 
 
 def test_the_store_only_accepts_uuid_run_ids(tmp_path: Path) -> None:

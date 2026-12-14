@@ -38,12 +38,15 @@ def main(argv: list[str] | None = None) -> int:
     run.add_argument("question")
     args = parser.parse_args(argv)
 
-    from agent.tracing import TraceStore  # noqa: PLC0415 (la ayuda de la CLI no carga langgraph)
+    from agent.tracing import TraceStore, TraceVersionError  # noqa: PLC0415 (la ayuda de la CLI no carga langgraph)
 
     store = TraceStore(traces_dir(args.traces_dir))
     if args.command == "show":
         try:
             trace = store.load(args.run_id)
+        except TraceVersionError as error:
+            print(str(error), file=sys.stderr)
+            return 1
         except ValueError:
             print(f"run_id no válido: {args.run_id!r} (debe ser un UUID)", file=sys.stderr)
             return 2

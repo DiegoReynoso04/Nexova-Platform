@@ -1,17 +1,17 @@
 {
   "case_id": "terna",
-  "trace_version": 1,
-  "run_id": "28affe79-41f9-41b8-a6cd-149829993603",
-  "created_at": "2026-12-14T18:10:57.270+00:00",
+  "trace_version": 2,
+  "run_id": "6e61cc98-a6c6-4b4e-8b96-da38caad5dcd",
+  "created_at": "2026-12-14T18:29:21.266+00:00",
   "question": "¿Qué pasa si la terna no me convence?",
   "question_length": 37,
   "generation_model": "madrid-spain/openrouter/openai/gpt-6-luna",
   "min_score": 0.25,
   "top_k": 5,
   "outcome": "answered",
-  "answer": "Si ninguno de los candidatos de la terna inicial te convence, podemos realizar una ronda adicional de búsqueda sin costo, siempre que nos compartas comentarios específicos sobre por qué no encajaron.\n\nFuentes:\n- objection-handling › Manejo de Objeciones Comunes de Prospectos › ¿Qué pasa si no estoy conforme con la terna presentada?",
+  "answer": "Si ninguno de los candidatos de la terna inicial te convence, podemos hacer una ronda adicional de búsqueda sin costo. Para ello, necesitamos que nos compartas feedback específico sobre por qué no encajaron.\n\nFuentes:\n- objection-handling › Manejo de Objeciones Comunes de Prospectos › ¿Qué pasa si no estoy conforme con la terna presentada?",
   "error": null,
-  "duration_ms": 1720.2,
+  "duration_ms": 1828.2,
   "path": [
     "receive_question",
     "retrieve",
@@ -20,7 +20,7 @@
   "nodes": [
     {
       "node": "receive_question",
-      "started_at": "2026-12-14T18:10:57.272+00:00",
+      "started_at": "2026-12-14T18:29:21.268+00:00",
       "duration_ms": 0.0,
       "route": "retrieve",
       "result": {
@@ -30,8 +30,8 @@
     },
     {
       "node": "retrieve",
-      "started_at": "2026-12-14T18:10:57.272+00:00",
-      "duration_ms": 290.8,
+      "started_at": "2026-12-14T18:29:21.268+00:00",
+      "duration_ms": 629.7,
       "route": "generate",
       "result": {
         "chunks": 3,
@@ -57,15 +57,60 @@
     },
     {
       "node": "generate",
-      "started_at": "2026-12-14T18:10:57.564+00:00",
-      "duration_ms": 1426.0,
+      "started_at": "2026-12-14T18:29:21.898+00:00",
+      "duration_ms": 1194.8,
       "route": "__end__",
       "result": {
-        "answer_length": 333,
-        "answer": "Si ninguno de los candidatos de la terna inicial te convence, podemos realizar una ronda adicional de búsqueda sin costo, siempre que nos compartas comentarios específicos sobre por qué no encajaron.\n\nFuentes:\n- objection-handling › Manejo de Objeciones Comunes de Prospectos › ¿Qué pasa si no estoy conforme con la terna presentada?",
+        "answer_length": 341,
+        "answer": "Si ninguno de los candidatos de la terna inicial te convence, podemos hacer una ronda adicional de búsqueda sin costo. Para ello, necesitamos que nos compartas feedback específico sobre por qué no encajaron.\n\nFuentes:\n- objection-handling › Manejo de Objeciones Comunes de Prospectos › ¿Qué pasa si no estoy conforme con la terna presentada?",
         "outcome": "answered"
       },
       "error": null
+    }
+  ],
+  "checkpoints": [
+    {
+      "checkpoint_id": "1f1f7ec4-7b65-6033-bfff-528ed0aafca3",
+      "step": -1,
+      "source": "input",
+      "written_by": null,
+      "next": [
+        "__start__"
+      ]
+    },
+    {
+      "checkpoint_id": "1f1f7ec4-7b66-6cfe-8000-69c91bd26d29",
+      "step": 0,
+      "source": "loop",
+      "written_by": "__start__",
+      "next": [
+        "receive_question"
+      ]
+    },
+    {
+      "checkpoint_id": "1f1f7ec4-7b68-658a-8001-9930f6a5198e",
+      "step": 1,
+      "source": "loop",
+      "written_by": "receive_question",
+      "next": [
+        "retrieve"
+      ]
+    },
+    {
+      "checkpoint_id": "1f1f7ec4-816a-6e5d-8002-ec83a21fe27a",
+      "step": 2,
+      "source": "loop",
+      "written_by": "retrieve",
+      "next": [
+        "generate"
+      ]
+    },
+    {
+      "checkpoint_id": "1f1f7ec4-8cd1-6231-8003-97df9fa2bbd8",
+      "step": 3,
+      "source": "loop",
+      "written_by": "generate",
+      "next": []
     }
   ]
 }
