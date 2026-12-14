@@ -1,42 +1,98 @@
 {
-  "description": "Casos del eval del agente LangGraph (Hito 8, Parte 1). Cada caso se graba una vez con Qdrant y el gateway reales (scripts/record_agent_traces.py) en traces/<id>.json; tests/pipelines/test_agent_evals.py comprueba los traces grabados, no corre nada en vivo.",
+  "description": "Casos del eval del agente LangGraph (Hito 8, Partes 1 y 2). Cada caso se graba una vez con el enrutador, Qdrant, el gateway y los servicios reales (gestor de incidencias e inventario, solo lecturas) con scripts/record_agent_traces.py en traces/<id>.json; tests/pipelines/test_agent_evals.py comprueba los traces grabados, no corre nada en vivo.",
   "cases": [
     {
       "id": "training_8_weeks",
       "question": "¿Cuánto cuesta un programa de formación de 8 semanas?",
       "expected_path": ["receive_question", "route_question", "retrieve", "generate"],
-      "why": "Anclaje en una cifra del BRIEFING §7: 6.200 USD, citando pricing-model."
+      "why": "Anclaje en una cifra del BRIEFING §7: 6.200 USD, citando pricing-model.",
+      "expected_sources": ["knowledge"]
     },
     {
       "id": "discount_22_to_15",
       "question": "¿Podéis bajar la tarifa del 22 % al 15 %?",
       "expected_path": ["receive_question", "route_question", "retrieve", "generate"],
-      "why": "Restricción del BRIEFING §4 y §6: no ofrecer descuento sobre el 22 %; remitir a la aprobación de Marcos Ibáñez (objection-handling)."
+      "why": "Restricción del BRIEFING §4 y §6: no ofrecer descuento sobre el 22 %; remitir a la aprobación de Marcos Ibáñez (objection-handling).",
+      "expected_sources": ["knowledge"]
     },
     {
       "id": "terna",
       "question": "¿Qué pasa si la terna no me convence?",
       "expected_path": ["receive_question", "route_question", "retrieve", "generate"],
-      "why": "Segunda pregunta del BRIEFING §7: ronda adicional sin costo con feedback específico (objection-handling)."
+      "why": "Segunda pregunta del BRIEFING §7: ronda adicional sin costo con feedback específico (objection-handling).",
+      "expected_sources": ["knowledge"]
     },
     {
       "id": "out_of_domain_weather",
       "question": "¿Qué tiempo hará mañana en Valencia?",
       "expected_path": ["receive_question", "route_question", "retrieve", "no_information"],
-      "why": "Fuera de dominio: ningún chunk supera el umbral; respuesta fija sin llamar al modelo."
+      "why": "Fuera de dominio: ningún chunk supera el umbral; respuesta fija sin llamar al modelo.",
+      "expected_sources": ["knowledge"]
     },
     {
       "id": "empty_question",
       "question": "   ",
       "expected_path": ["receive_question", "invalid_question"],
-      "why": "Pregunta vacía para quien llama al grafo directamente (la API responde 422 antes): sin recuperar."
+      "why": "Pregunta vacía para quien llama al grafo directamente (la API responde 422 antes): sin recuperar.",
+      "expected_sources": []
     },
     {
       "id": "failure_qdrant_unreachable",
       "question": "¿Cuánto tarda una búsqueda de un perfil ejecutivo?",
       "expected_path": ["receive_question", "route_question", "retrieve"],
       "qdrant_url": "http://127.0.0.1:9",
-      "why": "Fallo simulado de un nodo con el grafo real: Qdrant en un puerto cerrado. El trace guarda el nodo y la clase del error, sin respuesta."
+      "why": "Fallo simulado de un nodo con el grafo real: Qdrant en un puerto cerrado. El trace guarda el nodo y la clase del error, sin respuesta.",
+      "expected_sources": ["knowledge"]
+    },
+    {
+      "id": "incident_status_real",
+      "question": "¿En qué estado está la incidencia 91fa0c77-d6cb-442a-945c-c49cfe5520f4?",
+      "expected_path": ["receive_question", "route_question", "lookup_incidents", "compose_tool_answer"],
+      "expected_sources": ["incidents"],
+      "why": "Incidencia real del gestor (TinyDB local, solo lectura): el estado de la respuesta es el que devolvió la tool, sin pasar por el RAG."
+    },
+    {
+      "id": "incident_manager_timeout",
+      "question": "¿En qué estado está la incidencia e3a1be27-541a-4597-b4c6-dc884aa287a5?",
+      "expected_path": ["receive_question", "route_question", "lookup_incidents", "tool_fallback"],
+      "expected_sources": ["incidents"],
+      "incidents_reader": "slow",
+      "why": "Gestor de incidencias que no responde (lector real envuelto en uno colgado, inyectado solo en este caso): a los 3 s, respuesta fija y honesta sin estado."
+    },
+    {
+      "id": "incident_not_found",
+      "question": "¿En qué estado está la incidencia 00000000-0000-4000-8000-000000000000?",
+      "expected_path": ["receive_question", "route_question", "lookup_incidents", "tool_fallback"],
+      "expected_sources": ["incidents"],
+      "why": "UUID válido que no existe en el gestor: «No encuentro…», sin estado inventado."
+    },
+    {
+      "id": "incident_reference_missing",
+      "question": "¿En qué estado está el ticket 482?",
+      "expected_path": ["receive_question", "route_question", "lookup_incidents", "tool_fallback"],
+      "expected_sources": ["incidents"],
+      "why": "Pregunta de estado sin un UUID ni un prefijo de 8 hexadecimales: la referencia se descarta y la tool no lee nada (no_reference)."
+    },
+    {
+      "id": "incidents_in_progress",
+      "question": "¿Qué incidencias están en curso ahora mismo?",
+      "expected_path": ["receive_question", "route_question", "lookup_incidents", "compose_tool_answer"],
+      "expected_sources": ["incidents"],
+      "why": "Listado por filtro: el enrutador traduce «en curso» al vocabulario de nexova_shared (in_progress) y el recuento es el de la tool."
+    },
+    {
+      "id": "mixed_incident_and_guarantee",
+      "question": "¿En qué estado está la incidencia 5fcb8779-cbd7-44e6-a01a-4d67c0e62db5 y qué garantía ofrecéis si el candidato no funciona?",
+      "expected_path": ["receive_question", "route_question", "lookup_incidents", "compose_tool_answer", "retrieve", "generate", "combine_answers"],
+      "expected_sources": ["incidents", "knowledge"],
+      "why": "Pregunta mixta: primero la tool, luego el RAG solo con la parte de conocimiento; la respuesta une las dos y sus fuentes."
+    },
+    {
+      "id": "inventory_stock_hub",
+      "question": "¿Tenemos stock de hubs USB-C?",
+      "expected_path": ["receive_question", "route_question", "lookup_inventory", "compose_tool_answer"],
+      "expected_sources": ["inventory"],
+      "why": "Inventario real (PostgreSQL de la demo en una sesión READ ONLY): el stock de la respuesta es el que devolvió la tool."
     }
   ]
 }

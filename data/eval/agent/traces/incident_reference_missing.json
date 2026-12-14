@@ -1,0 +1,153 @@
+{
+  "case_id": "incident_reference_missing",
+  "trace_version": 3,
+  "run_id": "aa06d0cb-0a9d-405c-bbe1-a43e6abbc949",
+  "created_at": "2026-12-14T20:26:01.157+00:00",
+  "question": "¿En qué estado está el ticket 482?",
+  "question_length": 34,
+  "generation_model": "madrid-spain/openrouter/openai/gpt-6-luna",
+  "min_score": 0.25,
+  "top_k": 5,
+  "outcome": "tool_fallback",
+  "answer": "No encuentro ninguna incidencia con ese identificador: en el gestor de incidencias cada incidencia se identifica con un UUID (o, al menos, sus 8 primeros caracteres), y la pregunta no incluye ninguno.\n\nFuentes: ninguna",
+  "error": null,
+  "duration_ms": 1097.4,
+  "sources_used": [
+    "incidents"
+  ],
+  "route": {
+    "sources": [
+      "incidents"
+    ],
+    "incident_query": null,
+    "inventory_query": null,
+    "knowledge_question": null,
+    "fallback": false,
+    "fallback_reason": null,
+    "discarded": [
+      "referencia que no es un UUID ni un prefijo de 8 hexadecimales: 482"
+    ]
+  },
+  "path": [
+    "receive_question",
+    "route_question",
+    "lookup_incidents",
+    "tool_fallback"
+  ],
+  "nodes": [
+    {
+      "node": "receive_question",
+      "started_at": "2026-12-14T20:26:01.158+00:00",
+      "duration_ms": 0.0,
+      "route": "route_question",
+      "result": {
+        "question_length": 34
+      },
+      "error": null
+    },
+    {
+      "node": "route_question",
+      "started_at": "2026-12-14T20:26:01.159+00:00",
+      "duration_ms": 1093.0,
+      "route": "lookup_incidents",
+      "result": {
+        "route": {
+          "sources": [
+            "incidents"
+          ],
+          "incident_query": null,
+          "inventory_query": null,
+          "knowledge_question": null,
+          "fallback": false,
+          "fallback_reason": null,
+          "discarded": [
+            "referencia que no es un UUID ni un prefijo de 8 hexadecimales: 482"
+          ]
+        }
+      },
+      "error": null
+    },
+    {
+      "node": "lookup_incidents",
+      "started_at": "2026-12-14T20:26:02.252+00:00",
+      "duration_ms": 0.0,
+      "route": "tool_fallback",
+      "result": {
+        "tool": {
+          "tool": "incidents",
+          "input": null,
+          "output": null,
+          "cause": "no_reference",
+          "error_class": null
+        }
+      },
+      "error": null
+    },
+    {
+      "node": "tool_fallback",
+      "started_at": "2026-12-14T20:26:02.253+00:00",
+      "duration_ms": 0.0,
+      "route": "__end__",
+      "result": {
+        "answer_length": 218,
+        "answer": "No encuentro ninguna incidencia con ese identificador: en el gestor de incidencias cada incidencia se identifica con un UUID (o, al menos, sus 8 primeros caracteres), y la pregunta no incluye ninguno.\n\nFuentes: ninguna",
+        "outcome": "tool_fallback"
+      },
+      "error": null
+    }
+  ],
+  "checkpoints": [
+    {
+      "checkpoint_id": "1f1f7fc9-3f8e-6ab2-bfff-66bb498c0558",
+      "step": -1,
+      "source": "input",
+      "written_by": null,
+      "next": [
+        "__start__"
+      ]
+    },
+    {
+      "checkpoint_id": "1f1f7fc9-3f90-634b-8000-396a29040fa1",
+      "step": 0,
+      "source": "loop",
+      "written_by": "__start__",
+      "next": [
+        "receive_question"
+      ]
+    },
+    {
+      "checkpoint_id": "1f1f7fc9-3f91-6bc0-8001-777ff34e6e87",
+      "step": 1,
+      "source": "loop",
+      "written_by": "receive_question",
+      "next": [
+        "route_question"
+      ]
+    },
+    {
+      "checkpoint_id": "1f1f7fc9-49ff-6b03-8002-fcfb68b43a77",
+      "step": 2,
+      "source": "loop",
+      "written_by": "route_question",
+      "next": [
+        "lookup_incidents"
+      ]
+    },
+    {
+      "checkpoint_id": "1f1f7fc9-4a01-648c-8003-8fcaac0f3c05",
+      "step": 3,
+      "source": "loop",
+      "written_by": "lookup_incidents",
+      "next": [
+        "tool_fallback"
+      ]
+    },
+    {
+      "checkpoint_id": "1f1f7fc9-4a02-619f-8004-71da05718929",
+      "step": 4,
+      "source": "loop",
+      "written_by": "tool_fallback",
+      "next": []
+    }
+  ]
+}

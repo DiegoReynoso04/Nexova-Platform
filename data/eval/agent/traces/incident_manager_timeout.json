@@ -1,0 +1,173 @@
+{
+  "case_id": "incident_manager_timeout",
+  "trace_version": 3,
+  "run_id": "8fb07518-eb1b-469c-8f60-3bd919550c14",
+  "created_at": "2026-12-14T20:25:51.360+00:00",
+  "question": "¿En qué estado está la incidencia e3a1be27-541a-4597-b4c6-dc884aa287a5?",
+  "question_length": 71,
+  "generation_model": "madrid-spain/openrouter/openai/gpt-6-luna",
+  "min_score": 0.25,
+  "top_k": 5,
+  "outcome": "tool_fallback",
+  "answer": "No he podido confirmar el estado de esa incidencia ahora mismo: el gestor de incidencias no ha respondido a tiempo. Vuelve a preguntármelo en unos minutos.\n\nFuentes: ninguna",
+  "error": null,
+  "duration_ms": 4582.0,
+  "sources_used": [
+    "incidents"
+  ],
+  "route": {
+    "sources": [
+      "incidents"
+    ],
+    "incident_query": {
+      "incident_id": "e3a1be27-541a-4597-b4c6-dc884aa287a5",
+      "id_prefix": null,
+      "status": null,
+      "category": null,
+      "origin": null,
+      "branch": null,
+      "limit": 5
+    },
+    "inventory_query": null,
+    "knowledge_question": null,
+    "fallback": false,
+    "fallback_reason": null,
+    "discarded": []
+  },
+  "path": [
+    "receive_question",
+    "route_question",
+    "lookup_incidents",
+    "tool_fallback"
+  ],
+  "nodes": [
+    {
+      "node": "receive_question",
+      "started_at": "2026-12-14T20:25:51.362+00:00",
+      "duration_ms": 0.0,
+      "route": "route_question",
+      "result": {
+        "question_length": 71
+      },
+      "error": null
+    },
+    {
+      "node": "route_question",
+      "started_at": "2026-12-14T20:25:51.362+00:00",
+      "duration_ms": 1569.3,
+      "route": "lookup_incidents",
+      "result": {
+        "route": {
+          "sources": [
+            "incidents"
+          ],
+          "incident_query": {
+            "incident_id": "e3a1be27-541a-4597-b4c6-dc884aa287a5",
+            "id_prefix": null,
+            "status": null,
+            "category": null,
+            "origin": null,
+            "branch": null,
+            "limit": 5
+          },
+          "inventory_query": null,
+          "knowledge_question": null,
+          "fallback": false,
+          "fallback_reason": null,
+          "discarded": []
+        }
+      },
+      "error": null
+    },
+    {
+      "node": "lookup_incidents",
+      "started_at": "2026-12-14T20:25:52.932+00:00",
+      "duration_ms": 3007.9,
+      "route": "tool_fallback",
+      "result": {
+        "tool": {
+          "tool": "incidents",
+          "input": {
+            "incident_id": "e3a1be27-541a-4597-b4c6-dc884aa287a5",
+            "id_prefix": null,
+            "status": null,
+            "category": null,
+            "origin": null,
+            "branch": null,
+            "limit": 5
+          },
+          "output": null,
+          "cause": "timeout",
+          "error_class": "ToolTimeoutError"
+        }
+      },
+      "error": null
+    },
+    {
+      "node": "tool_fallback",
+      "started_at": "2026-12-14T20:25:55.941+00:00",
+      "duration_ms": 0.0,
+      "route": "__end__",
+      "result": {
+        "answer_length": 173,
+        "answer": "No he podido confirmar el estado de esa incidencia ahora mismo: el gestor de incidencias no ha respondido a tiempo. Vuelve a preguntármelo en unos minutos.\n\nFuentes: ninguna",
+        "outcome": "tool_fallback"
+      },
+      "error": null
+    }
+  ],
+  "checkpoints": [
+    {
+      "checkpoint_id": "1f1f7fc8-e221-64dc-bfff-175520e4d42c",
+      "step": -1,
+      "source": "input",
+      "written_by": null,
+      "next": [
+        "__start__"
+      ]
+    },
+    {
+      "checkpoint_id": "1f1f7fc8-e222-6edc-8000-561bafe3ca67",
+      "step": 0,
+      "source": "loop",
+      "written_by": "__start__",
+      "next": [
+        "receive_question"
+      ]
+    },
+    {
+      "checkpoint_id": "1f1f7fc8-e224-653f-8001-68e47aa3f307",
+      "step": 1,
+      "source": "loop",
+      "written_by": "receive_question",
+      "next": [
+        "route_question"
+      ]
+    },
+    {
+      "checkpoint_id": "1f1f7fc8-f11c-6fbb-8002-e7e94977a646",
+      "step": 2,
+      "source": "loop",
+      "written_by": "route_question",
+      "next": [
+        "lookup_incidents"
+      ]
+    },
+    {
+      "checkpoint_id": "1f1f7fc9-0dcd-6c11-8003-29b3081f30c5",
+      "step": 3,
+      "source": "loop",
+      "written_by": "lookup_incidents",
+      "next": [
+        "tool_fallback"
+      ]
+    },
+    {
+      "checkpoint_id": "1f1f7fc9-0dcf-6b39-8004-e3ae7e26e92a",
+      "step": 4,
+      "source": "loop",
+      "written_by": "tool_fallback",
+      "next": []
+    }
+  ]
+}

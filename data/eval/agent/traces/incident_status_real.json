@@ -1,0 +1,182 @@
+{
+  "case_id": "incident_status_real",
+  "trace_version": 3,
+  "run_id": "c4f4d74d-89a8-4269-9321-ef611914975b",
+  "created_at": "2026-12-14T20:25:47.411+00:00",
+  "question": "¿En qué estado está la incidencia 91fa0c77-d6cb-442a-945c-c49cfe5520f4?",
+  "question_length": 71,
+  "generation_model": "madrid-spain/openrouter/openai/gpt-6-luna",
+  "min_score": 0.25,
+  "top_k": 5,
+  "outcome": "answered",
+  "answer": "La incidencia 91fa0c77-d6cb-442a-945c-c49cfe5520f4 («Synthetic ticket 001») está en estado «open».\n- Categoría: technical_failure\n- Origen: customer\n- Sucursal: Central — Sede Valencia\n- Creada: 2026-08-01 00:00 UTC\n- Última actualización: 2026-08-01 00:00 UTC\n\nFuentes: gestor de incidencias",
+  "error": null,
+  "duration_ms": 1939.1,
+  "sources_used": [
+    "incidents"
+  ],
+  "route": {
+    "sources": [
+      "incidents"
+    ],
+    "incident_query": {
+      "incident_id": "91fa0c77-d6cb-442a-945c-c49cfe5520f4",
+      "id_prefix": null,
+      "status": null,
+      "category": null,
+      "origin": null,
+      "branch": null,
+      "limit": 5
+    },
+    "inventory_query": null,
+    "knowledge_question": null,
+    "fallback": false,
+    "fallback_reason": null,
+    "discarded": []
+  },
+  "path": [
+    "receive_question",
+    "route_question",
+    "lookup_incidents",
+    "compose_tool_answer"
+  ],
+  "nodes": [
+    {
+      "node": "receive_question",
+      "started_at": "2026-12-14T20:25:47.414+00:00",
+      "duration_ms": 0.0,
+      "route": "route_question",
+      "result": {
+        "question_length": 71
+      },
+      "error": null
+    },
+    {
+      "node": "route_question",
+      "started_at": "2026-12-14T20:25:47.415+00:00",
+      "duration_ms": 1927.4,
+      "route": "lookup_incidents",
+      "result": {
+        "route": {
+          "sources": [
+            "incidents"
+          ],
+          "incident_query": {
+            "incident_id": "91fa0c77-d6cb-442a-945c-c49cfe5520f4",
+            "id_prefix": null,
+            "status": null,
+            "category": null,
+            "origin": null,
+            "branch": null,
+            "limit": 5
+          },
+          "inventory_query": null,
+          "knowledge_question": null,
+          "fallback": false,
+          "fallback_reason": null,
+          "discarded": []
+        }
+      },
+      "error": null
+    },
+    {
+      "node": "lookup_incidents",
+      "started_at": "2026-12-14T20:25:49.343+00:00",
+      "duration_ms": 2.9,
+      "route": "compose_tool_answer",
+      "result": {
+        "tool": {
+          "tool": "incidents",
+          "input": {
+            "incident_id": "91fa0c77-d6cb-442a-945c-c49cfe5520f4",
+            "id_prefix": null,
+            "status": null,
+            "category": null,
+            "origin": null,
+            "branch": null,
+            "limit": 5
+          },
+          "output": {
+            "found": true,
+            "total": 1,
+            "incidents": [
+              {
+                "id": "91fa0c77-d6cb-442a-945c-c49cfe5520f4",
+                "status": "open"
+              }
+            ]
+          },
+          "cause": null,
+          "error_class": null
+        }
+      },
+      "error": null
+    },
+    {
+      "node": "compose_tool_answer",
+      "started_at": "2026-12-14T20:25:49.346+00:00",
+      "duration_ms": 0.0,
+      "route": "__end__",
+      "result": {
+        "answer_length": 292,
+        "answer": "La incidencia 91fa0c77-d6cb-442a-945c-c49cfe5520f4 («Synthetic ticket 001») está en estado «open».\n- Categoría: technical_failure\n- Origen: customer\n- Sucursal: Central — Sede Valencia\n- Creada: 2026-08-01 00:00 UTC\n- Última actualización: 2026-08-01 00:00 UTC\n\nFuentes: gestor de incidencias",
+        "outcome": "answered"
+      },
+      "error": null
+    }
+  ],
+  "checkpoints": [
+    {
+      "checkpoint_id": "1f1f7fc8-bc7a-6a2f-bfff-13836f0e4510",
+      "step": -1,
+      "source": "input",
+      "written_by": null,
+      "next": [
+        "__start__"
+      ]
+    },
+    {
+      "checkpoint_id": "1f1f7fc8-bc7c-66d2-8000-1f24460ee103",
+      "step": 0,
+      "source": "loop",
+      "written_by": "__start__",
+      "next": [
+        "receive_question"
+      ]
+    },
+    {
+      "checkpoint_id": "1f1f7fc8-bc7e-69d7-8001-767a8c8ba6ac",
+      "step": 1,
+      "source": "loop",
+      "written_by": "receive_question",
+      "next": [
+        "route_question"
+      ]
+    },
+    {
+      "checkpoint_id": "1f1f7fc8-cee1-6da0-8002-fb752698cffb",
+      "step": 2,
+      "source": "loop",
+      "written_by": "route_question",
+      "next": [
+        "lookup_incidents"
+      ]
+    },
+    {
+      "checkpoint_id": "1f1f7fc8-ceea-6a4e-8003-1a803e8ae07e",
+      "step": 3,
+      "source": "loop",
+      "written_by": "lookup_incidents",
+      "next": [
+        "compose_tool_answer"
+      ]
+    },
+    {
+      "checkpoint_id": "1f1f7fc8-ceed-6e30-8004-d5f119521472",
+      "step": 4,
+      "source": "loop",
+      "written_by": "compose_tool_answer",
+      "next": []
+    }
+  ]
+}
