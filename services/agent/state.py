@@ -1,19 +1,29 @@
 """Estado del grafo: lo mínimo para responder una pregunta, explícito y sin historial.
 
-Una corrida es una sola pregunta (Parte 1): el endpoint no tiene sesión ni conversación, y cada
-corrida tiene un `run_id` nuevo que es también su `thread_id` de checkpoint. Por eso no hay lista de
-mensajes: guardar un historial sería memoria sin uso y datos de prospectos acumulados sin motivo
+Una corrida es una sola pregunta: el endpoint no tiene sesión ni conversación, y cada corrida tiene
+un `run_id` nuevo que es también su `thread_id` de checkpoint. Por eso no hay lista de mensajes:
+guardar un historial sería memoria sin uso y datos de prospectos acumulados sin motivo
 (`docs/agent/agent-design.md` §2).
+
+Parte 2 (`docs/agent/tools-analysis.md` §4, I): tres claves más, las mínimas para enrutar y usar
+una tool: `route` (la decisión validada del enrutador), `tool_result` (la entrada, la salida tipada
+o la causa del fallo de la tool) y `tool_answer` (el texto de la parte de la tool, que
+`combine_answers` une con la del RAG en una pregunta mixta).
 """
 
 from typing import Literal, NotRequired, TypedDict
+
+from agent.tools import IncidentQuery, InventoryQuery, ToolResult
 
 # El mismo límite que `POST /knowledge/query` (`app/modules/knowledge/schemas.py`); lo comprueba
 # `services/api/tests/test_agent_api.py`. Se repite aquí porque `agent` no importa `app`.
 QUESTION_MAX_LENGTH = 500
 
-Outcome = Literal["answered", "no_information", "invalid_question"]
+Outcome = Literal["answered", "no_information", "invalid_question", "tool_fallback"]
 QuestionError = Literal["question_empty", "question_too_long"]
+# Las fuentes que puede usar una corrida: la base de conocimiento (RAG) y las dos tools.
+Source = Literal["knowledge", "incidents", "inventory"]
+SOURCES: tuple[Source, ...] = ("knowledge", "incidents", "inventory")
 
 # Texto de cada error de pregunta, para quien llame al grafo directamente (la API valida antes con 422).
 QUESTION_ERRORS: dict[str, str] = {
@@ -40,11 +50,35 @@ class Chunk(TypedDict):
     text: str
 
 
+class RouteDecision(TypedDict):
+    """La decisión del enrutador, ya validada (nunca el texto bruto del modelo).
+
+    - `sources`: en el orden en que se usan; como mucho una tool, y siempre antes que `knowledge`.
+    - `incident_query` / `inventory_query`: los argumentos validados de la tool elegida; `None` si
+      no se eligió o si se descartó su referencia (la tool responde `no_reference`).
+    - `knowledge_question`: la parte de conocimiento de una pregunta mixta; `None` si la ruta es
+      solo de conocimiento (entonces el RAG recibe la pregunta original, como en la Parte 1).
+    - `fallback`: el modelo falló, agotó el tiempo o devolvió algo inválido, y la ruta es `knowledge`;
+      `fallback_reason` dice por qué. `discarded`: lo que propuso el modelo y la validación quitó.
+    """
+
+    sources: list[Source]
+    incident_query: IncidentQuery | None
+    inventory_query: InventoryQuery | None
+    knowledge_question: str | None
+    fallback: bool
+    fallback_reason: str | None
+    discarded: list[str]
+
+
 class AgentState(TypedDict):
     """`run_id` y `question` entran; el resto lo escriben los nodos."""
 
     run_id: str
     question: str
+    route: NotRequired[RouteDecision | None]
+    tool_result: NotRequired[ToolResult | None]
+    tool_answer: NotRequired[str | None]
     chunks: NotRequired[list[Chunk]]
     answer: NotRequired[str | None]
     outcome: NotRequired[Outcome | None]

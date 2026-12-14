@@ -17,7 +17,9 @@ Los datos que salen de una tool son solo los de estos contratos: sin la `descrip
 incidencia (texto libre que puede llevar datos personales; no hace falta para el estado).
 """
 
+import re
 import threading
+import unicodedata
 from collections.abc import Callable
 from typing import Literal, Protocol, TypedDict, TypeVar
 from uuid import UUID
@@ -107,10 +109,13 @@ class InventoryLookup(TypedDict):
 
 
 class ToolResult(TypedDict):
-    """Una llamada a una tool: su entrada, su salida tipada (o `None`) y, si falló, la causa y la clase."""
+    """Una llamada a una tool: su entrada, su salida tipada (o `None`) y, si falló, la causa y la clase.
+
+    `input` es `None` cuando el enrutador descartó la referencia de la pregunta (`no_reference`): la
+    tool no llega a llamar al lector."""
 
     tool: ToolName
-    input: IncidentQuery | InventoryQuery
+    input: IncidentQuery | InventoryQuery | None
     output: IncidentLookup | InventoryLookup | None
     cause: ToolFailureCause | None
     error_class: str | None
@@ -145,6 +150,81 @@ class ToolTimeoutError(TimeoutError):
 
 class ToolNotConfiguredError(RuntimeError):
     """El grafo no tiene lector para esta tool (p. ej. `python -m agent.cli run` fuera de la API)."""
+
+
+def bounded_limit(value: object) -> int:
+    """`limit` entre 1 y `LOOKUP_LIMIT_MAX`; cualquier otra cosa, `LOOKUP_LIMIT_DEFAULT`."""
+    if isinstance(value, bool) or not isinstance(value, int) or value < 1:
+        return LOOKUP_LIMIT_DEFAULT
+    return min(value, LOOKUP_LIMIT_MAX)
+
+
+# --- Las tools ---------------------------------------------------------------------------------
+
+
+def lookup_incidents(reader: IncidentReader, query: IncidentQuery) -> IncidentLookup:
+    """Consulta el gestor de incidencias: una por id, las de un prefijo de id, o las de unos filtros.
+
+    - `incident_id`: `reader.get` (un UUID que no existe → `found=False`).
+    - si no: `reader.find` con los filtros (AND, de la más reciente a la más antigua) y, si hay
+      `id_prefix`, solo las que empiezan por él.
+    `total` cuenta todas las que cumplen; se devuelven las `limit` primeras.
+    """
+    limit = bounded_limit(query["limit"])
+    if query["incident_id"]:
+        record = reader.get(UUID(query["incident_id"]))
+        matches = [] if record is None else [record]
+    else:
+        matches = reader.find(status=query["status"], category=query["category"], origin=query["origin"],
+                              branch=query["branch"])
+        if query["id_prefix"]:
+            prefix = query["id_prefix"].lower()
+            matches = [record for record in matches if record["id"].lower().startswith(prefix)]
+    return IncidentLookup(found=bool(matches), total=len(matches), incidents=list(matches[:limit]))
+
+
+# Palabras que no identifican un producto («stock de hubs del almacén» → «hubs», «almacen»…).
+_STOPWORDS = frozenset({"de", "del", "la", "el", "los", "las", "un", "una", "unos", "unas", "en", "y", "o", "para", "con"})
+
+
+def _words(text: str) -> list[str]:
+    """Minúsculas, sin tildes y partido en palabras (letras y dígitos)."""
+    plain = "".join(char for char in unicodedata.normalize("NFKD", text.casefold()) if not unicodedata.combining(char))
+    return re.findall(r"[a-z0-9]+", plain)
+
+
+def _stem(word: str) -> str:
+    """Singular aproximado en español: «portátiles» → «portatil», «hubs» → «hub»."""
+    if len(word) > 4 and word.endswith("es"):
+        return word[:-2]
+    if len(word) > 3 and word.endswith("s"):
+        return word[:-1]
+    return word
+
+
+def product_matches(text: str, record: StockRecord) -> bool:
+    """`text` es el SKU del producto, o cada palabra de `text` (de 2 o más caracteres) está en su nombre.
+
+    Una palabra coincide si su singular aproximado es el de una palabra del nombre o el prefijo de
+    una (`«hub usb» ~ «Hub USB-C»`). Sin sinónimos ni distancia de edición: si no coincide, la tool
+    dice que no lo encuentra, nunca adivina otro producto."""
+    if text.strip().casefold() == record["sku"].casefold():
+        return True
+    wanted = [_stem(word) for word in _words(text) if len(word) >= 2 and word not in _STOPWORDS]
+    names = [_stem(word) for word in _words(record["name"])]
+    return bool(wanted) and all(any(name == word or name.startswith(word) for name in names) for word in wanted)
+
+
+def lookup_inventory(reader: InventoryReader, query: InventoryQuery) -> InventoryLookup:
+    """Consulta el stock del inventario: un producto por id, o los que coinciden con un nombre o SKU."""
+    limit = bounded_limit(query["limit"])
+    if query["product_id"] is not None:
+        record = reader.get(query["product_id"])
+        matches = [] if record is None else [record]
+    else:
+        text = query["product"] or ""
+        matches = [record for record in reader.all() if product_matches(text, record)]
+    return InventoryLookup(found=bool(matches), total=len(matches), products=list(matches[:limit]))
 
 
 def call_with_timeout(function: Callable[[], _Result], timeout: float = TOOL_TIMEOUT_SECONDS) -> _Result:

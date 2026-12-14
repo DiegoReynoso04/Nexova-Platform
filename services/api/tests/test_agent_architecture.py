@@ -156,8 +156,8 @@ class ApiImportTests(unittest.TestCase):
 
 
 READERS = APP_DIR / "modules" / "agent" / "readers.py"
-# El código que toca los lectores (Parte 2): las tools, los nodos y los adaptadores de la API.
-TOOL_CODE = (AGENT_DIR / "tools.py", AGENT_DIR / "nodes.py", READERS)
+# El código de las tools (Parte 2): las tools, sus nodos, sus respuestas y los adaptadores de la API.
+TOOL_CODE = (AGENT_DIR / "tools.py", AGENT_DIR / "nodes.py", AGENT_DIR / "answers.py", READERS)
 # Las escrituras del repositorio de incidencias, del servicio de inventario, de TinyDB y de una sesión
 # SQLAlchemy. Cualquier `add_*` también (`add_inbound_order`, `add_outbound_order`, `add_all`).
 WRITE_METHODS = {
