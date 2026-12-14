@@ -26,6 +26,8 @@ from app.core.limits import BodySizeLimitMiddleware
 from app.core.telemetry import configure_telemetry_logger
 from app.core.timing import configure_timing_logger, timing_middleware
 from app.database import SupplierRepository
+from app.modules.agent.router import router as agent_router
+from app.modules.agent.service import build_agent_runner
 from app.modules.incident_manager.repository import IncidentRepository
 from app.modules.incident_manager.router import drop_native_validation_responses
 from app.modules.incident_manager.router import router as incident_manager_router
@@ -91,6 +93,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.task_queue = build_task_queue(settings)
     # RAG (Hito 7): `knowledge_rag.query`, importado en la primera consulta (los tests la sustituyen).
     app.state.knowledge_query = rag_query
+    # Agente LangGraph (Hito 8, Parte 1): grafo compilado una vez, con su InMemorySaver y la carpeta
+    # de traces. No importa knowledge_rag: la API arranca sin la configuración del RAG.
+    app.state.agent_runner = build_agent_runner(settings)
 
     install_error_handlers(app)
     # Rutas existentes con datos sensibles: todas exigen un JWT válido (AUTH-01).
@@ -118,6 +123,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(tasks_router)
     # Base de conocimiento de ventas (Hito 7, SPECS Parte K): cualquier rol con token.
     app.include_router(knowledge_router, dependencies=authenticated)
+    # Agente LangGraph (Hito 8, SPECS Parte L): convive con /knowledge/query; cualquier rol con token.
+    app.include_router(agent_router, dependencies=authenticated)
 
     # OpenAPI del gestor de incidencias: sin el 422 que nunca responde (valida con 400).
     default_openapi = app.openapi

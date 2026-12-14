@@ -237,7 +237,8 @@ Variables de entorno del proceso (la API no carga archivos `.env` por sí sola; 
 | `TELEMETRY_COST_VARIANCE_WINDOW` | `3` | entero de 1 a 100. Entradas anteriores con coste del mismo activo y proveedor con las que se calcula la referencia (P10) |
 | `REDIS_URL` | vacío | opcional; `redis://` o `rediss://` con host, puerto y base 0–14, o la API no arranca (el mensaje nunca repite la URL; `repr(Settings)` no la muestra). Redis de la cola de tareas (Parte J): broker en esa base y resultados y metadatos en la siguiente. Sin ella, `GET /telemetry/report` y `GET /tasks/{id}` responden 503 `task_queue_unavailable` |
 | `PIPELINE_PREFECT_API_URL` | vacío | opcional; `http://` o `https://`, o la API no arranca. API REST del servidor de Prefect del perfil `pipelines` (con Docker, `http://prefect-server:4200/api`). Sin ella, `POST /reporting/pipeline-runs` responde 503 `pipeline_unavailable`; las lecturas de `/reporting` funcionan igual (Parte I) |
-| `LLM_BASE_URL`, `LLM_API_KEY`, `EMBEDDING_MODEL`, `GENERATION_MODEL`, `QDRANT_URL`, `RAG_TOP_K`, `RAG_MIN_SCORE` | vacío (`RAG_TOP_K` 5, `RAG_MIN_SCORE` 0.25) | opcionales para arrancar: **no las lee `Settings`** sino `data/pipelines/knowledge_index.py` y `knowledge_rag.py`, en la primera consulta. Sin ellas (o con un valor inválido), la API arranca y solo `POST /knowledge/query` responde 503 `knowledge_not_configured` (Parte K). Declaradas en `.env.example`; con Docker, solo en `api` |
+| `LLM_BASE_URL`, `LLM_API_KEY`, `EMBEDDING_MODEL`, `GENERATION_MODEL`, `QDRANT_URL`, `RAG_TOP_K`, `RAG_MIN_SCORE` | vacío (`RAG_TOP_K` 5, `RAG_MIN_SCORE` 0.25) | opcionales para arrancar: **no las lee `Settings`** sino `data/pipelines/knowledge_index.py` y `knowledge_rag.py`, en la primera consulta. Sin ellas (o con un valor inválido), la API arranca y solo `POST /knowledge/query` y `POST /agent/query` responden 503 `knowledge_not_configured` (Partes K y L). Declaradas en `.env.example`; con Docker, solo en `api` |
+| `AGENT_TRACES_DIR` | `services/api/data/agent_traces` | carpeta del trace JSON de cada corrida de `POST /agent/query` (Parte L, §65). Ignorada por git; en Docker, dentro del montaje de `services/api/data`. Se crea al guardar el primer trace |
 
 ---
 
@@ -1112,3 +1113,34 @@ Briefing: [`docs/training-rag/milestone-7-rag-knowledge-base.md`](../../docs/tra
 
 - **Configuración:** las variables del RAG (§7) no las lee `Settings`: la API arranca sin ellas y `knowledge_rag` se importa en la primera consulta. Con Docker, solo `api` las recibe (por su `env_file`; lo fija `tests/test_knowledge_architecture.py`).
 - **Tests:** `tests/test_knowledge_api.py`, con `app.state.knowledge_query` simulada y las excepciones reales del SDK de OpenAI, de qdrant-client y de `knowledge_*.py`: 200 con solo `answer`, 401, 422 (vacío, en blanco, demasiado largo, tipo, campo extra), un 503 por causa sin detalles internos, `Retry-After`, el log por `core/errors.py`, la API sin configuración del RAG, el handler que no es una corrutina y una consulta lenta que no bloquea `/health`. La recuperación y la generación se prueban en `tests/pipelines/test_rag.py` (venv de `services/api`).
+
+---
+
+# Parte L — Agente LangGraph de la base de conocimiento (Hito 8, Parte 1)
+
+Análisis y decisiones: [`docs/agent/analysis.md`](../../docs/agent/analysis.md); diseño del grafo: [`docs/agent/agent-design.md`](../../docs/agent/agent-design.md). El grafo vive en [`services/agent/`](../agent/) (la imagen lo copia junto a `app/` y se importa como `agent`) y llama a `retrieve()` y `generate_answer()` de `knowledge_rag` como nodos separados. La API no recupera ni genera: el router solo ejecuta el runner que `create_app` deja en `app.state.agent_runner` (`app/modules/agent/`).
+
+## 63. `POST /agent/query`
+
+- Convive con `POST /knowledge/query` (Parte K), que no cambia.
+- Bearer, cualquier rol. Sin token o con uno no válido → 401 `not_authenticated` (antes de validar el body).
+- **Body:** el mismo esquema que `/knowledge/query` (`KnowledgeQuestion`, §59): `{"question": str}`, de 1 a 500 caracteres tras quitar los espacios de los extremos, sin campos de más. Lo inválido → 422 `validation_error` **antes de ejecutar el grafo** (sin corrida ni trace). El nodo `receive_question` repite la validación para quien llame al grafo directamente; si el runner devolviera una pregunta inválida, la ruta respondería 422 con el texto del nodo, nunca un 200 vacío (inalcanzable por HTTP).
+- **200:** `{"answer": str, "run_id": str}` y ninguna otra clave. `run_id` es un UUID v4 que identifica la corrida y su trace (§65). **Nunca** chunks, scores ni la ruta del grafo.
+- **`Cache-Control: no-store`** en el 200 y en el 503.
+- **Pregunta fuera del dominio:** 200 con la respuesta fija «La base de conocimiento no tiene información suficiente para responder a esta pregunta.» y «Fuentes: ninguna». **Difiere a propósito de `/knowledge/query`:** cuando ningún chunk supera `RAG_MIN_SCORE`, el agente no llama al modelo (nodo `no_information`); `/knowledge/query` sí lo llama con el contexto vacío (§59).
+
+## 64. Fallos → los mismos 503 de la Parte K
+
+Cualquier excepción del grafo (de `retrieve()`, de `generate_answer()` o inesperada) pasa por `app.modules.knowledge.service.unavailable`: la misma clasificación (`knowledge_rag.failure_reason`), los mismos cinco `code` y mensajes de §61, el mismo `Retry-After: 60` en `knowledge_rate_limited` y la misma línea de log en `core/errors.py` (`knowledge query failed: reason=… error=…`). Nunca la URL, el modelo, el mensaje de la excepción ni el `run_id`. El handler es `def` (threadpool), como en §60.
+
+## 65. Checkpointing y trace
+
+- **Checkpoint:** el grafo se compila una vez en `create_app` con un `InMemorySaver`; cada corrida usa su `run_id` como `thread_id`. Antes de borrar el hilo, el runner lee su historial (`get_state_history`) y lo guarda en el trace (`checkpoints`); en cuanto el trace está guardado (haya ido bien o mal), borra el hilo (`delete_thread`): la memoria no crece con las peticiones. Exige `--workers 1`, como la caché (Parte G).
+- **Trace:** un JSON por corrida en `AGENT_TRACES_DIR` (§7), escrito de forma atómica: `run_id`, fecha, pregunta (cortada a 500), modelo de generación, umbral y `top_k`, resultado (`answered`, `no_information`, `invalid_question` o `failed`), respuesta, error (`{"node", "class"}`, nunca el mensaje) y, por nodo en orden: nombre, inicio, duración, ruta elegida (el nodo que se ejecutó después, o `__end__`), resultado (número de chunks con `source_document`, `section` y `score`, **sin el texto**; longitud y texto de la respuesta) y error; y, desde la versión 2 (`trace_version`), `checkpoints`: los del hilo, del más antiguo al más reciente, con `checkpoint_id`, `step`, `source`, `written_by` y `next` (`null` sin checkpointer o si no se pueden leer). Los traces de la versión 1 se siguen leyendo. Retención: los 500 más recientes. Si no se puede escribir, la respuesta se entrega igual.
+- **Consulta:** `docker compose exec api python -m agent.cli show <run_id>` (y `list`).
+- **LangSmith:** nunca. `langsmith` llega como transitiva de `langgraph`, y `services/agent` fija sus banderas de trazado a `false` antes de importar `langgraph`.
+
+## 66. Configuración y tests
+
+- **Configuración:** `AGENT_TRACES_DIR` (opcional). Compilar el grafo no importa `knowledge_rag`: la API arranca sin las variables del RAG y solo las consultas responden 503 `knowledge_not_configured`.
+- **Tests:** `tests/test_agent_api.py` (el grafo y el runner reales con un doble de `retrieve`/`generate_answer` y los traces en una carpeta temporal): 200 con `answer` y `run_id`, trace sin checkpoint residual, una recuperación y una generación, sin información sin modelo, 401, 422 antes del grafo, cada 503 desde cada nodo sin detalles internos, `Retry-After`, el log de `core/errors.py`, el trace del fallo, la compilación en `create_app`, `AGENT_TRACES_DIR` y el handler `def`. `tests/test_agent_architecture.py`: imagen, Compose, dependencias e importaciones. El grafo, en `tests/pipelines/test_agent_graph.py`, y los evals contra traces reales, en `tests/pipelines/test_agent_evals.py` (venv de `services/api`).

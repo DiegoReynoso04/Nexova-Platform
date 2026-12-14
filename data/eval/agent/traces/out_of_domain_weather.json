@@ -1,0 +1,100 @@
+{
+  "case_id": "out_of_domain_weather",
+  "trace_version": 2,
+  "run_id": "b38b90b9-482f-4530-bd36-c11d116ba13b",
+  "created_at": "2026-12-14T18:29:25.100+00:00",
+  "question": "¿Qué tiempo hará mañana en Valencia?",
+  "question_length": 36,
+  "generation_model": "madrid-spain/openrouter/openai/gpt-6-luna",
+  "min_score": 0.25,
+  "top_k": 5,
+  "outcome": "no_information",
+  "answer": "La base de conocimiento no tiene información suficiente para responder a esta pregunta.\n\nFuentes: ninguna",
+  "error": null,
+  "duration_ms": 327.9,
+  "path": [
+    "receive_question",
+    "retrieve",
+    "no_information"
+  ],
+  "nodes": [
+    {
+      "node": "receive_question",
+      "started_at": "2026-12-14T18:29:25.101+00:00",
+      "duration_ms": 0.0,
+      "route": "retrieve",
+      "result": {
+        "question_length": 36
+      },
+      "error": null
+    },
+    {
+      "node": "retrieve",
+      "started_at": "2026-12-14T18:29:25.101+00:00",
+      "duration_ms": 323.8,
+      "route": "no_information",
+      "result": {
+        "chunks": 0,
+        "sources": []
+      },
+      "error": null
+    },
+    {
+      "node": "no_information",
+      "started_at": "2026-12-14T18:29:25.426+00:00",
+      "duration_ms": 0.0,
+      "route": "__end__",
+      "result": {
+        "answer_length": 105,
+        "answer": "La base de conocimiento no tiene información suficiente para responder a esta pregunta.\n\nFuentes: ninguna",
+        "outcome": "no_information"
+      },
+      "error": null
+    }
+  ],
+  "checkpoints": [
+    {
+      "checkpoint_id": "1f1f7ec4-9ff3-6ecb-bfff-65028c16a22c",
+      "step": -1,
+      "source": "input",
+      "written_by": null,
+      "next": [
+        "__start__"
+      ]
+    },
+    {
+      "checkpoint_id": "1f1f7ec4-9ff5-67e8-8000-a7d5fb7b5f69",
+      "step": 0,
+      "source": "loop",
+      "written_by": "__start__",
+      "next": [
+        "receive_question"
+      ]
+    },
+    {
+      "checkpoint_id": "1f1f7ec4-9ff6-6d6b-8001-4285ce86fc7f",
+      "step": 1,
+      "source": "loop",
+      "written_by": "receive_question",
+      "next": [
+        "retrieve"
+      ]
+    },
+    {
+      "checkpoint_id": "1f1f7ec4-a30e-6a8c-8002-7f29be057a5c",
+      "step": 2,
+      "source": "loop",
+      "written_by": "retrieve",
+      "next": [
+        "no_information"
+      ]
+    },
+    {
+      "checkpoint_id": "1f1f7ec4-a310-6e5b-8003-a734a3f12f3b",
+      "step": 3,
+      "source": "loop",
+      "written_by": "no_information",
+      "next": []
+    }
+  ]
+}

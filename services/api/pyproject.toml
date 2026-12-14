@@ -22,6 +22,10 @@ dependencies = [
     # estados; el worker (services/task_queue) ejecuta. Redis es broker y backend.
     "celery[redis]>=5.7,<5.8",
     "fastapi>=0.141,<0.142",
+    # Hito 8, agente LangGraph Parte 1 (autorizada por el usuario): el grafo de services/agent
+    # y su InMemorySaver. Trae langchain-core y langsmith como transitivas; langsmith nunca
+    # envía nada (services/agent/tracing.py lo apaga; docs/agent/analysis.md §3).
+    "langgraph>=1.3,<1.4",
     # AUTH-01 (autorizadas por el ticket): hash bcrypt con libpass (fork
     # mantenido de passlib; se importa como `passlib`) y firma JWT con python-jose.
     "libpass[bcrypt]>=1.9.3,<1.10",
@@ -79,7 +83,7 @@ flower = [
 ]
 
 [tool.setuptools]
-packages = ["app", "app.auth", "app.core", "app.modules", "app.modules.incident_manager", "app.modules.incidents", "app.modules.inventory", "app.modules.knowledge", "app.modules.tasks", "app.routes"]
+packages = ["app", "app.auth", "app.core", "app.modules", "app.modules.agent", "app.modules.incident_manager", "app.modules.incidents", "app.modules.inventory", "app.modules.knowledge", "app.modules.tasks", "app.routes"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

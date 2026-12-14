@@ -42,4 +42,28 @@ Any `LLM_*`, `EMBEDDING_MODEL`, `GENERATION_MODEL`, `RAG_TOP_K` or `RAG_MIN_SCOR
 
 The script's tests (no network) are in `tests/pipelines/test_rag.py`. One of them checks that the default threshold still sits between the groups recorded in `recall_report.json`.
 
+## LangGraph agent (Milestone 8, Part 1)
+
+Evals of the agent (`services/agent/`) against **recorded real traces**, not live: the graph's order, its paths, its trace and grounding through it. Design in [`docs/agent/agent-design.md`](../../docs/agent/agent-design.md) §7.
+
+| File | What it is |
+|---|---|
+| `agent/questions.json` | 6 cases: `id`, `question`, `expected_path` (the nodes in order) and `why`. The failure case adds `qdrant_url` (a closed port, so `retrieve` really fails) |
+| `agent/traces/<id>.json` | The real trace of each case, as the agent saved it, plus `case_id`. Without chunk text, URLs or keys (the recording script refuses to write them) |
+
+**Record** (from `services/api`, with Qdrant indexed and the gateway answering; does not print the `.env`):
+
+```powershell
+$env:QDRANT_URL = "http://127.0.0.1:6333"
+uv run --no-sync --env-file ../../.env python ../../scripts/record_agent_traces.py
+```
+
+Re-record after changing the prompt, the threshold, the corpus, the generation model or the graph, and read the new answers before committing them.
+
+**Evaluate** (from the root, no network, Qdrant or LLM):
+
+```powershell
+services\api\.venv\Scripts\python -m pytest tests/pipelines/test_agent_evals.py -W error
+```
+
 > _Spanish version: [README.es.md](./README.es.md)._
