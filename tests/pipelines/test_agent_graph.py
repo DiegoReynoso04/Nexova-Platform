@@ -464,7 +464,10 @@ def test_an_answered_run_leaves_a_trace_and_releases_its_thread(tmp_path: Path) 
         {"source_document": "pricing-model", "section": "Modelo de Tarifas › Formación corporativa", "score": 0.71}]}
     assert trace["nodes"][3]["result"] == {"answer_length": len(ANSWER), "answer": ANSWER, "outcome": "answered"}
     assert PRICING_CHUNK["text"] not in json.dumps(trace, ensure_ascii=False)
-    assert trace["trace_version"] == TRACE_VERSION == 2
+    assert trace["trace_version"] == TRACE_VERSION == 3
+    assert trace["sources_used"] == ["knowledge"]
+    assert trace["route"]["sources"] == ["knowledge"] and trace["route"]["fallback"] is False
+    assert trace["nodes"][1]["result"] == {"route": trace["route"]}
 
 
 def _transitions(trace: dict) -> list[tuple]:
@@ -596,7 +599,8 @@ def test_version_1_traces_are_still_read(tmp_path: Path, capsys: pytest.CaptureF
     assert cli.main(["--traces-dir", str(tmp_path), "show", old["run_id"]]) == 0
     assert json.loads(capsys.readouterr().out) == old
     assert cli.main(["--traces-dir", str(tmp_path), "list"]) == 0
-    assert old["run_id"] in capsys.readouterr().out
+    line = capsys.readouterr().out
+    assert old["run_id"] in line and " knowledge " in line  # sin `sources_used`: deducidas del `path`
 
 
 def test_an_unknown_trace_version_is_refused_by_show_and_skipped_by_list(

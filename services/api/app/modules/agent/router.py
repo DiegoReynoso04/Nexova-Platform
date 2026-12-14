@@ -5,6 +5,9 @@
 - Sin lógica de negocio: solo ejecuta el runner de `app.state.agent_runner` (el grafo compilado al
   arrancar). Cualquier fallo → el mismo 503 que `/knowledge/query` (`knowledge.service.unavailable`),
   sin URL, modelo ni traza; el trace de la corrida guarda el nodo y la clase del error.
+- Parte 2: el fallo de una tool (gestor de incidencias o inventario caído, lento o sin el registro) o
+  del enrutador **no** llega aquí: el grafo lo resuelve con una respuesta honesta (200) o con la ruta
+  de conocimiento, y el trace guarda la causa. El 503 queda para el RAG, como en la Parte 1.
 - `Cache-Control: no-store`.
 """
 

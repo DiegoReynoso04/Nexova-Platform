@@ -14,7 +14,7 @@ Evals (criterios verificables sobre el trace):
    ofrecerlo; el programa de 8 semanas cuesta 6.200 USD y cita `pricing-model`.
 5. Un fallo de un nodo queda en el trace con su error y sin respuesta.
 6. Checkpointing: cada corrida respondida tiene un checkpoint por transición (`receive_question`,
-   `retrieve` y `generate`), en el orden del `path`, leídos del hilo antes de liberarlo.
+   `route_question`, `retrieve` y `generate`), en el orden del `path`, leídos del hilo antes de liberarlo.
 Además: cada fixture es el de su caso, con el modelo y el umbral de producción, y ninguno lleva
 secretos, URLs ni el texto de los chunks.
 """
@@ -165,7 +165,8 @@ def test_eval_5_a_failed_node_is_in_the_trace_with_its_error_and_no_answer() -> 
     assert failed["error"] == recorded["error"]["class"]
     assert failed["result"] is None and failed["route"] is None
     assert failed["duration_ms"] is not None
-    assert node(recorded, "receive_question")["route"] == "retrieve"
+    assert node(recorded, "receive_question")["route"] == "route_question"
+    assert node(recorded, "route_question")["route"] == "retrieve"
     # Sus checkpoints acaban en el anterior a `retrieve`: el nodo que falló no escribió el suyo.
     assert recorded["checkpoints"][-1]["next"] == ["retrieve"]
     assert "retrieve" not in [checkpoint["written_by"] for checkpoint in recorded["checkpoints"]]
@@ -180,7 +181,7 @@ def test_eval_6_each_answered_run_has_one_checkpoint_per_transition_in_the_order
     checkpoints = recorded["checkpoints"]
     written_by_a_node = [checkpoint["written_by"] for checkpoint in checkpoints
                          if checkpoint["written_by"] not in (None, "__start__")]
-    assert written_by_a_node == recorded["path"] == ["receive_question", "retrieve", "generate"]
+    assert written_by_a_node == recorded["path"] == ["receive_question", "route_question", "retrieve", "generate"]
     # Una cadena sin huecos: pasos consecutivos desde la entrada (-1), cada uno escrito por el
     # siguiente del anterior, ids distintos y el último sin nada pendiente.
     assert [checkpoint["step"] for checkpoint in checkpoints] == list(range(-1, len(checkpoints) - 1))

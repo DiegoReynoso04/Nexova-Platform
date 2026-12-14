@@ -12,7 +12,9 @@ no se ejecutan en vivo. El gateway no es determinista: regrabar puede cambiar el
 Desde `services/api`, con Qdrant indexado y el venv de `services/api`, en PowerShell:
 
     $env:QDRANT_URL = "http://127.0.0.1:6333"
-    uv run --no-sync --env-file ../../.env python ../../scripts/record_agent_traces.py
+    uv run --no-sync --env-file ../../.env python ../../scripts/record_agent_traces.py [id ...]
+
+Con ids, graba solo esos casos.
 """
 
 import json
@@ -62,8 +64,15 @@ def record(case: dict, directory: Path) -> dict:
     return {"case_id": case["id"], **trace}
 
 
-def main() -> int:
+def main(argv: list[str] | None = None) -> int:
+    """Sin argumentos, graba todos los casos; con ids, solo esos (los demás traces no se tocan)."""
+    only = set(sys.argv[1:] if argv is None else argv)
     cases = json.loads((EVAL_DIR / "questions.json").read_text(encoding="utf-8"))["cases"]
+    unknown = only - {case["id"] for case in cases}
+    if unknown:
+        print(f"casos desconocidos: {', '.join(sorted(unknown))}", file=sys.stderr)
+        return 2
+    cases = [case for case in cases if not only or case["id"] in only]
     TRACES_DIR.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory() as scratch:
         for case in cases:

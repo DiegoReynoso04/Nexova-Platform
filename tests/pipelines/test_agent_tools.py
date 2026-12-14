@@ -21,8 +21,10 @@ from uuid import UUID, uuid4
 import pytest
 from nexova_shared.incidents import IncidentStatus
 
-from agent import answers, nodes, router, tools
+from agent import answers, cli, nodes, router, tools
 from agent.graph import build_graph, compile_graph
+from agent.runner import build_runner
+from agent.tracing import TRACE_VERSION
 from agent.tools import (
     LOOKUP_LIMIT_DEFAULT,
     LOOKUP_LIMIT_MAX,
@@ -631,3 +633,76 @@ def test_an_invalid_question_never_reaches_the_router() -> None:
     state = compile_graph(build_graph(lambda: TinyRag(), route_model=must_not_be_called)).invoke(
         {"run_id": "r", "question": "   "})
     assert state["outcome"] == "invalid_question" and "route" not in state
+
+
+# --- El trace (versión 3): fuentes en orden, decisión del enrutador y resumen de cada tool ------
+
+SETTINGS = {"generation_model": "modelo-ficticio", "min_score": 0.25, "top_k": 5}
+
+
+def traced_run(tmp_path, payload: object, question: str, **readers: object) -> dict:
+    runner = build_runner(tmp_path, load_rag=lambda: TinyRag(), route_model=model_returning(payload),
+                          settings=lambda: SETTINGS, **readers)
+    result = runner.run(question)
+    return json.loads((tmp_path / f"{result.run_id}.json").read_text(encoding="utf-8"))
+
+
+def _node(trace: dict, name: str) -> dict:
+    return next(node for node in trace["nodes"] if node["node"] == name)
+
+
+def test_the_trace_of_an_incident_run_names_the_tool_its_input_and_ids_and_statuses(tmp_path) -> None:
+    trace = traced_run(tmp_path, incidents_payload(incident_id=OPEN_ID), QUESTION_WITH_ID, incidents=FakeIncidents())
+    assert trace["trace_version"] == TRACE_VERSION == 3
+    assert trace["sources_used"] == ["incidents"]
+    assert trace["path"] == ["receive_question", "route_question", "lookup_incidents", "compose_tool_answer"]
+    assert trace["route"]["sources"] == ["incidents"] and trace["route"]["incident_query"]["incident_id"] == OPEN_ID
+    tool = _node(trace, "lookup_incidents")["result"]["tool"]
+    assert tool["input"]["incident_id"] == OPEN_ID and (tool["cause"], tool["error_class"]) == (None, None)
+    assert tool["output"] == {"found": True, "total": 1, "incidents": [{"id": OPEN_ID, "status": "open"}]}
+    assert _node(trace, "lookup_incidents")["duration_ms"] >= 0
+    assert "Incidencia ficticia abierta" not in json.dumps(tool, ensure_ascii=False)  # ni título ni descripción
+
+
+def test_the_trace_of_a_mixed_run_keeps_the_order_of_the_sources(tmp_path) -> None:
+    trace = traced_run(tmp_path, {"sources": ["incidents", "knowledge"], "incidents": {"incident_id": OPEN_ID},
+                                  "knowledge_question": "¿Qué garantía tenéis?"},
+                       f"¿Cómo está la {OPEN_ID} y qué garantía tenéis?", incidents=FakeIncidents())
+    assert trace["sources_used"] == ["incidents", "knowledge"]
+    assert trace["path"] == ["receive_question", "route_question", "lookup_incidents", "compose_tool_answer",
+                             "retrieve", "generate", "combine_answers"]
+    assert trace["route"]["knowledge_question"] == "¿Qué garantía tenéis?"
+
+
+def test_the_trace_of_a_fallback_keeps_the_cause_and_the_error_class(tmp_path) -> None:
+    trace = traced_run(tmp_path, incidents_payload(incident_id=OPEN_ID), QUESTION_WITH_ID,
+                       incidents=FakeIncidents(error=ConnectionError("caído")))
+    assert trace["outcome"] == "tool_fallback" and trace["sources_used"] == ["incidents"]
+    assert trace["path"][-1] == "tool_fallback"
+    tool = _node(trace, "lookup_incidents")["result"]["tool"]
+    assert (tool["cause"], tool["error_class"], tool["output"]) == ("unavailable", "ConnectionError", None)
+    assert "caído" not in json.dumps(trace, ensure_ascii=False)  # la clase, nunca el mensaje
+
+
+def test_the_trace_of_an_inventory_run_keeps_id_sku_and_stock(tmp_path) -> None:
+    trace = traced_run(tmp_path, {"sources": ["inventory"], "inventory": {"product": "hub usb-c"}},
+                       "¿Tenemos stock de hubs USB-C?", inventory=FakeInventory())
+    assert trace["sources_used"] == ["inventory"]
+    assert _node(trace, "lookup_inventory")["result"]["tool"]["output"] == {
+        "found": True, "total": 1, "products": [{"id": 4, "sku": "TEST-PER-002", "current_stock": 7}]}
+
+
+def test_the_trace_of_a_failed_router_says_so_and_uses_the_knowledge_route(tmp_path) -> None:
+    trace = traced_run(tmp_path, "esto no es JSON", "¿Cuánto cuesta?")
+    assert trace["sources_used"] == ["knowledge"]
+    assert (trace["route"]["fallback"], trace["route"]["fallback_reason"]) == (True, "invalid_json")
+    assert "esto no es JSON" not in json.dumps(trace, ensure_ascii=False)  # la decisión validada, no el texto
+
+
+def test_the_cli_list_shows_the_sources_in_order(tmp_path, capsys) -> None:
+    trace = traced_run(tmp_path, {"sources": ["incidents", "knowledge"], "incidents": {"incident_id": OPEN_ID},
+                                  "knowledge_question": "¿Qué garantía tenéis?"},
+                       f"¿Cómo está la {OPEN_ID} y qué garantía tenéis?", incidents=FakeIncidents())
+    assert cli.main(["--traces-dir", str(tmp_path), "list"]) == 0
+    line = capsys.readouterr().out
+    assert trace["run_id"] in line and "incidents,knowledge" in line

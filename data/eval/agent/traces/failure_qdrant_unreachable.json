@@ -1,8 +1,8 @@
 {
   "case_id": "failure_qdrant_unreachable",
-  "trace_version": 2,
-  "run_id": "49b930f4-53f9-420a-847f-73176d65b951",
-  "created_at": "2026-12-14T18:29:29.445+00:00",
+  "trace_version": 3,
+  "run_id": "366691f5-63ae-4972-913c-1f201a1afbbd",
+  "created_at": "2026-12-14T20:21:49.173+00:00",
   "question": "¿Cuánto tarda una búsqueda de un perfil ejecutivo?",
   "question_length": 50,
   "generation_model": "madrid-spain/openrouter/openai/gpt-6-luna",
@@ -14,26 +14,61 @@
     "node": "retrieve",
     "class": "ResponseHandlingException"
   },
-  "duration_ms": 2390.8,
+  "duration_ms": 4308.1,
+  "sources_used": [
+    "knowledge"
+  ],
+  "route": {
+    "sources": [
+      "knowledge"
+    ],
+    "incident_query": null,
+    "inventory_query": null,
+    "knowledge_question": null,
+    "fallback": false,
+    "fallback_reason": null,
+    "discarded": []
+  },
   "path": [
     "receive_question",
+    "route_question",
     "retrieve"
   ],
   "nodes": [
     {
       "node": "receive_question",
-      "started_at": "2026-12-14T18:29:29.447+00:00",
+      "started_at": "2026-12-14T20:21:49.174+00:00",
       "duration_ms": 0.0,
-      "route": "retrieve",
+      "route": "route_question",
       "result": {
         "question_length": 50
       },
       "error": null
     },
     {
+      "node": "route_question",
+      "started_at": "2026-12-14T20:21:49.175+00:00",
+      "duration_ms": 1735.8,
+      "route": "retrieve",
+      "result": {
+        "route": {
+          "sources": [
+            "knowledge"
+          ],
+          "incident_query": null,
+          "inventory_query": null,
+          "knowledge_question": null,
+          "fallback": false,
+          "fallback_reason": null,
+          "discarded": []
+        }
+      },
+      "error": null
+    },
+    {
       "node": "retrieve",
-      "started_at": "2026-12-14T18:29:29.448+00:00",
-      "duration_ms": 2387.4,
+      "started_at": "2026-12-14T20:21:50.911+00:00",
+      "duration_ms": 2568.1,
       "route": null,
       "result": null,
       "error": "ResponseHandlingException"
@@ -41,7 +76,7 @@
   ],
   "checkpoints": [
     {
-      "checkpoint_id": "1f1f7ec4-c965-6b14-bfff-3a8c4199f9f3",
+      "checkpoint_id": "1f1f7fbf-dc72-6721-bfff-bd62d0244acc",
       "step": -1,
       "source": "input",
       "written_by": null,
@@ -50,7 +85,7 @@
       ]
     },
     {
-      "checkpoint_id": "1f1f7ec4-c967-6991-8000-16cf029931d8",
+      "checkpoint_id": "1f1f7fbf-dc74-6739-8000-20790a480c26",
       "step": 0,
       "source": "loop",
       "written_by": "__start__",
@@ -59,10 +94,19 @@
       ]
     },
     {
-      "checkpoint_id": "1f1f7ec4-c96a-6036-8001-cfdba4e8a3f3",
+      "checkpoint_id": "1f1f7fbf-dc76-6407-8001-59aa4f214a77",
       "step": 1,
       "source": "loop",
       "written_by": "receive_question",
+      "next": [
+        "route_question"
+      ]
+    },
+    {
+      "checkpoint_id": "1f1f7fbf-ed05-6fe9-8002-bb00c1d72eac",
+      "step": 2,
+      "source": "loop",
+      "written_by": "route_question",
       "next": [
         "retrieve"
       ]

@@ -1,37 +1,72 @@
 {
   "case_id": "discount_22_to_15",
-  "trace_version": 2,
-  "run_id": "04c5250b-0c31-4bd9-8dd8-9a519691c8cb",
-  "created_at": "2026-12-14T18:29:17.489+00:00",
+  "trace_version": 3,
+  "run_id": "457efd0d-e6de-4792-be8a-3b040f23f63c",
+  "created_at": "2026-12-14T20:21:31.094+00:00",
   "question": "¿Podéis bajar la tarifa del 22 % al 15 %?",
   "question_length": 41,
   "generation_model": "madrid-spain/openrouter/openai/gpt-6-luna",
   "min_score": 0.25,
   "top_k": 5,
   "outcome": "answered",
-  "answer": "No podemos comprometernos a bajar la tarifa del 22 % al 15 %. Cualquier descuento requiere aprobación de Marcos Ibáñez; remítele la solicitud para que la revise. Mientras tanto, puedes explicar que la tarifa incluye una garantía de reemplazo gratuito si el candidato deja el cargo antes de 6 meses por causas atribuibles al proceso de selección, además de la verificación de referencias, que ayuda a reducir el riesgo de una mala contratación.\n\nFuentes:\n- objection-handling › Manejo de Objeciones Comunes de Prospectos › 22% me parece caro comparado con otras firmas\n- pricing-model › Modelo de Tarifas › Headhunting ejecutivo",
+  "answer": "No podemos comprometernos a bajar la tarifa del 22 % al 15 % sin aprobación de Marcos Ibáñez. La tarifa estándar es del 22 % del salario anual bruto. Podemos explicar que incluye la garantía de reemplazo gratuito de 6 meses y la verificación de referencias. Remite la solicitud a Marcos Ibáñez para que la revise.\n\nFuentes:\n- objection-handling › Manejo de Objeciones Comunes de Prospectos › 22% me parece caro comparado con otras firmas\n- pricing-model › Modelo de Tarifas › Headhunting ejecutivo",
   "error": null,
-  "duration_ms": 1770.6,
+  "duration_ms": 2824.1,
+  "sources_used": [
+    "knowledge"
+  ],
+  "route": {
+    "sources": [
+      "knowledge"
+    ],
+    "incident_query": null,
+    "inventory_query": null,
+    "knowledge_question": null,
+    "fallback": false,
+    "fallback_reason": null,
+    "discarded": []
+  },
   "path": [
     "receive_question",
+    "route_question",
     "retrieve",
     "generate"
   ],
   "nodes": [
     {
       "node": "receive_question",
-      "started_at": "2026-12-14T18:29:17.491+00:00",
+      "started_at": "2026-12-14T20:21:31.095+00:00",
       "duration_ms": 0.0,
-      "route": "retrieve",
+      "route": "route_question",
       "result": {
         "question_length": 41
       },
       "error": null
     },
     {
+      "node": "route_question",
+      "started_at": "2026-12-14T20:21:31.096+00:00",
+      "duration_ms": 1066.0,
+      "route": "retrieve",
+      "result": {
+        "route": {
+          "sources": [
+            "knowledge"
+          ],
+          "incident_query": null,
+          "inventory_query": null,
+          "knowledge_question": null,
+          "fallback": false,
+          "fallback_reason": null,
+          "discarded": []
+        }
+      },
+      "error": null
+    },
+    {
       "node": "retrieve",
-      "started_at": "2026-12-14T18:29:17.491+00:00",
-      "duration_ms": 404.0,
+      "started_at": "2026-12-14T20:21:32.162+00:00",
+      "duration_ms": 286.1,
       "route": "generate",
       "result": {
         "chunks": 5,
@@ -67,12 +102,12 @@
     },
     {
       "node": "generate",
-      "started_at": "2026-12-14T18:29:17.896+00:00",
-      "duration_ms": 1362.4,
+      "started_at": "2026-12-14T20:21:32.449+00:00",
+      "duration_ms": 1467.5,
       "route": "__end__",
       "result": {
-        "answer_length": 627,
-        "answer": "No podemos comprometernos a bajar la tarifa del 22 % al 15 %. Cualquier descuento requiere aprobación de Marcos Ibáñez; remítele la solicitud para que la revise. Mientras tanto, puedes explicar que la tarifa incluye una garantía de reemplazo gratuito si el candidato deja el cargo antes de 6 meses por causas atribuibles al proceso de selección, además de la verificación de referencias, que ayuda a reducir el riesgo de una mala contratación.\n\nFuentes:\n- objection-handling › Manejo de Objeciones Comunes de Prospectos › 22% me parece caro comparado con otras firmas\n- pricing-model › Modelo de Tarifas › Headhunting ejecutivo",
+        "answer_length": 497,
+        "answer": "No podemos comprometernos a bajar la tarifa del 22 % al 15 % sin aprobación de Marcos Ibáñez. La tarifa estándar es del 22 % del salario anual bruto. Podemos explicar que incluye la garantía de reemplazo gratuito de 6 meses y la verificación de referencias. Remite la solicitud a Marcos Ibáñez para que la revise.\n\nFuentes:\n- objection-handling › Manejo de Objeciones Comunes de Prospectos › 22% me parece caro comparado con otras firmas\n- pricing-model › Modelo de Tarifas › Headhunting ejecutivo",
         "outcome": "answered"
       },
       "error": null
@@ -80,7 +115,7 @@
   ],
   "checkpoints": [
     {
-      "checkpoint_id": "1f1f7ec4-575f-67cd-bfff-ad563e52a6ef",
+      "checkpoint_id": "1f1f7fbf-3008-6913-bfff-8a5eb79d9090",
       "step": -1,
       "source": "input",
       "written_by": null,
@@ -89,7 +124,7 @@
       ]
     },
     {
-      "checkpoint_id": "1f1f7ec4-5761-6a13-8000-b292fc215a05",
+      "checkpoint_id": "1f1f7fbf-300a-6598-8000-75c3e6a1db6a",
       "step": 0,
       "source": "loop",
       "written_by": "__start__",
@@ -98,17 +133,26 @@
       ]
     },
     {
-      "checkpoint_id": "1f1f7ec4-5762-6ffd-8001-530a96b5635d",
+      "checkpoint_id": "1f1f7fbf-300b-6c8c-8001-52f7ba3e6a96",
       "step": 1,
       "source": "loop",
       "written_by": "receive_question",
+      "next": [
+        "route_question"
+      ]
+    },
+    {
+      "checkpoint_id": "1f1f7fbf-3a37-677a-8002-cdcc65e0ceab",
+      "step": 2,
+      "source": "loop",
+      "written_by": "route_question",
       "next": [
         "retrieve"
       ]
     },
     {
-      "checkpoint_id": "1f1f7ec4-5b3e-6ca4-8002-90deeb154fe5",
-      "step": 2,
+      "checkpoint_id": "1f1f7fbf-3cf3-6884-8003-9a0d6a3b91e3",
+      "step": 3,
       "source": "loop",
       "written_by": "retrieve",
       "next": [
@@ -116,8 +160,8 @@
       ]
     },
     {
-      "checkpoint_id": "1f1f7ec4-683e-6a07-8003-588ef292873a",
-      "step": 3,
+      "checkpoint_id": "1f1f7fbf-4af3-699d-8004-b7950f9fdc51",
+      "step": 4,
       "source": "loop",
       "written_by": "generate",
       "next": []

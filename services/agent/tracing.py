@@ -12,6 +12,13 @@
 - **Versión 2:** añade `checkpoints`, los del hilo de la corrida leídos con `get_state_history` antes
   de borrarlo (`checkpoint_summary`), del más antiguo al más reciente. La versión 1 (sin esa clave)
   se sigue leyendo; una versión desconocida no (`TraceVersionError`).
+- **Versión 3** (Parte 2, herramientas fuera del RAG): añade `sources_used` (las fuentes que se
+  consultaron, en orden: `incidents`/`inventory` por su nodo de tool y `knowledge` por `retrieve`) y
+  `route` (la decisión validada del enrutador: fuentes, argumentos, fallback y su motivo, y lo
+  descartado; nunca el texto del modelo). El resultado de `route_question` es esa decisión, y el de
+  cada nodo de tool, su entrada, un resumen de su salida (ids y estados o stock; nunca la
+  `description` de una incidencia), la causa y la clase del error; la duración es la del nodo. Las
+  versiones 1 y 2 se siguen leyendo; `sources_of` deduce sus fuentes del `path`.
 - `TraceStore` escribe cada trace de forma atómica y conserva como mucho `max_files` (por defecto
   500): al guardar uno nuevo, borra los más antiguos.
 """
@@ -35,10 +42,12 @@ from agent.state import QUESTION_MAX_LENGTH
 logger = logging.getLogger("nexova.agent")
 
 TRACE_KEY = "nexova_trace"
-TRACE_VERSION = 2
-READABLE_TRACE_VERSIONS = (1, 2)
+TRACE_VERSION = 3
+READABLE_TRACE_VERSIONS = (1, 2, 3)
 END = "__end__"
 DEFAULT_MAX_TRACES = 500
+# El nodo que consulta cada fuente: lo que `sources_used` cuenta, en el orden del `path`.
+SOURCE_NODES = {"lookup_incidents": "incidents", "lookup_inventory": "inventory", "retrieve": "knowledge"}
 
 
 def _now() -> str:
@@ -58,9 +67,30 @@ def rag_settings() -> dict[str, Any]:
     return settings
 
 
+def tool_summary(result: Mapping[str, Any]) -> dict[str, Any]:
+    """Lo que el trace guarda de una llamada a una tool: la entrada, ids y estados (o stock), la causa
+    y la clase del error. Nunca la `description` de una incidencia (los lectores ni la leen)."""
+    output = result.get("output")
+    summary: dict[str, Any] = {"tool": result["tool"], "input": result.get("input"), "output": None,
+                               "cause": result.get("cause"), "error_class": result.get("error_class")}
+    if output is not None:
+        if result["tool"] == "incidents":
+            records = [{"id": record["id"], "status": record["status"]} for record in output["incidents"]]
+            summary["output"] = {"found": output["found"], "total": output["total"], "incidents": records}
+        else:
+            records = [{"id": record["id"], "sku": record["sku"], "current_stock": record["current_stock"]}
+                       for record in output["products"]]
+            summary["output"] = {"found": output["found"], "total": output["total"], "products": records}
+    return summary
+
+
 def summarize(node: str, state: Mapping[str, Any], update: Mapping[str, Any]) -> dict[str, Any]:
     """Lo que el trace guarda del resultado de un nodo: conteos, fuentes y respuesta; nunca textos de chunks."""
     summary: dict[str, Any] = {}
+    if update.get("route") is not None:
+        summary["route"] = dict(update["route"])
+    if update.get("tool_result") is not None:
+        summary["tool"] = tool_summary(update["tool_result"])
     if "question" in update:
         summary["question_length"] = len(update["question"] or "")
     if "error" in update and update["error"]:
@@ -81,6 +111,13 @@ def summarize(node: str, state: Mapping[str, Any], update: Mapping[str, Any]) ->
         if update["outcome"] == "invalid_question":
             summary["error"] = state.get("error")
     return summary
+
+
+def sources_of(trace: Mapping[str, Any]) -> list[str]:
+    """`sources_used` del trace; en uno de versión 1 o 2 (sin esa clave), deducidas de su `path`."""
+    if trace.get("sources_used") is not None:
+        return list(trace["sources_used"])
+    return [SOURCE_NODES[node] for node in trace.get("path", []) if node in SOURCE_NODES]
 
 
 class TraceVersionError(ValueError):
@@ -155,6 +192,9 @@ class TraceRecorder:
         failed = next((entry["node"] for entry in self.nodes if entry["error"]), None)
         state = final_state or {}
         question = state.get("question", self.question)
+        path = [entry["node"] for entry in self.nodes]
+        route = next((entry["result"]["route"] for entry in self.nodes
+                      if entry["node"] == "route_question" and entry["result"] and "route" in entry["result"]), None)
         return {
             "trace_version": TRACE_VERSION,
             "run_id": self.run_id,
@@ -168,7 +208,9 @@ class TraceRecorder:
             "answer": None if error is not None else state.get("answer"),
             "error": None if error is None else {"node": failed, "class": type(error).__name__},
             "duration_ms": round((self.clock() - self._started) * 1000, 1),
-            "path": [entry["node"] for entry in self.nodes],
+            "sources_used": [SOURCE_NODES[node] for node in path if node in SOURCE_NODES],
+            "route": route,
+            "path": path,
             "nodes": self.nodes,
             "checkpoints": checkpoints,
         }
@@ -235,7 +277,7 @@ class TraceStore:
 
 
 def readable(trace: dict[str, Any]) -> dict[str, Any]:
-    """El trace tal cual si su versión se sabe leer (1 o 2); si no, `TraceVersionError`."""
+    """El trace tal cual si su versión se sabe leer (1, 2 o 3); si no, `TraceVersionError`."""
     version = trace.get("trace_version")
     if version not in READABLE_TRACE_VERSIONS:
         raise TraceVersionError(f"trace_version {version!r} no soportada (se leen {READABLE_TRACE_VERSIONS})")

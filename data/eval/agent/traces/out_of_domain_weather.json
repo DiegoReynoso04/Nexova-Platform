@@ -1,8 +1,8 @@
 {
   "case_id": "out_of_domain_weather",
-  "trace_version": 2,
-  "run_id": "b38b90b9-482f-4530-bd36-c11d116ba13b",
-  "created_at": "2026-12-14T18:29:25.100+00:00",
+  "trace_version": 3,
+  "run_id": "3a2b2f0f-2007-4f02-82f9-5afdf9e3e773",
+  "created_at": "2026-12-14T20:21:42.107+00:00",
   "question": "¿Qué tiempo hará mañana en Valencia?",
   "question_length": 36,
   "generation_model": "madrid-spain/openrouter/openai/gpt-6-luna",
@@ -11,27 +11,62 @@
   "outcome": "no_information",
   "answer": "La base de conocimiento no tiene información suficiente para responder a esta pregunta.\n\nFuentes: ninguna",
   "error": null,
-  "duration_ms": 327.9,
+  "duration_ms": 3041.1,
+  "sources_used": [
+    "knowledge"
+  ],
+  "route": {
+    "sources": [
+      "knowledge"
+    ],
+    "incident_query": null,
+    "inventory_query": null,
+    "knowledge_question": null,
+    "fallback": false,
+    "fallback_reason": null,
+    "discarded": []
+  },
   "path": [
     "receive_question",
+    "route_question",
     "retrieve",
     "no_information"
   ],
   "nodes": [
     {
       "node": "receive_question",
-      "started_at": "2026-12-14T18:29:25.101+00:00",
+      "started_at": "2026-12-14T20:21:42.109+00:00",
       "duration_ms": 0.0,
-      "route": "retrieve",
+      "route": "route_question",
       "result": {
         "question_length": 36
       },
       "error": null
     },
     {
+      "node": "route_question",
+      "started_at": "2026-12-14T20:21:42.109+00:00",
+      "duration_ms": 2735.9,
+      "route": "retrieve",
+      "result": {
+        "route": {
+          "sources": [
+            "knowledge"
+          ],
+          "incident_query": null,
+          "inventory_query": null,
+          "knowledge_question": null,
+          "fallback": false,
+          "fallback_reason": null,
+          "discarded": []
+        }
+      },
+      "error": null
+    },
+    {
       "node": "retrieve",
-      "started_at": "2026-12-14T18:29:25.101+00:00",
-      "duration_ms": 323.8,
+      "started_at": "2026-12-14T20:21:44.846+00:00",
+      "duration_ms": 297.4,
       "route": "no_information",
       "result": {
         "chunks": 0,
@@ -41,7 +76,7 @@
     },
     {
       "node": "no_information",
-      "started_at": "2026-12-14T18:29:25.426+00:00",
+      "started_at": "2026-12-14T20:21:45.145+00:00",
       "duration_ms": 0.0,
       "route": "__end__",
       "result": {
@@ -54,7 +89,7 @@
   ],
   "checkpoints": [
     {
-      "checkpoint_id": "1f1f7ec4-9ff3-6ecb-bfff-65028c16a22c",
+      "checkpoint_id": "1f1f7fbf-990f-6c78-bfff-7ffe803cd27c",
       "step": -1,
       "source": "input",
       "written_by": null,
@@ -63,7 +98,7 @@
       ]
     },
     {
-      "checkpoint_id": "1f1f7ec4-9ff5-67e8-8000-a7d5fb7b5f69",
+      "checkpoint_id": "1f1f7fbf-9912-6aa2-8000-5b6846a1b088",
       "step": 0,
       "source": "loop",
       "written_by": "__start__",
@@ -72,17 +107,26 @@
       ]
     },
     {
-      "checkpoint_id": "1f1f7ec4-9ff6-6d6b-8001-4285ce86fc7f",
+      "checkpoint_id": "1f1f7fbf-9914-6a4e-8001-7d5cb0d2827d",
       "step": 1,
       "source": "loop",
       "written_by": "receive_question",
+      "next": [
+        "route_question"
+      ]
+    },
+    {
+      "checkpoint_id": "1f1f7fbf-b32e-6322-8002-2eaa597095f2",
+      "step": 2,
+      "source": "loop",
+      "written_by": "route_question",
       "next": [
         "retrieve"
       ]
     },
     {
-      "checkpoint_id": "1f1f7ec4-a30e-6a8c-8002-7f29be057a5c",
-      "step": 2,
+      "checkpoint_id": "1f1f7fbf-b606-67f0-8003-2a3390dff6bd",
+      "step": 3,
       "source": "loop",
       "written_by": "retrieve",
       "next": [
@@ -90,8 +134,8 @@
       ]
     },
     {
-      "checkpoint_id": "1f1f7ec4-a310-6e5b-8003-a734a3f12f3b",
-      "step": 3,
+      "checkpoint_id": "1f1f7fbf-b609-6ac2-8004-5b4c5a64a275",
+      "step": 4,
       "source": "loop",
       "written_by": "no_information",
       "next": []
