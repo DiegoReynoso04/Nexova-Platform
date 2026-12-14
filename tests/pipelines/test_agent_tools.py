@@ -7,10 +7,13 @@ Corre con el venv de `services/api`, el único con `langgraph`:
 Cubre el timeout de cada llamada (`call_with_timeout`, `TOOL_TIMEOUT_SECONDS = 3`), los contratos
 de entrada y salida, las dos tools (`lookup_incidents`, `lookup_inventory`), sus nodos (salida tipada,
 causas del fallback y timeout), las respuestas sin LLM (`compose_tool_answer`, `tool_fallback`) y la
-unión con el RAG (`combine_answers`). Los adaptadores sobre los servicios reales se prueban en
+unión con el RAG (`combine_answers`), el enrutador (`agent.router`: la validación determinista de la
+decisión del modelo y su vuelta a la ruta de la Parte 1) y las rutas nuevas del grafo, con un modelo
+del enrutador doble. Los adaptadores sobre los servicios reales se prueban en
 `services/api/tests/test_agent_readers.py`.
 """
 
+import json
 import threading
 import time
 from uuid import UUID, uuid4
@@ -18,7 +21,8 @@ from uuid import UUID, uuid4
 import pytest
 from nexova_shared.incidents import IncidentStatus
 
-from agent import answers, nodes, tools
+from agent import answers, nodes, router, tools
+from agent.graph import build_graph, compile_graph
 from agent.tools import (
     LOOKUP_LIMIT_DEFAULT,
     LOOKUP_LIMIT_MAX,
@@ -376,3 +380,254 @@ def test_the_rag_receives_the_knowledge_part_of_a_mixed_question() -> None:
     assert nodes.knowledge_question(state_with(knowledge_question="¿Qué garantía tenéis?")) == "¿Qué garantía tenéis?"
     assert nodes.knowledge_question(state_with()) == "pregunta"
     assert nodes.knowledge_question({"run_id": "r", "question": "original"}) == "original"
+
+
+# --- Enrutador: validación determinista de la decisión del modelo ------------------------------
+
+QUESTION_WITH_ID = f"¿En qué estado está la incidencia {OPEN_ID}?"
+
+
+def model_returning(payload: object) -> router.RouteModel:
+    text = payload if isinstance(payload, str) else json.dumps(payload)
+    return lambda question: text
+
+
+def decide(payload: object, question: str = QUESTION_WITH_ID) -> dict:
+    return router.decide(question, model_returning(payload))
+
+
+def incidents_payload(**arguments: object) -> dict:
+    return {"sources": ["incidents"], "incidents": arguments, "inventory": None, "knowledge_question": None}
+
+
+def test_a_status_question_is_routed_to_the_incident_tool_with_the_literal_id() -> None:
+    decision = decide(incidents_payload(incident_id=OPEN_ID.upper()))
+    assert decision["sources"] == ["incidents"] and decision["fallback"] is False
+    assert decision["incident_query"] == {"incident_id": OPEN_ID, "id_prefix": None, "status": None, "category": None,
+                                          "origin": None, "branch": None, "limit": LOOKUP_LIMIT_DEFAULT}
+    assert decision["discarded"] == []
+
+
+def test_an_id_that_is_not_in_the_question_is_discarded_and_nothing_is_listed() -> None:
+    invented = str(uuid4())
+    decision = decide(incidents_payload(incident_id=invented, status="open"))
+    assert decision["sources"] == ["incidents"]
+    assert decision["incident_query"] is None  # → no_reference: nunca un listado de otras incidencias
+    assert decision["discarded"] == [f"referencia que no está en la pregunta: {invented}"]
+
+
+def test_a_reference_that_is_not_a_uuid_or_a_prefix_is_discarded() -> None:
+    decision = decide(incidents_payload(incident_id="482"), "¿En qué estado está el ticket 482?")
+    assert decision["incident_query"] is None
+    assert decision["discarded"] == ["referencia que no es un UUID ni un prefijo de 8 hexadecimales: 482"]
+
+
+def test_a_prefix_is_accepted_even_in_the_id_field_and_a_full_id_even_in_the_prefix_field() -> None:
+    short = decide(incidents_payload(incident_id="91fa0c77"), "¿Y la incidencia 91fa0c77?")["incident_query"]
+    assert (short["incident_id"], short["id_prefix"]) == (None, "91fa0c77")
+    full = decide(incidents_payload(id_prefix=OPEN_ID))["incident_query"]
+    assert (full["incident_id"], full["id_prefix"]) == (OPEN_ID, None)
+
+
+def test_a_prefix_shorter_than_8_hex_characters_is_discarded() -> None:
+    decision = decide(incidents_payload(id_prefix="91fa0c7"), "¿Y la 91fa0c7?")
+    assert decision["incident_query"] is None and len(decision["discarded"]) == 1
+
+
+def test_a_filter_outside_the_vocabulary_is_discarded_and_the_rest_is_kept() -> None:
+    decision = decide(incidents_payload(status="cerrada", category="SLA_BREACH", branch="madrid"), "¿Qué SLA están cerradas?")
+    query = decision["incident_query"]
+    assert (query["status"], query["category"], query["branch"]) == (None, "sla_breach", None)
+    assert decision["discarded"] == ["status fuera del vocabulario: cerrada", "branch fuera del vocabulario: madrid"]
+
+
+def test_filters_alone_are_a_listing_with_a_bounded_limit() -> None:
+    query = decide(incidents_payload(status="in_progress", limit=99), "¿Qué incidencias siguen en curso?")["incident_query"]
+    assert (query["incident_id"], query["status"], query["limit"]) == (None, "in_progress", LOOKUP_LIMIT_MAX)
+
+
+def test_the_vocabulary_of_the_filters_comes_from_nexova_shared() -> None:
+    assert router.FILTER_VOCABULARIES["status"] == tuple(status.value for status in IncidentStatus)
+    for values in router.FILTER_VOCABULARIES.values():
+        assert ", ".join(values) in router.SYSTEM_PROMPT
+
+
+@pytest.mark.parametrize(("raw", "reason"), [
+    ("no es JSON", "invalid_json"),
+    ('{"sources": "incidents"}', "invalid_schema"),
+    ('{"incidents": {}}', "invalid_schema"),
+    ('{"sources": []}', "sin fuentes"),
+    ('{"sources": ["crm"]}', "sin fuentes"),
+])
+def test_an_unusable_answer_falls_back_to_the_knowledge_route(raw: str, reason: str) -> None:
+    decision = decide(raw)
+    assert (decision["sources"], decision["fallback"], decision["fallback_reason"]) == (["knowledge"], True, reason)
+    assert decision["incident_query"] is None and decision["inventory_query"] is None
+
+
+def test_a_failing_model_falls_back_to_the_knowledge_route_with_its_class() -> None:
+    def failing(question: str) -> str:
+        raise ConnectionError("gateway caído (simulado)")
+
+    decision = router.decide(QUESTION_WITH_ID, failing)
+    assert (decision["sources"], decision["fallback_reason"]) == (["knowledge"], "model_error: ConnectionError")
+    assert "simulado" not in json.dumps(decision)
+
+
+def test_a_slow_model_falls_back_to_the_knowledge_route_after_its_limit() -> None:
+    release = threading.Event()
+    started = time.perf_counter()
+    decision = router.decide(QUESTION_WITH_ID, lambda question: release.wait(30) and "{}", timeout=0.2)
+    release.set()
+    assert time.perf_counter() - started < 1
+    assert (decision["sources"], decision["fallback_reason"]) == (["knowledge"], "timeout")
+
+
+def test_the_router_limit_is_explicit_and_numeric() -> None:
+    assert router.ROUTER_TIMEOUT_SECONDS == 5 and router.ROUTER_TEMPERATURE == 0
+
+
+def test_a_code_block_around_the_json_is_accepted() -> None:
+    assert decide("```json\n" + json.dumps(incidents_payload(incident_id=OPEN_ID)) + "\n```")["sources"] == ["incidents"]
+
+
+def test_one_tool_per_run_and_the_tool_always_before_knowledge() -> None:
+    decision = decide({"sources": ["knowledge", "inventory", "incidents", "knowledge"],
+                       "inventory": {"product": "hub"}, "incidents": {"incident_id": OPEN_ID}})
+    assert decision["sources"] == ["inventory", "knowledge"]
+    assert decision["discarded"] == ["segunda tool en la misma corrida: incidents"]
+    assert decision["incident_query"] is None and decision["inventory_query"]["product"] == "hub"
+
+
+def test_the_knowledge_part_is_kept_only_in_a_mixed_question() -> None:
+    mixed = decide({"sources": ["incidents", "knowledge"], "incidents": {"incident_id": OPEN_ID},
+                    "knowledge_question": "  ¿Qué   garantía tenéis? "})
+    assert (mixed["sources"], mixed["knowledge_question"]) == (["incidents", "knowledge"], "¿Qué garantía tenéis?")
+    only_knowledge = decide({"sources": ["knowledge"], "knowledge_question": "otra pregunta"})
+    assert only_knowledge["knowledge_question"] is None  # el RAG recibe la pregunta original (Parte 1)
+
+
+def test_a_product_id_that_is_not_in_the_question_is_discarded() -> None:
+    decision = decide({"sources": ["inventory"], "inventory": {"product_id": 7, "product": "hub"}}, "¿Hay hubs?")
+    assert decision["inventory_query"] == {"product_id": None, "product": "hub", "limit": LOOKUP_LIMIT_DEFAULT}
+    kept = decide({"sources": ["inventory"], "inventory": {"product_id": 4}}, "¿Stock del producto 4?")
+    assert kept["inventory_query"]["product_id"] == 4
+
+
+def test_an_inventory_question_without_a_product_has_no_reference() -> None:
+    assert decide({"sources": ["inventory"], "inventory": {}}, "¿Tenemos stock?")["inventory_query"] is None
+
+
+# --- El grafo con las tools: rutas, fallback y unión ------------------------------------------
+
+
+class TinyRag:
+    def __init__(self, chunks: int = 1) -> None:
+        self.chunks, self.calls = chunks, []
+
+    def retrieve(self, query: str) -> list[dict]:
+        self.calls.append(("retrieve", query))
+        return [{"source_document": "pricing-model", "section": "Modelo de Tarifas › Headhunting", "chunk_index": 0,
+                 "score": 0.7, "text": "Texto ficticio."}][: self.chunks]
+
+    def generate_answer(self, question: str, context: list[dict]) -> str:
+        self.calls.append(("generate_answer", question))
+        return RAG_ANSWER
+
+
+def graph_run(payload: object, question: str, *, rag: TinyRag | None = None, incidents: object = None,
+              inventory: object = None, **options: object) -> tuple[dict, TinyRag]:
+    rag = rag or TinyRag()
+    graph = compile_graph(build_graph(lambda: rag, route_model=model_returning(payload), incidents=incidents,
+                                      inventory=inventory, **options))
+    return graph.invoke({"run_id": "run-test", "question": question}), rag
+
+
+def test_an_incident_question_is_answered_by_the_tool_without_the_rag() -> None:
+    state, rag = graph_run(incidents_payload(incident_id=OPEN_ID), QUESTION_WITH_ID, incidents=FakeIncidents())
+    assert rag.calls == []
+    assert state["outcome"] == "answered" and "estado «open»" in state["answer"]
+    assert state["answer"] == state["tool_answer"]
+
+
+def test_an_inventory_question_is_answered_by_its_tool() -> None:
+    state, rag = graph_run({"sources": ["inventory"], "inventory": {"product": "hub usb-c"}}, "¿Tenemos stock de hubs USB-C?",
+                           inventory=FakeInventory())
+    assert rag.calls == [] and "hay 7 unidades en stock" in state["answer"]
+
+
+def test_a_knowledge_question_goes_to_the_rag_with_the_original_question() -> None:
+    state, rag = graph_run({"sources": ["knowledge"]}, "¿Qué garantía tenéis?", incidents=FakeIncidents())
+    assert rag.calls == [("retrieve", "¿Qué garantía tenéis?"), ("generate_answer", "¿Qué garantía tenéis?")]
+    assert state["answer"] == RAG_ANSWER and state.get("tool_answer") is None
+
+
+def test_a_mixed_question_uses_the_tool_first_and_the_rag_with_the_knowledge_part() -> None:
+    reader = FakeIncidents()
+    state, rag = graph_run({"sources": ["incidents", "knowledge"], "incidents": {"id_prefix": "91fa0c77"},
+                            "knowledge_question": "¿Qué garantía tenéis?"},
+                           "¿En qué estado está la incidencia 91fa0c77 y qué garantía tenéis?", incidents=reader)
+    assert reader.calls and rag.calls == [("retrieve", "¿Qué garantía tenéis?"), ("generate_answer", "¿Qué garantía tenéis?")]
+    answer = state["answer"]
+    assert answer.index("estado «open»") < answer.index("garantía de reemplazo")
+    assert answer.endswith("Fuentes:\n- gestor de incidencias\n- pricing-model › Modelo de Tarifas › Headhunting")
+    assert state["outcome"] == "answered"
+    # El LLM del RAG no recibe nada de la incidencia: solo la parte de conocimiento.
+    assert all(OPEN_ID[:8] not in str(call) for call in rag.calls)
+
+
+def test_a_slow_incident_manager_goes_to_the_fallback_in_about_3_seconds_without_hanging() -> None:
+    release = threading.Event()
+
+    class HangingIncidents(FakeIncidents):
+        def get(self, incident_id: UUID) -> dict | None:
+            release.wait(30)
+            return None
+
+    started = time.perf_counter()
+    state, rag = graph_run(incidents_payload(incident_id=OPEN_ID), QUESTION_WITH_ID, incidents=HangingIncidents())
+    elapsed = time.perf_counter() - started
+    release.set()
+    assert TOOL_TIMEOUT_SECONDS <= elapsed < TOOL_TIMEOUT_SECONDS + 1
+    assert (state["outcome"], state["tool_result"]["cause"]) == ("tool_fallback", "timeout")
+    assert state["answer"].startswith("No he podido confirmar el estado de esa incidencia ahora mismo")
+    assert not any(status in state["answer"] for status in STATUSES) and rag.calls == []
+
+
+def test_an_unknown_id_answers_not_found_without_a_status() -> None:
+    missing = str(uuid4())
+    state, _ = graph_run(incidents_payload(incident_id=missing), f"¿Y la incidencia {missing}?", incidents=FakeIncidents())
+    assert state["answer"].startswith("No encuentro ninguna incidencia con ese identificador")
+    assert not any(status in state["answer"] for status in STATUSES)
+
+
+def test_the_ticket_482_of_the_brief_gets_an_honest_answer_and_no_lookup() -> None:
+    reader = FakeIncidents()
+    state, _ = graph_run(incidents_payload(incident_id="482"), "¿En qué estado está el ticket 482?", incidents=reader)
+    assert reader.calls == [] and state["tool_result"]["cause"] == "no_reference"
+    assert "UUID" in state["answer"] and not any(status in state["answer"] for status in STATUSES)
+
+
+def test_a_mixed_question_with_a_failing_tool_still_answers_the_knowledge_part() -> None:
+    state, rag = graph_run({"sources": ["incidents", "knowledge"], "incidents": {"incident_id": OPEN_ID},
+                            "knowledge_question": "¿Qué garantía tenéis?"},
+                           f"¿Cómo está la {OPEN_ID} y qué garantía tenéis?",
+                           incidents=FakeIncidents(error=ConnectionError("caído")))
+    assert state["outcome"] == "tool_fallback" and len(rag.calls) == 2
+    assert state["answer"].startswith("No he podido confirmar el estado de esa incidencia")
+    assert "garantía de reemplazo" in state["answer"]
+
+
+def test_a_failed_router_keeps_the_behaviour_of_part_1() -> None:
+    state, rag = graph_run("esto no es JSON", "¿Cuánto cuesta?", incidents=FakeIncidents())
+    assert state["route"]["fallback_reason"] == "invalid_json"
+    assert [call[0] for call in rag.calls] == ["retrieve", "generate_answer"] and state["answer"] == RAG_ANSWER
+
+
+def test_an_invalid_question_never_reaches_the_router() -> None:
+    def must_not_be_called(question: str) -> str:
+        raise AssertionError("el enrutador no debe llamarse con una pregunta vacía")
+
+    state = compile_graph(build_graph(lambda: TinyRag(), route_model=must_not_be_called)).invoke(
+        {"run_id": "r", "question": "   "})
+    assert state["outcome"] == "invalid_question" and "route" not in state

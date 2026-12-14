@@ -8,6 +8,8 @@
 
 Parte 2 (herramientas fuera del RAG; `docs/agent/tools-analysis.md`):
 
+- `route_question`: el enrutador (`agent.router.decide`) elige las fuentes y los argumentos de la
+  tool; nunca lanza (ante un fallo, la ruta de la Parte 1).
 - `lookup_incidents` / `lookup_inventory`: llaman a su tool (`agent.tools`) con el lector inyectado
   y un límite de `TOOL_TIMEOUT_SECONDS`; guardan la salida tipada o la causa del fallo
   (`timeout`, `unavailable`, `not_found`, `no_reference`) y la clase del error. Nunca lanzan: un
@@ -30,7 +32,7 @@ import re
 from collections.abc import Callable, Mapping
 from typing import Any, Literal, Protocol
 
-from agent import answers, tools
+from agent import answers, router, tools
 from agent.state import NO_INFORMATION_ANSWER, QUESTION_MAX_LENGTH, AgentState, Chunk
 from agent.tools import (
     TOOL_TIMEOUT_SECONDS,
@@ -125,7 +127,16 @@ def invalid_question(state: AgentState) -> dict:
     return {"answer": None, "outcome": "invalid_question"}
 
 
-# --- Nodos de las tools (Parte 2) ------------------------------------------------------------
+# --- Enrutador y nodos de las tools (Parte 2) -------------------------------------------------
+
+
+def make_route_question(route_model: router.RouteModel, *,
+                        timeout: float = router.ROUTER_TIMEOUT_SECONDS) -> Callable[[AgentState], dict]:
+    def route_question(state: AgentState) -> dict:
+        return {"route": router.decide(state["question"], route_model, timeout)}
+
+    return route_question
+
 
 
 def _names_one_record(tool: ToolName, query: IncidentQuery | InventoryQuery) -> bool:
@@ -208,8 +219,22 @@ def combine_answers(state: AgentState) -> dict:
 # --- Enrutado: leen el estado y eligen el siguiente nodo -------------------------------------
 
 
-def route_after_question(state: AgentState) -> Literal["retrieve", "invalid_question"]:
-    return "invalid_question" if state.get("error") else "retrieve"
+def route_after_question(state: AgentState) -> Literal["route_question", "invalid_question"]:
+    return "invalid_question" if state.get("error") else "route_question"
+
+
+def _sources(state: AgentState) -> list[str]:
+    return list((state.get("route") or {}).get("sources") or ["knowledge"])
+
+
+def route_after_routing(state: AgentState) -> Literal["lookup_incidents", "lookup_inventory", "retrieve"]:
+    """La primera fuente de la decisión: una tool si la hay (va siempre primero) o el RAG."""
+    first = _sources(state)[0]
+    if first == "incidents":
+        return "lookup_incidents"
+    if first == "inventory":
+        return "lookup_inventory"
+    return "retrieve"
 
 
 def route_after_retrieve(state: AgentState) -> Literal["generate", "no_information"]:
@@ -219,3 +244,13 @@ def route_after_retrieve(state: AgentState) -> Literal["generate", "no_informati
 def route_after_lookup(state: AgentState) -> Literal["compose_tool_answer", "tool_fallback"]:
     result = state.get("tool_result") or {}
     return "tool_fallback" if result.get("cause") is not None else "compose_tool_answer"
+
+
+def route_after_tool_answer(state: AgentState) -> Literal["retrieve", "__end__"]:
+    """Tras la parte de la tool: el RAG si la decisión también pide conocimiento; si no, fin."""
+    return "retrieve" if "knowledge" in _sources(state) else "__end__"
+
+
+def route_after_knowledge_answer(state: AgentState) -> Literal["combine_answers", "__end__"]:
+    """Tras la parte del RAG: unir con la de la tool si la hubo; si no, fin (la Parte 1)."""
+    return "combine_answers" if state.get("tool_answer") is not None else "__end__"

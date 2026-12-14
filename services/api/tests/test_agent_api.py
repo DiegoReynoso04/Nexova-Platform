@@ -54,6 +54,11 @@ class FakeRag:
         return ANSWER
 
 
+def knowledge_route(question: str) -> str:
+    """Doble del modelo del enrutador (Parte 2): siempre la base de conocimiento."""
+    return '{"sources": ["knowledge"], "incidents": null, "inventory": null, "knowledge_question": null}'
+
+
 class AgentCase(unittest.TestCase):
     def setUp(self) -> None:
         self.client = make_client()
@@ -62,7 +67,7 @@ class AgentCase(unittest.TestCase):
         self.addCleanup(traces.cleanup)
         self.traces = Path(traces.name)
         self.rag = FakeRag()
-        self.runner = build_runner(self.traces, load_rag=lambda: self.rag,
+        self.runner = build_runner(self.traces, load_rag=lambda: self.rag, route_model=knowledge_route,
                                    settings=lambda: {"generation_model": "modelo-ficticio", "min_score": 0.25, "top_k": 5})
         self.client.app.state.agent_runner = self.runner  # type: ignore[attr-defined]
 
@@ -88,7 +93,7 @@ class AnswerTests(AgentCase):
     def test_the_run_leaves_its_trace_and_no_checkpoint(self) -> None:
         run_id = self.ask({"question": "  ¿Cuánto cuesta?  "}).json()["run_id"]
         trace = self.trace(run_id)
-        self.assertEqual(trace["path"], ["receive_question", "retrieve", "generate"])
+        self.assertEqual(trace["path"], ["receive_question", "route_question", "retrieve", "generate"])
         self.assertEqual(trace["question"], "¿Cuánto cuesta?")
         self.assertEqual(trace["answer"], ANSWER)
         saver = self.runner.graph.checkpointer

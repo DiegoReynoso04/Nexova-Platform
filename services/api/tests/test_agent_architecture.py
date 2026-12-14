@@ -6,6 +6,8 @@
   `langchain-openai` ni un checkpointer persistente como dependencias directas.
 - `services/agent` no importa FastAPI ni `app`, no habla con `openai`/`qdrant_client` por su
   cuenta, importa `knowledge_rag` solo dentro de funciones y nunca llama a `query()`.
+- Parte 2: `knowledge_index` (el cliente LLM del RAG) solo lo importa el enrutador, dentro de una
+  función (`agent/router.py`), y las tools son de solo lectura (`ReadOnlyToolsTests`).
 - En `app/`, solo `app/modules/agent/` importa `agent`, y nadie importa `langgraph` ni `langchain*`.
 - Ni Compose ni `.env.example` activan LangSmith.
 
@@ -25,6 +27,9 @@ COMPOSE = (REPO_ROOT / "docker-compose.yml").read_text(encoding="utf-8")
 ENV_EXAMPLE = (REPO_ROOT / ".env.example").read_text(encoding="utf-8")
 # Lo que nunca importa el agente: el servidor web, la app, y los SDK que ya envuelve knowledge_rag.
 FORBIDDEN_IN_AGENT = {"fastapi", "starlette", "uvicorn", "app", "openai", "qdrant_client", "knowledge_index"}
+# La única excepción (Parte 2, decisión G): el enrutador usa el cliente LLM de `knowledge_index`,
+# importado dentro de una función de este archivo.
+ROUTER = AGENT_DIR / "router.py"
 # Dependencias que no están autorizadas como directas (la primera llega como transitiva).
 UNAUTHORISED_DIRECT = ("langsmith", "langchain", "langchain-openai", "langchain-community", "langgraph-checkpoint-sqlite",
                        "langgraph-checkpoint-postgres")
@@ -125,8 +130,15 @@ class AgentImportTests(unittest.TestCase):
     def test_no_forbidden_import(self) -> None:
         for path in agent_sources():
             for module in imported_modules(parse(path)):
+                if path == ROUTER and module == "knowledge_index":
+                    continue
                 with self.subTest(file=path.name, module=module):
                     self.assertNotIn(module.split(".")[0], FORBIDDEN_IN_AGENT)
+
+    def test_only_the_router_imports_knowledge_index_and_only_inside_a_function(self) -> None:
+        importers = [path.name for path in agent_sources() if "knowledge_index" in imported_modules(parse(path))]
+        self.assertEqual(importers, ["router.py"])
+        self.assertNotIn("knowledge_index", top_level_imports(parse(ROUTER)))
 
     def test_knowledge_rag_is_only_imported_inside_functions(self) -> None:
         """Compilar el grafo no debe leer la configuración del RAG (decisión E)."""

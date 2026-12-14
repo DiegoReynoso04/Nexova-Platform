@@ -1,12 +1,19 @@
 """El grafo del agente: nodos, aristas condicionales y compilación explícita.
 
-    START → receive_question ─┬─(pregunta válida)─→ retrieve ─┬─(hay chunks)─→ generate ───→ END
-                              │                               └─(0 chunks)──→ no_information → END
-                              └─(vacía o larga)──→ invalid_question → END
+    START → receive_question ─┬─(vacía o larga)──→ invalid_question → END
+                              └─(válida)─→ route_question ─┬─(incidents)─→ lookup_incidents ─┐
+                                                           ├─(inventory)─→ lookup_inventory ─┤
+                                                           └─(knowledge)─→ retrieve          │
+        ┌──────────────────────────────────────────────────────────────────────────────────┘
+        └─(salida)─→ compose_tool_answer ─┬─(también knowledge)─→ retrieve
+          (fallo) ─→ tool_fallback ───────┴─(solo la tool)──────→ END
+    retrieve ─┬─(hay chunks)─→ generate ───────┬─(antes respondió una tool)─→ combine_answers → END
+              └─(0 chunks)──→ no_information ──┴─(solo conocimiento)───────→ END
 
 `build_graph()` devuelve el `StateGraph` sin compilar; `compile_graph()` lo valida y lo compila con
-el checkpointer que se le pase. La API compila una vez al arrancar (`create_app`). Compilar no
-importa `knowledge_rag`: la API arranca sin la configuración del RAG.
+el checkpointer que se le pase. La API compila una vez al arrancar (`create_app`), con los lectores
+del gestor de incidencias y del inventario. Compilar no importa `knowledge_rag` ni `knowledge_index`:
+la API arranca sin la configuración del RAG. Diagrama generado: `docs/agent/agent-design.md`.
 """
 
 from collections.abc import Callable
@@ -17,15 +24,25 @@ from langgraph.checkpoint.base import BaseCheckpointSaver
 from langgraph.graph import END, START, StateGraph
 from langgraph.graph.state import CompiledStateGraph
 
-from agent import nodes
+from agent import nodes, router
 from agent.state import AgentState
+from agent.tools import TOOL_TIMEOUT_SECONDS, IncidentReader, InventoryReader
 
 RECEIVE_QUESTION = "receive_question"
+ROUTE_QUESTION = "route_question"
+LOOKUP_INCIDENTS = "lookup_incidents"
+LOOKUP_INVENTORY = "lookup_inventory"
+COMPOSE_TOOL_ANSWER = "compose_tool_answer"
+TOOL_FALLBACK = "tool_fallback"
 RETRIEVE = "retrieve"
 GENERATE = "generate"
 NO_INFORMATION = "no_information"
+COMBINE_ANSWERS = "combine_answers"
 INVALID_QUESTION = "invalid_question"
-NODE_NAMES = (RECEIVE_QUESTION, RETRIEVE, GENERATE, NO_INFORMATION, INVALID_QUESTION)
+NODE_NAMES = (RECEIVE_QUESTION, ROUTE_QUESTION, LOOKUP_INCIDENTS, LOOKUP_INVENTORY, COMPOSE_TOOL_ANSWER, TOOL_FALLBACK,
+              RETRIEVE, GENERATE, NO_INFORMATION, COMBINE_ANSWERS, INVALID_QUESTION)
+# Los nodos que leen de un servicio con una tool, y la fuente de cada uno (el trace los usa).
+TOOL_NODES = {LOOKUP_INCIDENTS: "incidents", LOOKUP_INVENTORY: "inventory"}
 
 Node = Callable[..., dict]
 # Envuelve cada nodo antes de añadirlo (el trace de `agent.tracing`); por defecto, sin envoltorio.
@@ -41,24 +58,49 @@ def _unwrapped(name: str, node: Node) -> Node:
     return node
 
 
-def build_graph(load_rag: nodes.RagLoader = nodes.load_knowledge_rag, *, wrap: NodeWrapper = _unwrapped) -> StateGraph:
-    """El grafo sin compilar. `load_rag` da los pasos del RAG (los tests pasan un doble)."""
+def build_graph(load_rag: nodes.RagLoader = nodes.load_knowledge_rag, *,
+                route_model: router.RouteModel = router.llm_route_model,
+                incidents: IncidentReader | None = None, inventory: InventoryReader | None = None,
+                tool_timeout: float = TOOL_TIMEOUT_SECONDS, router_timeout: float = router.ROUTER_TIMEOUT_SECONDS,
+                wrap: NodeWrapper = _unwrapped) -> StateGraph:
+    """El grafo sin compilar. Los tests pasan dobles del RAG, del enrutador y de los lectores.
+
+    Sin lector, la tool responde `unavailable` (p. ej. `python -m agent.cli run`, fuera de la API)."""
     graph = StateGraph(AgentState)
     graph.add_node(RECEIVE_QUESTION, wrap(RECEIVE_QUESTION, nodes.receive_question))
+    graph.add_node(ROUTE_QUESTION, wrap(ROUTE_QUESTION, nodes.make_route_question(route_model, timeout=router_timeout)))
+    graph.add_node(LOOKUP_INCIDENTS, wrap(LOOKUP_INCIDENTS, nodes.make_lookup_incidents(incidents, timeout=tool_timeout)))
+    graph.add_node(LOOKUP_INVENTORY, wrap(LOOKUP_INVENTORY, nodes.make_lookup_inventory(inventory, timeout=tool_timeout)))
+    graph.add_node(COMPOSE_TOOL_ANSWER, wrap(COMPOSE_TOOL_ANSWER, nodes.compose_tool_answer))
+    graph.add_node(TOOL_FALLBACK, wrap(TOOL_FALLBACK, nodes.tool_fallback))
     graph.add_node(RETRIEVE, wrap(RETRIEVE, nodes.make_retrieve(load_rag)))
     graph.add_node(GENERATE, wrap(GENERATE, nodes.make_generate(load_rag)))
     graph.add_node(NO_INFORMATION, wrap(NO_INFORMATION, nodes.no_information))
+    graph.add_node(COMBINE_ANSWERS, wrap(COMBINE_ANSWERS, nodes.combine_answers))
     graph.add_node(INVALID_QUESTION, wrap(INVALID_QUESTION, nodes.invalid_question))
 
     graph.add_edge(START, RECEIVE_QUESTION)
     graph.add_conditional_edges(
-        RECEIVE_QUESTION, nodes.route_after_question, {RETRIEVE: RETRIEVE, INVALID_QUESTION: INVALID_QUESTION}
+        RECEIVE_QUESTION, nodes.route_after_question, {ROUTE_QUESTION: ROUTE_QUESTION, INVALID_QUESTION: INVALID_QUESTION}
     )
+    graph.add_conditional_edges(
+        ROUTE_QUESTION, nodes.route_after_routing,
+        {LOOKUP_INCIDENTS: LOOKUP_INCIDENTS, LOOKUP_INVENTORY: LOOKUP_INVENTORY, RETRIEVE: RETRIEVE},
+    )
+    for lookup in (LOOKUP_INCIDENTS, LOOKUP_INVENTORY):
+        graph.add_conditional_edges(
+            lookup, nodes.route_after_lookup, {COMPOSE_TOOL_ANSWER: COMPOSE_TOOL_ANSWER, TOOL_FALLBACK: TOOL_FALLBACK}
+        )
+    for tool_answer in (COMPOSE_TOOL_ANSWER, TOOL_FALLBACK):
+        graph.add_conditional_edges(tool_answer, nodes.route_after_tool_answer, {RETRIEVE: RETRIEVE, END: END})
     graph.add_conditional_edges(
         RETRIEVE, nodes.route_after_retrieve, {GENERATE: GENERATE, NO_INFORMATION: NO_INFORMATION}
     )
-    graph.add_edge(GENERATE, END)
-    graph.add_edge(NO_INFORMATION, END)
+    for knowledge_answer in (GENERATE, NO_INFORMATION):
+        graph.add_conditional_edges(
+            knowledge_answer, nodes.route_after_knowledge_answer, {COMBINE_ANSWERS: COMBINE_ANSWERS, END: END}
+        )
+    graph.add_edge(COMBINE_ANSWERS, END)
     graph.add_edge(INVALID_QUESTION, END)
     return graph
 
