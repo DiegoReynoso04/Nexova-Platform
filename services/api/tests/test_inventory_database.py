@@ -350,10 +350,14 @@ class NoGlobalSessionTests(unittest.TestCase):
         # get_db (una sesión por petición), el seed (una sesión por ejecución del
         # comando) y la oficina del activo de `direct_stock_edit_rejected` (P7):
         # el 405 llega antes de las dependencias, así que no hay `get_db`. Por lo
-        # mismo, el guardado de ese evento (D8) abre la suya.
+        # mismo, el guardado de ese evento (D8) abre la suya. Y el lector del
+        # agente (Hito 8, Parte 2): la tool de inventario corre dentro de
+        # `POST /agent/query`, que no pide `get_db`; su sesión es de solo
+        # lectura y siempre se deshace (`read_only_session`).
         self.assertEqual(
             owners,
             [
+                "modules/agent/readers.py:read_only_session",
                 "modules/inventory/database.py:get_db",
                 "modules/inventory/seed.py:_seed_database",
                 "modules/telemetry/collector.py:store_api_event",

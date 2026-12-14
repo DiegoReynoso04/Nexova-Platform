@@ -80,3 +80,4 @@ El agente corre dentro de la API (`app.state.agent_runner`). Llamar a `GET /api/
 ## 7. Registro de cambios de este análisis
 
 - 2026-12-14, Fase 0: primera versión.
+- 2026-12-14, Fase 1: `call_with_timeout` usa un hilo daemon y `threading.Event.wait(3)` en lugar de `ThreadPoolExecutor.result(timeout=3)`: el mismo límite real, pero los hilos de un executor se esperan al salir, así que una lectura colgada bloquearía la parada de la API. `services/api/tests/test_inventory_database.py` añade `modules/agent/readers.py:read_only_session` a los sitios que abren una sesión del inventario (la petición del agente no pasa por `get_db`). La sesión de solo lectura se comprueba contra un PostgreSQL 17 real (un contenedor efímero local, nunca la demo) con `AGENT_READERS_TEST_DATABASE_URL`.

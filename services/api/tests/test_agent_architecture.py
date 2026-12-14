@@ -155,6 +155,61 @@ class ApiImportTests(unittest.TestCase):
                         self.assertTrue(relative.startswith("modules/agent/"), relative)
 
 
+READERS = APP_DIR / "modules" / "agent" / "readers.py"
+# El código que toca los lectores (Parte 2): las tools, los nodos y los adaptadores de la API.
+TOOL_CODE = (AGENT_DIR / "tools.py", AGENT_DIR / "nodes.py", READERS)
+# Las escrituras del repositorio de incidencias, del servicio de inventario, de TinyDB y de una sesión
+# SQLAlchemy. Cualquier `add_*` también (`add_inbound_order`, `add_outbound_order`, `add_all`).
+WRITE_METHODS = {
+    "create", "change_status", "seed",
+    "create_asset", "create_inbound_order", "create_outbound_order",
+    "insert", "insert_multiple", "update", "upsert", "remove", "truncate", "drop_table", "drop_tables",
+    "add", "commit", "flush", "merge", "delete", "bulk_save_objects", "write",
+}
+# Lo único que los adaptadores llaman de cada servicio.
+REPOSITORY_READS = {"get", "find"}
+SERVICE_READS = {"get_asset", "list_assets"}
+READ_ONLY_SQL = re.compile(r"^(SET TRANSACTION READ ONLY|SET LOCAL statement_timeout = \{STATEMENT_TIMEOUT_MS\}|PRAGMA query_only = (ON|OFF))$")
+
+
+def called_attributes(tree: ast.AST) -> list[tuple[str, str]]:
+    """(objeto, método) de cada llamada `objeto.método(...)`; el objeto, como texto."""
+    return [(ast.unparse(node.func.value), node.func.attr) for node in ast.walk(tree)
+            if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute)]
+
+
+class ReadOnlyToolsTests(unittest.TestCase):
+    """Las tools son de solo lectura: ningún método de escritura en su código ni en sus adaptadores."""
+
+    def test_the_tools_and_their_readers_never_call_a_write_method(self) -> None:
+        for path in TOOL_CODE:
+            for owner, method in called_attributes(parse(path)):
+                with self.subTest(file=path.name, call=f"{owner}.{method}"):
+                    self.assertNotIn(method, WRITE_METHODS)
+                    self.assertFalse(method.startswith("add_"), method)
+
+    def test_the_readers_only_call_the_read_methods_of_the_repository_and_the_service(self) -> None:
+        calls = called_attributes(parse(READERS))
+        self.assertEqual({method for owner, method in calls if owner == "self._repository"}, REPOSITORY_READS)
+        self.assertEqual({method for owner, method in calls if owner == "inventory_service"}, SERVICE_READS)
+
+    def test_the_readers_only_run_read_only_sql_and_always_roll_back(self) -> None:
+        tree = parse(READERS)
+        statements = [ast.unparse(node.args[0]).strip("'\"f") for node in ast.walk(tree)
+                      if isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id == "text"]
+        self.assertTrue(statements)
+        for statement in statements:
+            with self.subTest(sql=statement):
+                self.assertRegex(statement, READ_ONLY_SQL)
+        self.assertIn("rollback", {method for _, method in called_attributes(tree)})
+
+    def test_the_readers_keep_their_service_private(self) -> None:
+        slots = [name for node in ast.walk(parse(READERS))
+                 if isinstance(node, ast.Assign) and isinstance(node.targets[0], ast.Name) and node.targets[0].id == "__slots__"
+                 for name in ast.literal_eval(node.value)]
+        self.assertEqual(sorted(slots), ["_engine", "_repository"])
+
+
 class LangSmithIsNeverSwitchedOnTests(unittest.TestCase):
     def test_compose_and_env_example_do_not_set_langsmith_variables(self) -> None:
         for name, text in (("docker-compose.yml", COMPOSE), (".env.example", ENV_EXAMPLE)):

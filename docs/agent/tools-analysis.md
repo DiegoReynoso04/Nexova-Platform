@@ -80,3 +80,4 @@ The agent runs inside the API (`app.state.agent_runner`). Calling `GET /api/inci
 ## 7. Change log of this analysis
 
 - 2026-12-14, Phase 0: first version.
+- 2026-12-14, Phase 1: `call_with_timeout` uses a daemon thread and `threading.Event.wait(3)` instead of `ThreadPoolExecutor.result(timeout=3)`: same real limit, but an executor's threads are joined at exit, so a hung read would block the API shutdown. `services/api/tests/test_inventory_database.py` now lists `modules/agent/readers.py:read_only_session` among the places that open an inventory session (the agent's request does not go through `get_db`). The read-only session is verified against a real PostgreSQL 17 (a local ephemeral container, never the demo) with `AGENT_READERS_TEST_DATABASE_URL`.
