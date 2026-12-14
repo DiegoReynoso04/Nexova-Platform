@@ -20,6 +20,7 @@ import threading
 import time
 import uuid
 from collections.abc import Iterator
+from typing import NotRequired, TypedDict
 from pathlib import Path
 
 import pytest
@@ -37,7 +38,7 @@ from agent.graph import (
     compile_graph,
 )
 from agent.runner import AgentRunner, build_runner, run_id_of
-from agent.state import NO_INFORMATION_ANSWER, QUESTION_MAX_LENGTH
+from agent.state import NO_INFORMATION_ANSWER, QUESTION_MAX_LENGTH, AgentState
 from agent.tracing import TraceStore, trace_node
 from langgraph.checkpoint.memory import InMemorySaver
 from langgraph.graph import END, START, StateGraph
@@ -191,7 +192,7 @@ def test_the_compiled_graph_has_these_nodes_and_these_edges() -> None:
 
 
 def _small_graph() -> StateGraph:
-    graph = StateGraph(dict)
+    graph = StateGraph(AgentState)
     graph.add_node("a", lambda state: {})
     graph.add_edge(START, "a")
     return graph
@@ -219,6 +220,56 @@ def test_an_unconnected_node_fails_to_compile() -> None:
     graph.compile()  # langgraph solo: compila
     with pytest.raises(GraphStructureError, match="lonely"):
         compile_graph(graph)
+
+
+class _StateWithoutChunks(TypedDict):
+    run_id: str
+    question: str
+    answer: NotRequired[str | None]
+    outcome: NotRequired[str]
+    error: NotRequired[str]
+
+
+class _StateWithChunksAsText(TypedDict):
+    run_id: str
+    question: str
+    chunks: NotRequired[str]
+    answer: NotRequired[str | None]
+    outcome: NotRequired[str]
+    error: NotRequired[str]
+
+
+def _graph_over(schema: object) -> StateGraph:
+    graph = StateGraph(schema)
+    graph.add_node("a", lambda state: {})
+    graph.add_edge(START, "a")
+    graph.add_edge("a", END)
+    return graph
+
+
+@pytest.mark.parametrize("schema", [dict, int])
+def test_a_state_that_is_not_a_typeddict_fails_to_compile(schema: type) -> None:
+    """langgraph 1.3 compila un estado `dict` o `int` (un único canal `__root__`); `compile_graph` no."""
+    graph = _graph_over(schema)
+    graph.compile()  # langgraph solo: compila
+    with pytest.raises(GraphStructureError, match="no es un TypedDict"):
+        compile_graph(graph)
+
+
+def test_a_state_without_a_key_of_agent_state_fails_to_compile() -> None:
+    graph = _graph_over(_StateWithoutChunks)
+    graph.compile()  # langgraph solo: compila
+    with pytest.raises(GraphStructureError, match="falta 'chunks'"):
+        compile_graph(graph)
+
+
+def test_a_state_with_a_wrongly_typed_key_fails_to_compile() -> None:
+    with pytest.raises(GraphStructureError, match="'chunks' es"):
+        compile_graph(_graph_over(_StateWithChunksAsText))
+
+
+def test_the_agent_graph_state_is_agent_state() -> None:
+    assert build_graph(lambda: FakeRag()).state_schema is AgentState
 
 
 def _run_python(code: str, env: dict[str, str] | None = None) -> subprocess.CompletedProcess[str]:

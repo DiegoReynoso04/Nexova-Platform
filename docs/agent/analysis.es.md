@@ -9,7 +9,7 @@ Rama `feature/langgraph-agent-base`, creada desde `main` en `c2f5b6a` (el merge 
 | Fuente | Qué aporta |
 |---|---|
 | El encargo de la Parte 1 (master prompt del usuario, 2026-12-11) | Decisiones A–I, fases, dependencias autorizadas (solo `langgraph`), evals mínimos y formato del informe |
-| `contexts/hito8/langgraph-parte1-ticket.md` | **No existe en este checkout** (no hay carpeta `contexts/hito8/`). Ver §2 y la decisión D0 de §6 |
+| `contexts/hito8/langgraph-parte1-ticket.md` | No existía en el checkout durante las Fases 0–4 (D0, **resuelta el 2026-12-14**: el usuario lo guardó entonces; contraste en §7) |
 | [`docs/training-rag/milestone-7-rag-knowledge-base.md`](../training-rag/milestone-7-rag-knowledge-base.md) (BRIEFING) | Audiencia (SDRs y account managers de Marcos Ibáñez), voz de vendedor, la regla del 22 %, plazos como promedios, umbral y «sin información suficiente» |
 | [`docs/rag/rag-design.md`](../rag/rag-design.md), [`docs/rag/analysis.md`](../rag/analysis.md) | `retrieve()`/`generate_answer()`/`query()`, umbral 0.25, tiempos por llamada, cinco causas de 503, gpt-6-luna, §8 «cómo lo reutilizará el agente» |
 | `AGENTS.md`, `memory-bank/{projectbrief,techContext,progress}.md`, skill `memory-bank-sync`, `services/README.md` | Flujo antes de commit, convención de carpetas, validación por subproyecto |
@@ -22,7 +22,7 @@ Rama `feature/langgraph-agent-base`, creada desde `main` en `c2f5b6a` (el merge 
 
 | Afirmación | Estado | Evidencia |
 |---|---|---|
-| El ticket de la Parte 1 está en `contexts/hito8/` | **Falso en este checkout** | `ls contexts/` → `COMPANY-CHOICE.md CONTEXT.md dev-55 hito1 hito2 hito3 hito7 sales-forecasting`. Se trabaja con el master prompt como especificación (D0) |
+| El ticket de la Parte 1 está en `contexts/hito8/` | **Falso hasta el 2026-12-14** | `ls contexts/` → `COMPANY-CHOICE.md CONTEXT.md dev-55 hito1 hito2 hito3 hito7 sales-forecasting`. El master prompt fue la especificación (D0) hasta que el usuario guardó el ticket |
 | `retrieve()` devuelve dicts con el payload y `score`, de mayor a menor, y puede devolver 0 | **Comprobado** | `data/pipelines/knowledge_rag.py`, `retrieve()`: `[{**point.payload, "score": …}]`, filtrado por `min_score` y ordenado |
 | `generate_answer(question, context)` acepta el contexto vacío y **llama al modelo** igualmente | **Comprobado** | Docstring de `generate_answer()`; `format_context([])` devuelve `NO_CONTEXT`. El nodo `no_information` del agente no lo llama (C) |
 | `generate_answer()` solo necesita `source_document`, `section` y `text` de cada chunk | **Comprobado** | `citation()` lee `section` y `source_document`; `format_context()` lee `text` |
@@ -71,11 +71,11 @@ Resolución con `uv pip compile` (uv 0.12.21) de `langgraph` solo con wheels (`-
 - **La pregunta va en el trace** (lo piden los evals). Puede contener el nombre de un prospecto. Mitigación: carpeta ignorada por git, tope de 500 archivos y nunca chunks ni secretos.
 - **Peso de la imagen:** `langgraph` y `langchain-core` añaden dependencias a la API; se mide en la Fase 1.
 - **`langsmith` instalado:** mitigado con las banderas forzadas y el test (§3).
-- **Ticket ausente:** si el ticket real pide algo que el master prompt no recoge, no está cubierto. Se dice en el informe final.
+- **Ticket ausente (resuelto el 2026-12-14):** el ticket pedía una cosa que el master prompt no detallaba (un estado mal tipado debe fallar al compilar); se añadió (§7).
 
 ## 6. Decisiones tomadas sin consultar
 
-- **D0.** Sin el ticket en el checkout, la especificación es el master prompt. La tabla de criterios del informe final se construye con sus requisitos (A–I y evals) y lo indica.
+- **D0 (resuelta el 2026-12-14).** Sin el ticket en el checkout, la especificación fue el master prompt. El usuario guardó el ticket el 2026-12-14; se contrastó con las Fases 0–4 (§7) y la tabla de criterios del informe final sigue su «Qué Vamos a Evaluar».
 - **D1.** `outcome` en el estado en lugar de `route` (B).
 - **D2.** `knowledge_rag` se carga de forma diferida a través de un proveedor inyectable (`RagSteps`), que los tests sustituyen sin red.
 - **D3.** Fixture de fallo con Qdrant inalcanzable real, en lugar de un doble.
@@ -100,3 +100,12 @@ Resolución con `uv pip compile` (uv 0.12.21) de `langgraph` solo con wheels (`-
   - **Respuesta defensiva:** si el runner devolviera `invalid_question` (inalcanzable por HTTP, porque Pydantic valida antes), la ruta responde 422 con el texto del nodo, nunca un 200 sin respuesta.
   - **`test_serialization.py`** cuenta los endpoints auditados: pasa de 39 a 40 con `POST /agent/query`, como pasó de 38 a 39 con `/knowledge/query`. No es un test del RAG ni de `/knowledge/query`, cuyas aserciones no cambian.
   - **Docker, con el gateway todavía caído (19:47 UTC):** 401 sin token, 422 con body vacío, pregunta en blanco, 501 caracteres y campo extra; una consulta real dio 503 `knowledge_timeout` en 6,10 s con `Cache-Control: no-store`, la línea `knowledge query failed: reason=timeout error=APITimeoutError` y su trace de fallo. El 200 real y el 503 con `qdrant` parado quedan pendientes del proveedor (con el gateway caído, `retrieve()` falla en el embedding antes de llegar a Qdrant).
+- **Fases 5 y 6 (2026-12-11), paradas por el proveedor:**
+  - **Escrito, sin commitear:** los casos de eval (`data/eval/agent/questions.json`), el script de grabación (`scripts/record_agent_traces.py`), los evals (`tests/pipelines/test_agent_evals.py`) y la documentación de la Fase 6. La Fase 6 no se commitea antes que la 5 porque nombra fixtures que aún no existen.
+  - **Punto de bloqueo:** `https://llm.4geeks.ai` no respondió de las 19:35 a las 20:28 UTC (comprobado cada 45 s durante 30 minutos; la DNS resuelve y PyPI responde). Sin él no se puede grabar ningún trace real, así que los evals no se han ejecutado. El master prompt (§6) pide parar cuando el proveedor no responde de forma persistente; los pasos exactos para retomar están en `memory-bank/progress.md`.
+- **Contraste con el ticket (2026-12-14):** el usuario guardó `contexts/hito8/langgraph-parte1-ticket.md`. Requisito a requisito, frente a las Fases 0–4:
+  - **Estado mínimo, nodos de responsabilidad única, aristas condicionales, pregunta vacía → END, sin contexto → respuesta honesta, `retrieve()` y `generate_answer(question, context)` en nodos separados, sin `query()`, reutilización de `data/pipelines`, checkpointing, trace consultable, endpoint sin lógica de negocio y errores claros:** ya cubiertos, como pedía el master prompt.
+  - **No cubierto: un estado mal tipado debe fallar al compilar** («nodo sin conexión, estado mal tipado, etc.»). Medido en langgraph 1.3.2: un grafo cuyo estado es `int` o `dict`, o un TypedDict sin `chunks`, compila; solo falla una anotación con un nombre sin definir (`NameError`, al crear el `StateGraph`). **Corrección:** `compile_graph()` comprueba antes de compilar que el estado es un TypedDict con las mismas claves, tipos y claves obligatorias que `AgentState`, y si no lanza `GraphStructureError`. Cuatro tests nuevos en `test_agent_graph.py` (`dict` e `int`, una clave que falta, una clave mal tipada y que el grafo del agente usa `AgentState`); el grafo pequeño de los tests pasa de `StateGraph(dict)` a `StateGraph(AgentState)` para que cada test de grafo roto siga fallando por su propio motivo. De 30 a 35 tests.
+  - **Interpretado de otra forma, se mantiene:** el ticket pide checkpointing para que una corrida «pueda inspeccionarse o retomarse». El runner libera el hilo cuando el trace está guardado (decisión F del master prompt): una corrida terminada se inspecciona por su trace, no por el checkpointer, y no se retoma. El historial de cada transición se comprueba en los tests antes de liberar el hilo.
+  - **El eval de ejemplo del ticket** («el nodo retrieve debe ejecutarse antes que query») es el eval 1: `retrieve` antes que `generate`, una vez cada uno (el agente no tiene nodo `query`).
+  - **Entrega:** PR con la etiqueta `langgraph-agent-base`, export de un trace completo y la salida de los evals: en `contexts/hito8/pr-draft.md`. Abrirla es un paso del usuario (sin push ni PR en este trabajo).
