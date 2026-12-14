@@ -41,3 +41,27 @@ Si en la terminal hay `LLM_*`, `EMBEDDING_MODEL`, `GENERATION_MODEL`, `RAG_TOP_K
 - `behaviour`: tras cambiar el prompt, la temperatura o `GENERATION_MODEL`.
 
 Los tests del script (sin red) están en `tests/pipelines/test_rag.py`. Uno de ellos comprueba que el umbral por defecto sigue entre los grupos que registra `recall_report.json`.
+
+## Agente LangGraph (Hito 8, Parte 1)
+
+Evals del agente (`services/agent/`) contra **traces reales grabados**, no en vivo: el orden del grafo, sus caminos, su trace y el grounding a través de él. Diseño en [`docs/agent/agent-design.es.md`](../../docs/agent/agent-design.es.md) §7.
+
+| Archivo | Qué es |
+|---|---|
+| `agent/questions.json` | 6 casos: `id`, `question`, `expected_path` (los nodos en orden) y `why`. El caso de fallo añade `qdrant_url` (un puerto cerrado, para que `retrieve` falle de verdad) |
+| `agent/traces/<id>.json` | El trace real de cada caso, tal como lo guardó el agente, más `case_id`. Sin texto de chunks, URLs ni claves (el script de grabación se niega a escribirlos) |
+
+**Grabar** (desde `services/api`, con Qdrant indexado y el gateway respondiendo; no imprime el `.env`):
+
+```powershell
+$env:QDRANT_URL = "http://127.0.0.1:6333"
+uv run --no-sync --env-file ../../.env python ../../scripts/record_agent_traces.py
+```
+
+Regrabar tras cambiar el prompt, el umbral, el corpus, el modelo de generación o el grafo, y leer las respuestas nuevas antes de comitearlas.
+
+**Evaluar** (desde la raíz, sin red, Qdrant ni LLM):
+
+```powershell
+services\api\.venv\Scripts\python -m pytest tests/pipelines/test_agent_evals.py -W error
+```

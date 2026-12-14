@@ -1,0 +1,55 @@
+{
+  "case_id": "out_of_domain_weather",
+  "trace_version": 1,
+  "run_id": "8afda882-eda3-4c5d-8ca4-ef314508cfeb",
+  "created_at": "2026-12-14T18:11:00.997+00:00",
+  "question": "¿Qué tiempo hará mañana en Valencia?",
+  "question_length": 36,
+  "generation_model": "madrid-spain/openrouter/openai/gpt-6-luna",
+  "min_score": 0.25,
+  "top_k": 5,
+  "outcome": "no_information",
+  "answer": "La base de conocimiento no tiene información suficiente para responder a esta pregunta.\n\nFuentes: ninguna",
+  "error": null,
+  "duration_ms": 281.0,
+  "path": [
+    "receive_question",
+    "retrieve",
+    "no_information"
+  ],
+  "nodes": [
+    {
+      "node": "receive_question",
+      "started_at": "2026-12-14T18:11:00.999+00:00",
+      "duration_ms": 0.0,
+      "route": "retrieve",
+      "result": {
+        "question_length": 36
+      },
+      "error": null
+    },
+    {
+      "node": "retrieve",
+      "started_at": "2026-12-14T18:11:01.000+00:00",
+      "duration_ms": 277.2,
+      "route": "no_information",
+      "result": {
+        "chunks": 0,
+        "sources": []
+      },
+      "error": null
+    },
+    {
+      "node": "no_information",
+      "started_at": "2026-12-14T18:11:01.277+00:00",
+      "duration_ms": 0.0,
+      "route": "__end__",
+      "result": {
+        "answer_length": 105,
+        "answer": "La base de conocimiento no tiene información suficiente para responder a esta pregunta.\n\nFuentes: ninguna",
+        "outcome": "no_information"
+      },
+      "error": null
+    }
+  ]
+}

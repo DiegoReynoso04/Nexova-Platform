@@ -1,0 +1,45 @@
+{
+  "case_id": "empty_question",
+  "trace_version": 1,
+  "run_id": "9d446331-2854-469e-aa60-04009a7f9980",
+  "created_at": "2026-12-14T18:11:03.284+00:00",
+  "question": "",
+  "question_length": 0,
+  "generation_model": "madrid-spain/openrouter/openai/gpt-6-luna",
+  "min_score": 0.25,
+  "top_k": 5,
+  "outcome": "invalid_question",
+  "answer": null,
+  "error": null,
+  "duration_ms": 3.8,
+  "path": [
+    "receive_question",
+    "invalid_question"
+  ],
+  "nodes": [
+    {
+      "node": "receive_question",
+      "started_at": "2026-12-14T18:11:03.286+00:00",
+      "duration_ms": 0.0,
+      "route": "invalid_question",
+      "result": {
+        "question_length": 0,
+        "error": "question_empty"
+      },
+      "error": null
+    },
+    {
+      "node": "invalid_question",
+      "started_at": "2026-12-14T18:11:03.287+00:00",
+      "duration_ms": 0.0,
+      "route": "__end__",
+      "result": {
+        "answer_length": 0,
+        "answer": null,
+        "outcome": "invalid_question",
+        "error": "question_empty"
+      },
+      "error": null
+    }
+  ]
+}

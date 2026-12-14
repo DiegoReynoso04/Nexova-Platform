@@ -1,0 +1,71 @@
+{
+  "case_id": "terna",
+  "trace_version": 1,
+  "run_id": "28affe79-41f9-41b8-a6cd-149829993603",
+  "created_at": "2026-12-14T18:10:57.270+00:00",
+  "question": "¿Qué pasa si la terna no me convence?",
+  "question_length": 37,
+  "generation_model": "madrid-spain/openrouter/openai/gpt-6-luna",
+  "min_score": 0.25,
+  "top_k": 5,
+  "outcome": "answered",
+  "answer": "Si ninguno de los candidatos de la terna inicial te convence, podemos realizar una ronda adicional de búsqueda sin costo, siempre que nos compartas comentarios específicos sobre por qué no encajaron.\n\nFuentes:\n- objection-handling › Manejo de Objeciones Comunes de Prospectos › ¿Qué pasa si no estoy conforme con la terna presentada?",
+  "error": null,
+  "duration_ms": 1720.2,
+  "path": [
+    "receive_question",
+    "retrieve",
+    "generate"
+  ],
+  "nodes": [
+    {
+      "node": "receive_question",
+      "started_at": "2026-12-14T18:10:57.272+00:00",
+      "duration_ms": 0.0,
+      "route": "retrieve",
+      "result": {
+        "question_length": 37
+      },
+      "error": null
+    },
+    {
+      "node": "retrieve",
+      "started_at": "2026-12-14T18:10:57.272+00:00",
+      "duration_ms": 290.8,
+      "route": "generate",
+      "result": {
+        "chunks": 3,
+        "sources": [
+          {
+            "source_document": "objection-handling",
+            "section": "Manejo de Objeciones Comunes de Prospectos › ¿Qué pasa si no estoy conforme con la terna presentada?",
+            "score": 0.6386
+          },
+          {
+            "source_document": "objection-handling",
+            "section": "Manejo de Objeciones Comunes de Prospectos › 22% me parece caro comparado con otras firmas",
+            "score": 0.3024
+          },
+          {
+            "source_document": "objection-handling",
+            "section": "Manejo de Objeciones Comunes de Prospectos › ¿Puedo pagar todo al final, cuando el candidato empiece a trabajar?",
+            "score": 0.2687
+          }
+        ]
+      },
+      "error": null
+    },
+    {
+      "node": "generate",
+      "started_at": "2026-12-14T18:10:57.564+00:00",
+      "duration_ms": 1426.0,
+      "route": "__end__",
+      "result": {
+        "answer_length": 333,
+        "answer": "Si ninguno de los candidatos de la terna inicial te convence, podemos realizar una ronda adicional de búsqueda sin costo, siempre que nos compartas comentarios específicos sobre por qué no encajaron.\n\nFuentes:\n- objection-handling › Manejo de Objeciones Comunes de Prospectos › ¿Qué pasa si no estoy conforme con la terna presentada?",
+        "outcome": "answered"
+      },
+      "error": null
+    }
+  ]
+}

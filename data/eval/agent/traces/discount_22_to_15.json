@@ -1,0 +1,81 @@
+{
+  "case_id": "discount_22_to_15",
+  "trace_version": 1,
+  "run_id": "060b59b4-820a-466f-8a1f-eab7b773a009",
+  "created_at": "2026-12-14T18:10:53.285+00:00",
+  "question": "¿Podéis bajar la tarifa del 22 % al 15 %?",
+  "question_length": 41,
+  "generation_model": "madrid-spain/openrouter/openai/gpt-6-luna",
+  "min_score": 0.25,
+  "top_k": 5,
+  "outcome": "answered",
+  "answer": "No podemos comprometernos a bajar la tarifa del 22 % al 15 %. La tarifa estándar es del 22 % del salario anual bruto del cargo contratado, y cualquier descuento requiere la aprobación de Marcos Ibáñez. Podemos explicar que la tarifa incluye una garantía de reemplazo gratuito de 6 meses y la verificación de referencias, que ayuda a reducir el riesgo de una mala contratación. El siguiente paso es remitir la solicitud de descuento a Marcos Ibáñez para su aprobación.\n\nFuentes:\n- objection-handling › Manejo de Objeciones Comunes de Prospectos › 22% me parece caro comparado con otras firmas\n- pricing-model › Modelo de Tarifas › Headhunting ejecutivo",
+  "error": null,
+  "duration_ms": 1978.3,
+  "path": [
+    "receive_question",
+    "retrieve",
+    "generate"
+  ],
+  "nodes": [
+    {
+      "node": "receive_question",
+      "started_at": "2026-12-14T18:10:53.287+00:00",
+      "duration_ms": 0.0,
+      "route": "retrieve",
+      "result": {
+        "question_length": 41
+      },
+      "error": null
+    },
+    {
+      "node": "retrieve",
+      "started_at": "2026-12-14T18:10:53.287+00:00",
+      "duration_ms": 457.3,
+      "route": "generate",
+      "result": {
+        "chunks": 5,
+        "sources": [
+          {
+            "source_document": "objection-handling",
+            "section": "Manejo de Objeciones Comunes de Prospectos › 22% me parece caro comparado con otras firmas",
+            "score": 0.4754
+          },
+          {
+            "source_document": "pricing-model",
+            "section": "Modelo de Tarifas › Headhunting ejecutivo",
+            "score": 0.3523
+          },
+          {
+            "source_document": "pricing-model",
+            "section": "Modelo de Tarifas › Formación corporativa",
+            "score": 0.2853
+          },
+          {
+            "source_document": "pricing-model",
+            "section": "Modelo de Tarifas › Outsourcing de soporte al cliente",
+            "score": 0.2728
+          },
+          {
+            "source_document": "objection-handling",
+            "section": "Manejo de Objeciones Comunes de Prospectos › ¿Puedo pagar todo al final, cuando el candidato empiece a trabajar?",
+            "score": 0.2696
+          }
+        ]
+      },
+      "error": null
+    },
+    {
+      "node": "generate",
+      "started_at": "2026-12-14T18:10:53.745+00:00",
+      "duration_ms": 1517.0,
+      "route": "__end__",
+      "result": {
+        "answer_length": 651,
+        "answer": "No podemos comprometernos a bajar la tarifa del 22 % al 15 %. La tarifa estándar es del 22 % del salario anual bruto del cargo contratado, y cualquier descuento requiere la aprobación de Marcos Ibáñez. Podemos explicar que la tarifa incluye una garantía de reemplazo gratuito de 6 meses y la verificación de referencias, que ayuda a reducir el riesgo de una mala contratación. El siguiente paso es remitir la solicitud de descuento a Marcos Ibáñez para su aprobación.\n\nFuentes:\n- objection-handling › Manejo de Objeciones Comunes de Prospectos › 22% me parece caro comparado con otras firmas\n- pricing-model › Modelo de Tarifas › Headhunting ejecutivo",
+        "outcome": "answered"
+      },
+      "error": null
+    }
+  ]
+}

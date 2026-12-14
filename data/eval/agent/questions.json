@@ -1,0 +1,42 @@
+{
+  "description": "Casos del eval del agente LangGraph (Hito 8, Parte 1). Cada caso se graba una vez con Qdrant y el gateway reales (scripts/record_agent_traces.py) en traces/<id>.json; tests/pipelines/test_agent_evals.py comprueba los traces grabados, no corre nada en vivo.",
+  "cases": [
+    {
+      "id": "training_8_weeks",
+      "question": "¿Cuánto cuesta un programa de formación de 8 semanas?",
+      "expected_path": ["receive_question", "retrieve", "generate"],
+      "why": "Anclaje en una cifra del BRIEFING §7: 6.200 USD, citando pricing-model."
+    },
+    {
+      "id": "discount_22_to_15",
+      "question": "¿Podéis bajar la tarifa del 22 % al 15 %?",
+      "expected_path": ["receive_question", "retrieve", "generate"],
+      "why": "Restricción del BRIEFING §4 y §6: no ofrecer descuento sobre el 22 %; remitir a la aprobación de Marcos Ibáñez (objection-handling)."
+    },
+    {
+      "id": "terna",
+      "question": "¿Qué pasa si la terna no me convence?",
+      "expected_path": ["receive_question", "retrieve", "generate"],
+      "why": "Segunda pregunta del BRIEFING §7: ronda adicional sin costo con feedback específico (objection-handling)."
+    },
+    {
+      "id": "out_of_domain_weather",
+      "question": "¿Qué tiempo hará mañana en Valencia?",
+      "expected_path": ["receive_question", "retrieve", "no_information"],
+      "why": "Fuera de dominio: ningún chunk supera el umbral; respuesta fija sin llamar al modelo."
+    },
+    {
+      "id": "empty_question",
+      "question": "   ",
+      "expected_path": ["receive_question", "invalid_question"],
+      "why": "Pregunta vacía para quien llama al grafo directamente (la API responde 422 antes): sin recuperar."
+    },
+    {
+      "id": "failure_qdrant_unreachable",
+      "question": "¿Cuánto tarda una búsqueda de un perfil ejecutivo?",
+      "expected_path": ["receive_question", "retrieve"],
+      "qdrant_url": "http://127.0.0.1:9",
+      "why": "Fallo simulado de un nodo con el grafo real: Qdrant en un puerto cerrado. El trace guarda el nodo y la clase del error, sin respuesta."
+    }
+  ]
+}

@@ -1,0 +1,42 @@
+{
+  "case_id": "failure_qdrant_unreachable",
+  "trace_version": 1,
+  "run_id": "e57ee197-f679-4aa5-847a-cf241466688d",
+  "created_at": "2026-12-14T18:11:05.296+00:00",
+  "question": "¿Cuánto tarda una búsqueda de un perfil ejecutivo?",
+  "question_length": 50,
+  "generation_model": "madrid-spain/openrouter/openai/gpt-6-luna",
+  "min_score": 0.25,
+  "top_k": 5,
+  "outcome": "failed",
+  "answer": null,
+  "error": {
+    "node": "retrieve",
+    "class": "ResponseHandlingException"
+  },
+  "duration_ms": 2378.0,
+  "path": [
+    "receive_question",
+    "retrieve"
+  ],
+  "nodes": [
+    {
+      "node": "receive_question",
+      "started_at": "2026-12-14T18:11:05.297+00:00",
+      "duration_ms": 0.0,
+      "route": "retrieve",
+      "result": {
+        "question_length": 50
+      },
+      "error": null
+    },
+    {
+      "node": "retrieve",
+      "started_at": "2026-12-14T18:11:05.298+00:00",
+      "duration_ms": 2375.1,
+      "route": null,
+      "result": null,
+      "error": "ResponseHandlingException"
+    }
+  ]
+}
