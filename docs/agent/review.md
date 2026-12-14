@@ -1,8 +1,8 @@
-# Review guide for the LangGraph agent (Milestone 8, Part 1)
+# Review guide for the LangGraph agent (Milestone 8, Parts 1 and 2)
 
 > _Versión en español: [review.es.md](./review.es.md)._
 
-A guide for a reviewer to check Part 1 step by step, with commands. Design in [`agent-design.md`](./agent-design.md); dated decisions in [`analysis.md`](./analysis.md) (§4 A–I and §7: what was done and measured in each phase); HTTP contract in [`services/api/SPECS.md`](../../services/api/SPECS.md) Part L.
+A guide for a reviewer to check Part 1 step by step, with commands; Part 2 (tools outside the RAG) in §9. Design in [`agent-design.md`](./agent-design.md); dated decisions in [`analysis.md`](./analysis.md) (§4 A–I and §7: what was done and measured in each phase); HTTP contract in [`services/api/SPECS.md`](../../services/api/SPECS.md) Part L.
 
 Commands are PowerShell on Windows, from the repository root unless stated otherwise. On Linux or macOS, `.venv/bin/python` instead of `.venv\Scripts\python`.
 
@@ -12,7 +12,7 @@ Commands are PowerShell on Windows, from the repository root unless stated other
 - **Root `.env`** with the RAG variables (Milestone 7; names in `.env.example`). The agent adds only `AGENT_TRACES_DIR`, optional (default `data/agent_traces` inside `services/api`, git-ignored). **Do not print the `.env`.**
 - **The `services/api` venv** (`services/api/README.md`): the only one with `langgraph`. Never `uv sync`.
 - **Nothing goes to third parties beyond the Milestone 7 gateway:** `langsmith` arrives with `langgraph` and is switched off (§2).
-- **The demo database is not touched:** the agent does not use PostgreSQL. Its checkpoints live in memory and its traces in a local folder.
+- **The demo database is not written:** in Part 1 the agent does not use PostgreSQL; since Part 2 its inventory tool **reads** it in a `READ ONLY` session (§9). Its checkpoints live in memory and its traces in a local folder.
 
 ## 1. Start-up and image
 
@@ -104,3 +104,54 @@ The table of each criterion with its evidence (`path:line`) is in the final repo
 - The traces of the review stay in `services/api/data/agent_traces/` (git-ignored). They can be deleted without affecting anything.
 - If a test user was created in `/docs`, it is in the local TinyDB, not in Supabase.
 - If `qdrant` was stopped, `docker compose start qdrant` and `docker compose ps`.
+
+## 9. Part 2: tools outside the RAG
+
+What Part 2 adds and how to check it. Design: [`agent-design.md`](./agent-design.md) §10; decisions: [`tools-analysis.md`](./tools-analysis.md); contract: SPECS Part L §67.
+
+**What it touches outside the agent (read-only):** the incident manager's TinyDB (`services/api/data/incidents.json`, through the API's own `IncidentRepository`) and the inventory's PostgreSQL (the demo, through the API's own engine, in a `READ ONLY` session that always rolls back). Nothing in Part 2 writes to either.
+
+### 9.1 Tests
+
+| What | Command | Expected |
+|---|---|---|
+| Graph, tools, router and evals (one step) | `services\api\.venv\Scripts\python -m pytest tests/pipelines/test_agent_graph.py tests/pipelines/test_agent_tools.py tests/pipelines/test_agent_evals.py -W error` | `193 passed` (41 + 93 + 59) |
+| Readers on PostgreSQL (optional; a **local** throwaway PostgreSQL, never the demo) | `$env:AGENT_READERS_TEST_DATABASE_URL = "postgresql://…@127.0.0.1:…/…"`, then `services\api\.venv\Scripts\python -m unittest services/api/tests/test_agent_readers.py` | `Ran 18 tests … OK` (without the variable: 4 skipped) |
+| The rest of the API | the commands of §2 | `OK` / all passed |
+
+What `test_agent_tools.py` proves with doubles: the 3 s limit is real (a hanging reader → `tool_fallback` in 3–4 s, the thread is a daemon), the router's validation (an id not in the question, a prefix under 8 hex characters, a filter outside the vocabulary, a second tool, every model failure → knowledge route), the templates and fixed fallbacks (no status or stock in any fallback), and the trace v3 fields. What `test_agent_architecture.py` proves: the tool code calls no write method, and only `router.py` imports `knowledge_index`, inside a function.
+
+### 9.2 In Docker
+
+By `localhost:3001/backend` (or `/docs`), *Authorize* with any user, `POST /agent/query`:
+
+| Question | Expected (200 unless stated) |
+|---|---|
+| «¿En qué estado está la incidencia `<a real UUID from GET /api/incidents>`?» | «La incidencia … está en estado «…».» with the same status as `GET /api/incidents/{id}`, then «Fuentes: gestor de incidencias» |
+| «¿Cuánto cuesta un programa de formación de 8 semanas?» | 6.200 USD, «Fuentes: … pricing-model …» (as in Part 1) |
+| «¿En qué estado está la incidencia `<UUID>` y qué garantía ofrecéis si el candidato no funciona?» | The status first, then the replacement guarantee; «Fuentes:» with «gestor de incidencias» and a knowledge-base citation |
+| «¿Tenemos stock de hubs USB-C?» | «Del producto «Hub USB-C» (SKU …) hay N unidades…» with the stock of `GET /inventory/products` |
+| «¿En qué estado está la incidencia 00000000-0000-4000-8000-000000000000?» | «No encuentro ninguna incidencia con ese identificador…», no status |
+| «¿En qué estado está el ticket 482?» | The fixed answer explaining that incidents are identified by a UUID; nothing read |
+| `docker compose stop qdrant`, then an incident question and a knowledge question, then **`docker compose start qdrant`** | Incident: 200 (the tools do not depend on the RAG). Knowledge: the same 503 `knowledge_unavailable` as Part 1 |
+
+Then `docker compose exec api python -m agent.cli list --limit 10`: one line per run with its sources in order (`incidents`, `knowledge`, `incidents,knowledge`, `inventory`) and its path; and `show <run_id>` of the incident run: `trace_version` 3, `sources_used`, `route` (the validated decision) and, in `lookup_incidents`, `tool` with the input, the id and status, the cause and the error class — no title, no description.
+
+**The "service down" fallback** is not reproduced by stopping the incident manager (it lives inside the API process): it is in the recorded trace `incident_manager_timeout` (a hanging reader injected only for that case, 3007.9 ms → `tool_fallback`) and in `test_agent_api.py` (`get` raising → 200 with «No he podido confirmar…» and `unavailable`/`OSError` in the trace).
+
+### 9.3 Re-recording the traces
+
+From `services/api`, with Qdrant indexed (does not print the `.env`):
+
+```powershell
+$env:QDRANT_URL = "http://127.0.0.1:6333"
+uv run --no-sync --env-file ../../.env python ../../scripts/record_agent_traces.py incident_status_real inventory_stock_hub
+```
+
+With case ids it records only those. It reads the local incident manager and the inventory of `DATABASE_URL` with the API's read-only readers, refuses to save a trace with a secret, a URL or a `description`, and fails if `incidents.json` changed. Then read the new answers and run the evals.
+
+### 9.4 Not verified in Part 2
+
+- The PostgreSQL `statement_timeout` and `READ ONLY` against the demo (checked against a local PostgreSQL 17 only).
+- The real incident manager actually hanging (simulated by an injected reader).
+- The router with questions far from the test set: it is evaluated on 13 recorded cases and the brief's examples.

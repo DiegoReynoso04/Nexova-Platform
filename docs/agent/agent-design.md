@@ -1,4 +1,4 @@
-# Design of the LangGraph sales agent (Milestone 8, Part 1)
+# Design of the LangGraph sales agent (Milestone 8, Parts 1 and 2)
 
 > _Versión en español: [agent-design.es.md](./agent-design.es.md)._
 
@@ -9,7 +9,7 @@ This document explains the agent without having to read the code: which graph it
 - **The RAG it reuses:** [`docs/rag/rag-design.md`](../rag/rag-design.md). The agent does not rewrite it: it calls its two steps.
 - **HTTP contract:** [`services/api/SPECS.md`](../../services/api/SPECS.md), Part L.
 
-**What it is for.** It is the same sales assistant as Milestone 7 (Marcos Ibáñez's SDRs and account managers), but as an explicit graph: each step is a node, the path is decided by functions that read the state, each run leaves one checkpoint per transition and a trace that can be looked up. It is the base on which Part 2 will add more nodes.
+**What it is for.** It is the same sales assistant as Milestone 7 (Marcos Ibáñez's SDRs and account managers), but as an explicit graph: each step is a node, the path is decided by functions that read the state, each run leaves one checkpoint per transition and a trace that can be looked up. Part 2 adds a router and two read-only tools outside the RAG (incidents and inventory): §10.
 
 **Pieces:**
 
@@ -27,7 +27,7 @@ This document explains the agent without having to read the code: which graph it
 
 ## 1. The graph
 
-Diagram generated with `draw_mermaid()` from the compiled graph (`agent.graph.mermaid(compile_graph())`), untouched. Dashed arrows are conditional edges:
+Part 1 graph, as built (since Part 2 it has 11 nodes: §10.1). Diagram generated with `draw_mermaid()` from the compiled graph (`agent.graph.mermaid(compile_graph())`), untouched. Dashed arrows are conditional edges:
 
 ```mermaid
 ---
@@ -161,7 +161,7 @@ The agent's evals do not replace the RAG's (`knowledge_eval.py`: Recall@3, thres
 
 ## 8. Results
 
-Traces recorded on 2026-12-14 (18:29 UTC, trace version 2) with the real Qdrant (13 chunks) and gateway, `gpt-6-luna`, `min_score` 0.25 and `top_k` 5:
+Part 1 traces as first recorded on 2026-12-14 (18:29 UTC, trace version 2; re-recorded with version 3 at 20:21 UTC, same outcomes and facts: §10.7) with the real Qdrant (13 chunks) and gateway, `gpt-6-luna`, `min_score` 0.25 and `top_k` 5:
 
 | Case | Outcome | Path | Chunks over the threshold (first, score) | Checkpoints | Duration |
 |---|---|---|---|---|---|
@@ -183,3 +183,130 @@ Traces recorded on 2026-12-14 (18:29 UTC, trace version 2) with the real Qdrant 
 - **In-memory checkpointer and `--workers 1`:** with several processes each would have its own (and traces would go to the same folder without conflict, because the name is the `run_id`).
 - **The question goes into the trace:** it may contain a prospect's data. Mitigation: git-ignored folder and a 500-file cap.
 - **No interface of its own:** the backoffice's `/knowledge` still calls `/knowledge/query`.
+
+## 10. Part 2: tools outside the RAG
+
+Since Part 2 the agent also answers from two live services, chosen from the content of the question: the **incident manager** (the TinyDB `IncidentRepository`, Part E of SPECS) and the **inventory** (PostgreSQL, Part F). §1–§9 describe Part 1 as built; this section is what changes. Analysis and decisions A–K: [`tools-analysis.md`](./tools-analysis.md); review guide: [`review.md`](./review.md) §9.
+
+**New pieces:**
+
+| Piece | File | Single responsibility |
+|---|---|---|
+| Router | [`services/agent/router.py`](../../services/agent/router.py) | `route_question`: asks `GENERATION_MODEL` for a JSON decision and validates it deterministically |
+| Tools | [`services/agent/tools.py`](../../services/agent/tools.py) | Typed contracts, the two reader Protocols, `lookup_incidents`, `lookup_inventory`, `TOOL_TIMEOUT_SECONDS = 3` |
+| Answers | [`services/agent/answers.py`](../../services/agent/answers.py) | Deterministic templates, the fixed fallback texts and how a mixed answer is joined |
+| Readers | [`services/api/app/modules/agent/readers.py`](../../services/api/app/modules/agent/readers.py) | Read-only adapters over the API's own repository and engine |
+
+### 10.1 The graph
+
+Diagram generated with `draw_mermaid()` from the compiled graph (`agent.graph.mermaid(compile_graph(build_graph()))`), untouched:
+
+```mermaid
+---
+config:
+  flowchart:
+    curve: linear
+---
+graph TD;
+	__start__([<p>__start__</p>]):::first
+	receive_question(receive_question)
+	route_question(route_question)
+	lookup_incidents(lookup_incidents)
+	lookup_inventory(lookup_inventory)
+	compose_tool_answer(compose_tool_answer)
+	tool_fallback(tool_fallback)
+	retrieve(retrieve)
+	generate(generate)
+	no_information(no_information)
+	combine_answers(combine_answers)
+	invalid_question(invalid_question)
+	__end__([<p>__end__</p>]):::last
+	__start__ --> receive_question;
+	compose_tool_answer -.-> __end__;
+	compose_tool_answer -.-> retrieve;
+	generate -.-> __end__;
+	generate -.-> combine_answers;
+	lookup_incidents -.-> compose_tool_answer;
+	lookup_incidents -.-> tool_fallback;
+	lookup_inventory -.-> compose_tool_answer;
+	lookup_inventory -.-> tool_fallback;
+	no_information -.-> __end__;
+	no_information -.-> combine_answers;
+	receive_question -.-> invalid_question;
+	receive_question -.-> route_question;
+	retrieve -.-> generate;
+	retrieve -.-> no_information;
+	route_question -.-> lookup_incidents;
+	route_question -.-> lookup_inventory;
+	route_question -.-> retrieve;
+	tool_fallback -.-> __end__;
+	tool_fallback -.-> retrieve;
+	combine_answers --> __end__;
+	invalid_question --> __end__;
+	classDef default fill:#f2f0ff,line-height:1.2
+	classDef first fill-opacity:0
+	classDef last fill:#bfb6fc
+```
+
+| Path | When |
+|---|---|
+| `receive_question → route_question → retrieve → generate` (or `no_information`) | A knowledge question, or the router failed (Part 1 behaviour) |
+| `… route_question → lookup_incidents → compose_tool_answer` | An incident question and the tool answered |
+| `… route_question → lookup_inventory → compose_tool_answer` | A stock question and the tool answered |
+| `… lookup_* → tool_fallback` | The tool timed out, failed, found nothing for a named record, or the question had no usable reference |
+| `… lookup_incidents → compose_tool_answer` (or `tool_fallback`) `→ retrieve → generate → combine_answers` | A mixed question: the tool first, then the RAG with the knowledge part only |
+| `receive_question → invalid_question` | Empty or too long: the router is never called |
+
+### 10.2 Router (`route_question`)
+
+- **Model:** `GENERATION_MODEL` through the `knowledge_index` client (no new client or configuration), `temperature=0`, at most 300 tokens, a **5 s** limit (`ROUTER_TIMEOUT_SECONDS`). The prompt lists the three sources, the vocabulary of `nexova_shared` and examples with placeholder ids.
+- **Validation after the model** (the model proposes, the code decides): the JSON must match `RouterOutput` (Pydantic); unknown sources are discarded; one tool per run, always before `knowledge`; an incident id or prefix (≥ 8 hex characters) is kept **only if it appears literally in the question** (a model cannot invent an id); filters outside the `nexova_shared` vocabulary are discarded; a `product_id` must be a number in the question. What is discarded goes to `route.discarded` in the trace.
+- **Failure:** timeout, an exception, invalid JSON or an invalid schema → the knowledge route, with `fallback: true` and `fallback_reason` (`timeout`, `model_error: <Class>`, `invalid_json`, `invalid_schema`). The question is still answered as in Part 1.
+- **Mixed questions:** the router also returns `knowledge_question`, the knowledge part on its own; `retrieve` and `generate` receive it instead of the whole question, so **no incident data reaches the LLM**.
+
+### 10.3 The tools
+
+- **Contract:** `IncidentQuery` (`incident_id` | `id_prefix` | `status`/`category`/`origin`/`branch`, `limit` ≤ 10) → `IncidentLookup` (`found`, `total`, `incidents` with `id`, `title`, `category`, `status`, `origin`, `branch`, `created_at`, `updated_at`: **no `description`**, which is free text that may carry a customer's data and is not needed to answer a status). `InventoryQuery` (`product_id` | `product`, `limit` ≤ 10) → `InventoryLookup` (`id`, `sku`, `name`, `category`, `office`, `current_stock`: the stock fields of `AssetRead`).
+- **Transport:** in process. The API builds the runner with `IncidentRepositoryReader(app.state.incident_repository)` and `InventoryServiceReader(app.state.inventory_engine)`: the same instances that serve `GET /api/incidents` and `GET /inventory/products`. No HTTP and no token: `POST /agent/query` already requires the same Bearer, any role, as those routes.
+- **Read-only, shown three ways:** the Protocols declare only `get`/`find` and `get`/`all`; an architecture test (`ReadOnlyToolsTests`) checks that the tool code calls no write method (`create`, `change_status`, `seed`, `add_*`, `commit`, `insert`…); the inventory session runs `SET TRANSACTION READ ONLY` and `SET LOCAL statement_timeout = 3000` and always rolls back (checked against a real PostgreSQL 17).
+- **Timeout:** `TOOL_TIMEOUT_SECONDS = 3`, a real limit: the call runs in a daemon thread and the node stops waiting at 3 s (`call_with_timeout`). The PostgreSQL `statement_timeout` cuts the query on the server too.
+- **One responsibility each:** `lookup_*` only reads and returns the typed result and its cause; `compose_tool_answer` only writes the answer from it; `tool_fallback` only writes the fixed answer; `combine_answers` only joins.
+
+### 10.4 Answers without an LLM
+
+- **`compose_tool_answer`:** a deterministic template. The status, stock, ids and dates in the text are exactly those returned by the tool; the status, category and origin are shown as stored (only the branch has display labels in `nexova_shared`). Ends with «Fuentes: gestor de incidencias» or «Fuentes: inventario».
+- **`tool_fallback`:** a fixed, honest text per tool and cause, with no status and no stock: «No he podido confirmar el estado de esa incidencia ahora mismo…» (timeout or unavailable), «No encuentro ninguna incidencia con ese identificador…» (not found), or an explanation that the question carries no UUID or prefix. The run's `outcome` is `tool_fallback`; the HTTP answer is a **200**, not a 503.
+- **Mixed:** `combine_answers` puts the tool's text first, then the RAG's, and merges both «Fuentes:» blocks. If the tool failed, its fallback goes first and the knowledge part is still answered.
+
+### 10.5 State
+
+`AgentState` gains three optional keys: `route` (the validated decision: `sources`, `incident_query`, `inventory_query`, `knowledge_question`, `fallback`, `fallback_reason`, `discarded`), `tool_result` (`tool`, `input`, `output`, `cause`, `error_class`) and `tool_answer`. `Outcome` gains `tool_fallback`.
+
+### 10.6 Trace version 3
+
+Adds `sources_used` (the sources consulted, in order: `lookup_incidents` → `incidents`, `lookup_inventory` → `inventory`, `retrieve` → `knowledge`) and `route` (the validated decision; never the model's raw text). Each tool node keeps `tool`: its input, a summary of its output (ids and statuses, or id, SKU and stock; never the title or the description), the cause and the error class (never the message). Versions 1 and 2 are still read; `agent.cli list` shows the sources of each run and deduces them from the path for old traces.
+
+### 10.7 Evals and results
+
+Seven new cases in [`questions.json`](../../data/eval/agent/questions.json), recorded on 2026-12-14 (20:25 UTC, trace version 3) with the real router, gateway, Qdrant, the local incident manager and the demo inventory, reading only (`record_agent_traces.py` uses the API's readers and checks that `incidents.json` keeps its SHA-256). The six Part 1 cases were re-recorded at 20:21 UTC with trace version 3: same outcomes and facts, with `route_question` in their path.
+
+| # | Criterion | Case | Outcome · sources | Router | Tool |
+|---|---|---|---|---|---|
+| 7 | Only `incidents`, no `retrieve`/`generate`; the status in the answer is the tool's | `incident_status_real` (`91fa0c77…`, `open`) | `answered` · incidents | 1927 ms | 2.9 ms |
+| 8 | Only `knowledge`, no tool node; 6.200 USD | `training_8_weeks` | `answered` · knowledge | 2954 ms | — |
+| 9 | Hanging manager → `tool_fallback` after 3 s, fixed text, no status | `incident_manager_timeout` (slow reader injected) | `tool_fallback` · incidents | 1569 ms | 3007.9 ms (`ToolTimeoutError`) |
+| 10 | Unknown UUID → «No encuentro…», no status | `incident_not_found` | `tool_fallback` · incidents | 1191 ms | 1.0 ms |
+| 11 | Mixed: `incidents` then `knowledge`; the RAG gets only the knowledge part | `mixed_incident_and_guarantee` (`5fcb8779…`, `in_progress` + replacement guarantee) | `answered` · incidents, knowledge | 1765 ms | 1.7 ms |
+| 12 | Only `inventory`; the stock in the answer is the tool's | `inventory_stock_hub` (NXV-PER-002, 4 units) | `answered` · inventory | 1635 ms | 907.0 ms |
+| 13 | «en curso» → `status=in_progress`; the count is the tool's | `incidents_in_progress` (2) | `answered` · incidents | 951 ms | 1.5 ms |
+| 14 | No usable reference → discarded, nothing read | `incident_reference_missing` («ticket 482») | `tool_fallback` · incidents | 1093 ms | 0.0 ms |
+
+Also, on every fixture: the expected sources in order, a route decided by the real router without fallback, and no `description`. Changing the status in a recorded answer makes eval 7 fail (checked by hand). `services\api\.venv\Scripts\python -m pytest tests/pipelines/test_agent_graph.py tests/pipelines/test_agent_tools.py tests/pipelines/test_agent_evals.py -W error` → `193 passed` (41 + 93 + 59).
+
+### 10.8 Limits and what is not verified
+
+- **The router costs one model call** (about 1–3 s against the gateway) on every question, also knowledge ones. Accepted: the brief asks that the agent decide from the content, and a keyword rule would route "¿en qué estado está mi propuesta?" to the incident tool.
+- **One tool per run:** a question about an incident and a product goes to the first one the router names; the other is discarded and recorded.
+- **Product matching is literal** (name words or SKU, accent- and plural-insensitive): synonyms («ratón» vs «mouse») are not matched; the answer then says it found nothing, never a guessed stock.
+- **The real incident manager down** is shown with an injected hanging reader, not by stopping it; the PostgreSQL `statement_timeout` is checked against a local PostgreSQL 17, not against the demo.
+- **Titles in the fixtures:** the recorded answers include incident titles (as `GET /api/incidents` does); none carries a description.

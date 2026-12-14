@@ -1,8 +1,8 @@
-# Guía de revisión del agente LangGraph (Hito 8, Parte 1)
+# Guía de revisión del agente LangGraph (Hito 8, Partes 1 y 2)
 
 > _English version: [review.md](./review.md)._
 
-Guía para que quien revisa compruebe la Parte 1 paso a paso, con comandos. Diseño en [`agent-design.es.md`](./agent-design.es.md); decisiones fechadas en [`analysis.es.md`](./analysis.es.md) (§4 A–I y §7: qué se hizo y midió en cada fase); contrato HTTP en [`services/api/SPECS.md`](../../services/api/SPECS.md) Parte L.
+Guía para que quien revisa compruebe la Parte 1 paso a paso, con comandos; la Parte 2 (herramientas fuera del RAG), en §9. Diseño en [`agent-design.es.md`](./agent-design.es.md); decisiones fechadas en [`analysis.es.md`](./analysis.es.md) (§4 A–I y §7: qué se hizo y midió en cada fase); contrato HTTP en [`services/api/SPECS.md`](../../services/api/SPECS.md) Parte L.
 
 Comandos en PowerShell sobre Windows, desde la raíz del repositorio salvo que se diga otra cosa. En Linux o macOS, `.venv/bin/python` en lugar de `.venv\Scripts\python`.
 
@@ -12,7 +12,7 @@ Comandos en PowerShell sobre Windows, desde la raíz del repositorio salvo que s
 - **`.env` de la raíz** con las variables del RAG (Hito 7; nombres en `.env.example`). El agente añade solo `AGENT_TRACES_DIR`, opcional (por defecto `data/agent_traces` dentro de `services/api`, ignorada por git). **No imprimir el `.env`.**
 - **El venv de `services/api`** (`services/api/README.md`): el único con `langgraph`. Nunca `uv sync`.
 - **Nada sale a terceros más allá del gateway del Hito 7:** `langsmith` llega con `langgraph` y está apagado (§2).
-- **La base de la demo no se toca:** el agente no usa PostgreSQL. Sus checkpoints viven en memoria y sus traces en una carpeta local.
+- **En la base de la demo no se escribe:** en la Parte 1 el agente no usa PostgreSQL; desde la Parte 2 su tool de inventario la **lee** en una sesión `READ ONLY` (§9). Sus checkpoints viven en memoria y sus traces en una carpeta local.
 
 ## 1. Arranque e imagen
 
@@ -104,3 +104,54 @@ La tabla de cada criterio con su evidencia (`ruta:línea`) está en el informe f
 - Los traces de la revisión quedan en `services/api/data/agent_traces/` (ignorada por git). Se pueden borrar sin efecto en nada.
 - Si se creó un usuario de prueba en `/docs`, está en la TinyDB local, no en Supabase.
 - Si se paró `qdrant`, `docker compose start qdrant` y `docker compose ps`.
+
+## 9. Parte 2: herramientas fuera del RAG
+
+Lo que añade la Parte 2 y cómo comprobarlo. Diseño: [`agent-design.es.md`](./agent-design.es.md) §10; decisiones: [`tools-analysis.es.md`](./tools-analysis.es.md); contrato: SPECS Parte L §67.
+
+**Lo que toca fuera del agente (solo lectura):** la TinyDB del gestor de incidencias (`services/api/data/incidents.json`, por el propio `IncidentRepository` de la API) y el PostgreSQL del inventario (la demo, por el propio motor de la API, en una sesión `READ ONLY` que siempre se deshace). Nada de la Parte 2 escribe en ninguno de los dos.
+
+### 9.1 Tests
+
+| Qué | Comando | Esperado |
+|---|---|---|
+| Grafo, tools, enrutador y evals (un paso) | `services\api\.venv\Scripts\python -m pytest tests/pipelines/test_agent_graph.py tests/pipelines/test_agent_tools.py tests/pipelines/test_agent_evals.py -W error` | `193 passed` (41 + 93 + 59) |
+| Lectores en PostgreSQL (opcional; un PostgreSQL **local** desechable, nunca la demo) | `$env:AGENT_READERS_TEST_DATABASE_URL = "postgresql://…@127.0.0.1:…/…"` y luego `services\api\.venv\Scripts\python -m unittest services/api/tests/test_agent_readers.py` | `Ran 18 tests … OK` (sin la variable: 4 omitidos) |
+| El resto de la API | los comandos de §2 | `OK` / todo en verde |
+
+Lo que prueba `test_agent_tools.py` con dobles: el límite de 3 s es real (un lector colgado → `tool_fallback` en 3–4 s, el hilo es daemon), la validación del enrutador (un id que no está en la pregunta, un prefijo de menos de 8 hexadecimales, un filtro fuera del vocabulario, una segunda tool, cada fallo del modelo → ruta de conocimiento), las plantillas y los fallbacks fijos (sin estado ni stock en ningún fallback) y los campos del trace v3. Lo que prueba `test_agent_architecture.py`: el código de las tools no llama a ningún método de escritura, y solo `router.py` importa `knowledge_index`, dentro de una función.
+
+### 9.2 En Docker
+
+Por `localhost:3001/backend` (o `/docs`), *Authorize* con cualquier usuario, `POST /agent/query`:
+
+| Pregunta | Esperado (200 salvo que se diga) |
+|---|---|
+| «¿En qué estado está la incidencia `<un UUID real de GET /api/incidents>`?» | «La incidencia … está en estado «…».» con el mismo estado que `GET /api/incidents/{id}` y «Fuentes: gestor de incidencias» |
+| «¿Cuánto cuesta un programa de formación de 8 semanas?» | 6.200 USD, «Fuentes: … pricing-model …» (como en la Parte 1) |
+| «¿En qué estado está la incidencia `<UUID>` y qué garantía ofrecéis si el candidato no funciona?» | Primero el estado, luego la garantía de reemplazo; «Fuentes:» con «gestor de incidencias» y una cita de la base de conocimiento |
+| «¿Tenemos stock de hubs USB-C?» | «Del producto «Hub USB-C» (SKU …) hay N unidades…» con el stock de `GET /inventory/products` |
+| «¿En qué estado está la incidencia 00000000-0000-4000-8000-000000000000?» | «No encuentro ninguna incidencia con ese identificador…», sin estado |
+| «¿En qué estado está el ticket 482?» | La respuesta fija que explica que las incidencias se identifican con un UUID; no se lee nada |
+| `docker compose stop qdrant`, luego una pregunta de incidencias y una de conocimiento, y después **`docker compose start qdrant`** | Incidencias: 200 (las tools no dependen del RAG). Conocimiento: el mismo 503 `knowledge_unavailable` de la Parte 1 |
+
+Después, `docker compose exec api python -m agent.cli list --limit 10`: una línea por corrida con sus fuentes en orden (`incidents`, `knowledge`, `incidents,knowledge`, `inventory`) y su camino; y `show <run_id>` de la corrida de incidencias: `trace_version` 3, `sources_used`, `route` (la decisión validada) y, en `lookup_incidents`, `tool` con la entrada, el id y el estado, la causa y la clase del error; ni título ni descripción.
+
+**El fallback de «servicio caído»** no se reproduce parando el gestor de incidencias (vive dentro del proceso de la API): está en el trace grabado `incident_manager_timeout` (un lector colgado inyectado solo en ese caso, 3007,9 ms → `tool_fallback`) y en `test_agent_api.py` (`get` que lanza → 200 con «No he podido confirmar…» y `unavailable`/`OSError` en el trace).
+
+### 9.3 Regrabar los traces
+
+Desde `services/api`, con Qdrant indexado (no imprime el `.env`):
+
+```powershell
+$env:QDRANT_URL = "http://127.0.0.1:6333"
+uv run --no-sync --env-file ../../.env python ../../scripts/record_agent_traces.py incident_status_real inventory_stock_hub
+```
+
+Con ids de caso graba solo esos. Lee el gestor de incidencias local y el inventario de `DATABASE_URL` con los lectores de solo lectura de la API, se niega a guardar un trace con un secreto, una URL o una `description`, y falla si `incidents.json` cambió. Después, leer las respuestas nuevas y ejecutar los evals.
+
+### 9.4 No verificado en la Parte 2
+
+- El `statement_timeout` y el `READ ONLY` de PostgreSQL contra la demo (comprobados solo contra un PostgreSQL 17 local).
+- El gestor de incidencias real colgado de verdad (simulado con un lector inyectado).
+- El enrutador con preguntas lejos del conjunto de prueba: se evalúa con 13 casos grabados y los ejemplos del brief.
