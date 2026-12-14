@@ -478,7 +478,7 @@ Decisiones del usuario en `docs/telemetry/capture-analysis.md` y en el plan, §1
 - **Índice:** colección `nexova_knowledge`, 13 chunks, IDs `uuid5` de `source_document:chunk_index`; se vectoriza `section` + texto. La imagen de la API recibe `knowledge_index.py` y `knowledge_rag.py`, nunca `data/process`; `nexova-pipeline` no recibe ninguno (`data/.dockerignore`). `tests/pipelines/test_rag.py` corre con el venv de `services/api` (puerta `HAS_RAG_ENV`).
 - **Eval (`knowledge_eval.py`, Fase 5):** `retrieval` (solo embeddings y Qdrant; determinista), `behaviour` (`query()` real; no determinista) y `compare`; preguntas en `data/eval/test-queries.json` y `data/eval/rag/calibration-queries.json`, salidas e informe en `data/eval/rag/`. Umbral 0.25 = punto medio entre 0.1886 (máximo fuera de dominio) y 0.3129 (chunk útil más bajo). `GENERATION_MODEL` recomendado: gpt-6-luna (deepseek-v4-flash da respuestas vacías intermitentes e inventa en preguntas cercanas al dominio). Riesgo para la Fase 6: algunas recuperaciones tardan ≈ 60,7 s (timeout de 30 s del embedding + reintento).
 
-### Agente LangGraph (Hito 8, Parte 1, rama `feature/langgraph-agent-base`)
+### Agente LangGraph (Hito 8, Parte 1; integrado en `main` con la PR #44, merge `dda7639`)
 
 **Fuentes:** el master prompt del usuario del 2026-12-11 (el ticket de `contexts/hito8/` no está en el checkout); análisis y decisiones en [`docs/agent/analysis.es.md`](../docs/agent/analysis.es.md). No se duplican aquí.
 
