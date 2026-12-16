@@ -307,7 +307,7 @@ Also, on every fixture: the expected sources in order, a route decided by the re
 ### 10.8 Limits and what is not verified
 
 - **The router costs one model call** (about 1–3 s against the gateway) on every question, also knowledge ones. Accepted: the brief asks that the agent decide from the content, and a keyword rule would route "¿en qué estado está mi propuesta?" to the incident tool.
-- **If the gateway takes more than 5 s to route**, the question goes to the RAG (decision G) even when it is about an incident: the answer is then "no information", not a status, and the trace says `fallback_reason: timeout`. Seen once in the self-audit.
+- **If the gateway takes more than 5 s to route**, the question goes to the RAG (decision G) even when it is about an incident: the answer is then "no information", not a status, and the trace says `fallback_reason: timeout`. In the self-audit one incident question out of several went to the RAG and three repeats did not; its trace was not kept, so the cause is unknown.
 - **`sources_used` counts the source the run went to**, also when the tool failed or read nothing; `cause` says which.
 - **One tool per run:** a question about an incident and a product goes to the first one the router names; the other is discarded and recorded.
 - **Product matching is literal** (name words or SKU, accent- and plural-insensitive): synonyms («ratón» vs «mouse») are not matched; the answer then says it found nothing, never a guessed stock.

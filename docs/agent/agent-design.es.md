@@ -307,7 +307,7 @@ Además, en cada fixture: las fuentes esperadas en orden, una ruta decidida por 
 ### 10.8 Límites y lo no verificado
 
 - **El enrutador cuesta una llamada al modelo** (unos 1–3 s contra el gateway) en cada pregunta, también en las de conocimiento. Aceptado: el encargo pide que el agente decida por el contenido, y una regla de palabras clave mandaría «¿en qué estado está mi propuesta?» a la tool de incidencias.
-- **Si el gateway tarda más de 5 s en enrutar**, la pregunta va al RAG (decisión G) aunque trate de una incidencia: la respuesta es entonces «sin información», no un estado, y el trace lo dice (`fallback_reason: timeout`). Visto una vez en la autoauditoría.
+- **Si el gateway tarda más de 5 s en enrutar**, la pregunta va al RAG (decisión G) aunque trate de una incidencia: la respuesta es entonces «sin información», no un estado, y el trace lo dice (`fallback_reason: timeout`). En la autoauditoría, una pregunta de incidencia fue al RAG y sus repeticiones no; no se guardó su trace, así que la causa no se conoce.
 - **`sources_used` cuenta la fuente a la que fue la corrida**, también cuando la tool falló o no leyó nada; `cause` dice cuál de los casos es.
 - **Una tool por corrida:** una pregunta sobre una incidencia y un producto va a la primera que nombre el enrutador; la otra se descarta y queda registrada.
 - **La búsqueda de producto es literal** (palabras del nombre o SKU, sin distinguir tildes ni plurales): los sinónimos («ratón» frente a «mouse») no se encuentran; la respuesta dice entonces que no lo encuentra, nunca un stock adivinado.
