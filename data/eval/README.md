@@ -42,23 +42,23 @@ Any `LLM_*`, `EMBEDDING_MODEL`, `GENERATION_MODEL`, `RAG_TOP_K` or `RAG_MIN_SCOR
 
 The script's tests (no network) are in `tests/pipelines/test_rag.py`. One of them checks that the default threshold still sits between the groups recorded in `recall_report.json`.
 
-## LangGraph agent (Milestone 8, Part 1)
+## LangGraph agent (Milestone 8, Parts 1 and 2)
 
-Evals of the agent (`services/agent/`) against **recorded real traces**, not live: the graph's order, its paths, its trace and grounding through it. Design in [`docs/agent/agent-design.md`](../../docs/agent/agent-design.md) §7.
+Evals of the agent (`services/agent/`) against **recorded real traces**, not live: the graph's order, its paths, its trace and grounding through it; since Part 2, also which source the router picks from the question alone and that a tool answer says only what the tool returned. Design in [`docs/agent/agent-design.md`](../../docs/agent/agent-design.md) §7 and §10.7.
 
 | File | What it is |
 |---|---|
-| `agent/questions.json` | 6 cases: `id`, `question`, `expected_path` (the nodes in order) and `why`. The failure case adds `qdrant_url` (a closed port, so `retrieve` really fails) |
-| `agent/traces/<id>.json` | The real trace of each case, as the agent saved it, plus `case_id`. Without chunk text, URLs or keys (the recording script refuses to write them) |
+| `agent/questions.json` | 13 cases (6 from Part 1, 7 from Part 2): `id`, `question`, `expected_path` (the nodes in order), `expected_sources` (in order) and `why`. `qdrant_url` (a closed port) makes `retrieve` really fail in one case; `"incidents_reader": "slow"` wraps the real reader in one that hangs, so the 3 s timeout is real and the service is never stopped |
+| `agent/traces/<id>.json` | The real trace of each case, as the agent saved it, plus `case_id`. Without chunk text, URLs, keys or an incident's `description` (the recording script refuses to write the last three) |
 
-**Record** (from `services/api`, with Qdrant indexed and the gateway answering; does not print the `.env`):
+**Record** (from `services/api`, with Qdrant indexed, the gateway answering and the inventory database reachable; does not print the `.env`; with case ids, only those):
 
 ```powershell
 $env:QDRANT_URL = "http://127.0.0.1:6333"
-uv run --no-sync --env-file ../../.env python ../../scripts/record_agent_traces.py
+uv run --no-sync --env-file ../../.env python ../../scripts/record_agent_traces.py [id ...]
 ```
 
-Re-record after changing the prompt, the threshold, the corpus, the generation model or the graph, and read the new answers before committing them.
+The Part 2 cases read the local incident manager and the inventory of `DATABASE_URL` through the API's own read-only readers; the script fails if `incidents.json` changes. Re-record after changing the RAG's or the router's prompt, the threshold, the corpus, the generation model, the answer templates, the trace or the graph, and read the new answers before committing them.
 
 **Evaluate** (from the root, no network, Qdrant or LLM):
 
