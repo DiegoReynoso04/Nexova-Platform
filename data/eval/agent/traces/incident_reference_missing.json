@@ -1,8 +1,8 @@
 {
   "case_id": "incident_reference_missing",
   "trace_version": 3,
-  "run_id": "aa06d0cb-0a9d-405c-bbe1-a43e6abbc949",
-  "created_at": "2026-12-14T20:26:01.157+00:00",
+  "run_id": "90b752f0-9b02-4414-b9ab-24a138f6aa41",
+  "created_at": "2026-12-16T18:59:02.381+00:00",
   "question": "¿En qué estado está el ticket 482?",
   "question_length": 34,
   "generation_model": "madrid-spain/openrouter/openai/gpt-6-luna",
@@ -11,7 +11,7 @@
   "outcome": "tool_fallback",
   "answer": "No encuentro ninguna incidencia con ese identificador: en el gestor de incidencias cada incidencia se identifica con un UUID (o, al menos, sus 8 primeros caracteres), y la pregunta no incluye ninguno.\n\nFuentes: ninguna",
   "error": null,
-  "duration_ms": 1097.4,
+  "duration_ms": 4359.4,
   "sources_used": [
     "incidents"
   ],
@@ -22,8 +22,10 @@
     "incident_query": null,
     "inventory_query": null,
     "knowledge_question": null,
-    "fallback": false,
+    "unsupported_filters": [],
+    "router_fallback": false,
     "fallback_reason": null,
+    "fallback_rule": null,
     "discarded": [
       "referencia que no es un UUID ni un prefijo de 8 hexadecimales: 482"
     ]
@@ -37,7 +39,7 @@
   "nodes": [
     {
       "node": "receive_question",
-      "started_at": "2026-12-14T20:26:01.158+00:00",
+      "started_at": "2026-12-16T18:59:02.385+00:00",
       "duration_ms": 0.0,
       "route": "route_question",
       "result": {
@@ -47,8 +49,8 @@
     },
     {
       "node": "route_question",
-      "started_at": "2026-12-14T20:26:01.159+00:00",
-      "duration_ms": 1093.0,
+      "started_at": "2026-12-16T18:59:02.387+00:00",
+      "duration_ms": 4348.8,
       "route": "lookup_incidents",
       "result": {
         "route": {
@@ -58,8 +60,10 @@
           "incident_query": null,
           "inventory_query": null,
           "knowledge_question": null,
-          "fallback": false,
+          "unsupported_filters": [],
+          "router_fallback": false,
           "fallback_reason": null,
+          "fallback_rule": null,
           "discarded": [
             "referencia que no es un UUID ni un prefijo de 8 hexadecimales: 482"
           ]
@@ -69,7 +73,7 @@
     },
     {
       "node": "lookup_incidents",
-      "started_at": "2026-12-14T20:26:02.252+00:00",
+      "started_at": "2026-12-16T18:59:06.737+00:00",
       "duration_ms": 0.0,
       "route": "tool_fallback",
       "result": {
@@ -85,7 +89,7 @@
     },
     {
       "node": "tool_fallback",
-      "started_at": "2026-12-14T20:26:02.253+00:00",
+      "started_at": "2026-12-16T18:59:06.738+00:00",
       "duration_ms": 0.0,
       "route": "__end__",
       "result": {
@@ -98,7 +102,7 @@
   ],
   "checkpoints": [
     {
-      "checkpoint_id": "1f1f7fc9-3f8e-6ab2-bfff-66bb498c0558",
+      "checkpoint_id": "1f1f982c-22ab-6661-bfff-2268a6e4006b",
       "step": -1,
       "source": "input",
       "written_by": null,
@@ -107,7 +111,7 @@
       ]
     },
     {
-      "checkpoint_id": "1f1f7fc9-3f90-634b-8000-396a29040fa1",
+      "checkpoint_id": "1f1f982c-22ad-6687-8000-ee80f1bdfb7c",
       "step": 0,
       "source": "loop",
       "written_by": "__start__",
@@ -116,7 +120,7 @@
       ]
     },
     {
-      "checkpoint_id": "1f1f7fc9-3f91-6bc0-8001-777ff34e6e87",
+      "checkpoint_id": "1f1f982c-22b1-6cc1-8001-e21639f58665",
       "step": 1,
       "source": "loop",
       "written_by": "receive_question",
@@ -125,7 +129,7 @@
       ]
     },
     {
-      "checkpoint_id": "1f1f7fc9-49ff-6b03-8002-fcfb68b43a77",
+      "checkpoint_id": "1f1f982c-4c2e-61ce-8002-a78115fe899a",
       "step": 2,
       "source": "loop",
       "written_by": "route_question",
@@ -134,7 +138,7 @@
       ]
     },
     {
-      "checkpoint_id": "1f1f7fc9-4a01-648c-8003-8fcaac0f3c05",
+      "checkpoint_id": "1f1f982c-4c30-6d88-8003-5fdd131dd894",
       "step": 3,
       "source": "loop",
       "written_by": "lookup_incidents",
@@ -143,7 +147,7 @@
       ]
     },
     {
-      "checkpoint_id": "1f1f7fc9-4a02-619f-8004-71da05718929",
+      "checkpoint_id": "1f1f982c-4c33-614f-8004-1023d5b08ce7",
       "step": 4,
       "source": "loop",
       "written_by": "tool_fallback",

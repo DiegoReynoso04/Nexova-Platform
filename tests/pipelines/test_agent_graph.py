@@ -466,7 +466,7 @@ def test_an_answered_run_leaves_a_trace_and_releases_its_thread(tmp_path: Path) 
     assert PRICING_CHUNK["text"] not in json.dumps(trace, ensure_ascii=False)
     assert trace["trace_version"] == TRACE_VERSION == 3
     assert trace["sources_used"] == ["knowledge"]
-    assert trace["route"]["sources"] == ["knowledge"] and trace["route"]["fallback"] is False
+    assert trace["route"]["sources"] == ["knowledge"] and trace["route"]["router_fallback"] is False
     assert trace["nodes"][1]["result"] == {"route": trace["route"]}
 
 

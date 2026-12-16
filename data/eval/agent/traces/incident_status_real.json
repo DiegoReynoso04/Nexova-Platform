@@ -1,8 +1,8 @@
 {
   "case_id": "incident_status_real",
   "trace_version": 3,
-  "run_id": "c4f4d74d-89a8-4269-9321-ef611914975b",
-  "created_at": "2026-12-14T20:25:47.411+00:00",
+  "run_id": "c1fec7da-6978-4b0e-9b9d-fe8ab88e8a0f",
+  "created_at": "2026-12-16T18:57:49.778+00:00",
   "question": "¿En qué estado está la incidencia 91fa0c77-d6cb-442a-945c-c49cfe5520f4?",
   "question_length": 71,
   "generation_model": "madrid-spain/openrouter/openai/gpt-6-luna",
@@ -11,7 +11,7 @@
   "outcome": "answered",
   "answer": "La incidencia 91fa0c77-d6cb-442a-945c-c49cfe5520f4 («Synthetic ticket 001») está en estado «open».\n- Categoría: technical_failure\n- Origen: customer\n- Sucursal: Central — Sede Valencia\n- Creada: 2026-08-01 00:00 UTC\n- Última actualización: 2026-08-01 00:00 UTC\n\nFuentes: gestor de incidencias",
   "error": null,
-  "duration_ms": 1939.1,
+  "duration_ms": 4443.8,
   "sources_used": [
     "incidents"
   ],
@@ -30,8 +30,10 @@
     },
     "inventory_query": null,
     "knowledge_question": null,
-    "fallback": false,
+    "unsupported_filters": [],
+    "router_fallback": false,
     "fallback_reason": null,
+    "fallback_rule": null,
     "discarded": []
   },
   "path": [
@@ -43,7 +45,7 @@
   "nodes": [
     {
       "node": "receive_question",
-      "started_at": "2026-12-14T20:25:47.414+00:00",
+      "started_at": "2026-12-16T18:57:49.782+00:00",
       "duration_ms": 0.0,
       "route": "route_question",
       "result": {
@@ -53,8 +55,8 @@
     },
     {
       "node": "route_question",
-      "started_at": "2026-12-14T20:25:47.415+00:00",
-      "duration_ms": 1927.4,
+      "started_at": "2026-12-16T18:57:49.783+00:00",
+      "duration_ms": 4432.0,
       "route": "lookup_incidents",
       "result": {
         "route": {
@@ -72,8 +74,10 @@
           },
           "inventory_query": null,
           "knowledge_question": null,
-          "fallback": false,
+          "unsupported_filters": [],
+          "router_fallback": false,
           "fallback_reason": null,
+          "fallback_rule": null,
           "discarded": []
         }
       },
@@ -81,7 +85,7 @@
     },
     {
       "node": "lookup_incidents",
-      "started_at": "2026-12-14T20:25:49.343+00:00",
+      "started_at": "2026-12-16T18:57:54.216+00:00",
       "duration_ms": 2.9,
       "route": "compose_tool_answer",
       "result": {
@@ -114,7 +118,7 @@
     },
     {
       "node": "compose_tool_answer",
-      "started_at": "2026-12-14T20:25:49.346+00:00",
+      "started_at": "2026-12-16T18:57:54.219+00:00",
       "duration_ms": 0.0,
       "route": "__end__",
       "result": {
@@ -127,7 +131,7 @@
   ],
   "checkpoints": [
     {
-      "checkpoint_id": "1f1f7fc8-bc7a-6a2f-bfff-13836f0e4510",
+      "checkpoint_id": "1f1f9829-6e40-6ce4-bfff-dbd35211afb2",
       "step": -1,
       "source": "input",
       "written_by": null,
@@ -136,7 +140,7 @@
       ]
     },
     {
-      "checkpoint_id": "1f1f7fc8-bc7c-66d2-8000-1f24460ee103",
+      "checkpoint_id": "1f1f9829-6e45-6a5a-8000-7457b7378ad0",
       "step": 0,
       "source": "loop",
       "written_by": "__start__",
@@ -145,7 +149,7 @@
       ]
     },
     {
-      "checkpoint_id": "1f1f7fc8-bc7e-69d7-8001-767a8c8ba6ac",
+      "checkpoint_id": "1f1f9829-6e4a-68e1-8001-cea4358f59f9",
       "step": 1,
       "source": "loop",
       "written_by": "receive_question",
@@ -154,7 +158,7 @@
       ]
     },
     {
-      "checkpoint_id": "1f1f7fc8-cee1-6da0-8002-fb752698cffb",
+      "checkpoint_id": "1f1f9829-9891-66f8-8002-d88accd69d66",
       "step": 2,
       "source": "loop",
       "written_by": "route_question",
@@ -163,7 +167,7 @@
       ]
     },
     {
-      "checkpoint_id": "1f1f7fc8-ceea-6a4e-8003-1a803e8ae07e",
+      "checkpoint_id": "1f1f9829-989a-6384-8003-198380ba434f",
       "step": 3,
       "source": "loop",
       "written_by": "lookup_incidents",
@@ -172,7 +176,7 @@
       ]
     },
     {
-      "checkpoint_id": "1f1f7fc8-ceed-6e30-8004-d5f119521472",
+      "checkpoint_id": "1f1f9829-989d-6212-8004-7299461a5f96",
       "step": 4,
       "source": "loop",
       "written_by": "compose_tool_answer",

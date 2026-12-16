@@ -1,8 +1,8 @@
 {
   "case_id": "terna",
   "trace_version": 3,
-  "run_id": "2ec9b817-aa68-4953-9b6a-7123fd4be157",
-  "created_at": "2026-12-14T20:21:35.928+00:00",
+  "run_id": "880bd05c-3776-45d1-a373-5e057e62c35e",
+  "created_at": "2026-12-16T18:57:27.138+00:00",
   "question": "¿Qué pasa si la terna no me convence?",
   "question_length": 37,
   "generation_model": "madrid-spain/openrouter/openai/gpt-6-luna",
@@ -11,7 +11,7 @@
   "outcome": "answered",
   "answer": "Si ninguno de los candidatos de la terna inicial te convence, podemos hacer una ronda adicional de búsqueda sin costo, siempre que nos des feedback específico sobre por qué no encajaron.\n\nFuentes:\n- objection-handling › Manejo de Objeciones Comunes de Prospectos › ¿Qué pasa si no estoy conforme con la terna presentada?",
   "error": null,
-  "duration_ms": 4169.5,
+  "duration_ms": 4255.9,
   "sources_used": [
     "knowledge"
   ],
@@ -22,8 +22,10 @@
     "incident_query": null,
     "inventory_query": null,
     "knowledge_question": null,
-    "fallback": false,
+    "unsupported_filters": [],
+    "router_fallback": false,
     "fallback_reason": null,
+    "fallback_rule": null,
     "discarded": []
   },
   "path": [
@@ -35,7 +37,7 @@
   "nodes": [
     {
       "node": "receive_question",
-      "started_at": "2026-12-14T20:21:35.930+00:00",
+      "started_at": "2026-12-16T18:57:27.140+00:00",
       "duration_ms": 0.0,
       "route": "route_question",
       "result": {
@@ -45,8 +47,8 @@
     },
     {
       "node": "route_question",
-      "started_at": "2026-12-14T20:21:35.930+00:00",
-      "duration_ms": 2652.9,
+      "started_at": "2026-12-16T18:57:27.140+00:00",
+      "duration_ms": 2984.3,
       "route": "retrieve",
       "result": {
         "route": {
@@ -56,8 +58,10 @@
           "incident_query": null,
           "inventory_query": null,
           "knowledge_question": null,
-          "fallback": false,
+          "unsupported_filters": [],
+          "router_fallback": false,
           "fallback_reason": null,
+          "fallback_rule": null,
           "discarded": []
         }
       },
@@ -65,8 +69,8 @@
     },
     {
       "node": "retrieve",
-      "started_at": "2026-12-14T20:21:38.584+00:00",
-      "duration_ms": 452.8,
+      "started_at": "2026-12-16T18:57:30.125+00:00",
+      "duration_ms": 403.3,
       "route": "generate",
       "result": {
         "chunks": 3,
@@ -92,8 +96,8 @@
     },
     {
       "node": "generate",
-      "started_at": "2026-12-14T20:21:39.037+00:00",
-      "duration_ms": 1059.1,
+      "started_at": "2026-12-16T18:57:30.529+00:00",
+      "duration_ms": 862.8,
       "route": "__end__",
       "result": {
         "answer_length": 320,
@@ -105,7 +109,7 @@
   ],
   "checkpoints": [
     {
-      "checkpoint_id": "1f1f7fbf-5e22-6eb9-bfff-16a31fb698ce",
+      "checkpoint_id": "1f1f9828-9658-62ed-bfff-b7f4dce66d96",
       "step": -1,
       "source": "input",
       "written_by": null,
@@ -114,7 +118,7 @@
       ]
     },
     {
-      "checkpoint_id": "1f1f7fbf-5e24-6fd7-8000-f020ea32a493",
+      "checkpoint_id": "1f1f9828-965a-60dc-8000-1a212ceeb13b",
       "step": 0,
       "source": "loop",
       "written_by": "__start__",
@@ -123,7 +127,7 @@
       ]
     },
     {
-      "checkpoint_id": "1f1f7fbf-5e26-67aa-8001-5641f922ed24",
+      "checkpoint_id": "1f1f9828-965b-6b41-8001-6f7d43b7f056",
       "step": 1,
       "source": "loop",
       "written_by": "receive_question",
@@ -132,7 +136,7 @@
       ]
     },
     {
-      "checkpoint_id": "1f1f7fbf-7774-652b-8002-69782e62d331",
+      "checkpoint_id": "1f1f9828-b2d3-6225-8002-49c024a38f25",
       "step": 2,
       "source": "loop",
       "written_by": "route_question",
@@ -141,7 +145,7 @@
       ]
     },
     {
-      "checkpoint_id": "1f1f7fbf-7bc7-63d7-8003-eb60592b01c1",
+      "checkpoint_id": "1f1f9828-b6ad-6c10-8003-48213b515b89",
       "step": 3,
       "source": "loop",
       "written_by": "retrieve",
@@ -150,7 +154,7 @@
       ]
     },
     {
-      "checkpoint_id": "1f1f7fbf-85e2-6528-8004-651c721eaf35",
+      "checkpoint_id": "1f1f9828-beea-633a-8004-5f49e5dcd35d",
       "step": 4,
       "source": "loop",
       "written_by": "generate",

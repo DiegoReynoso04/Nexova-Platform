@@ -34,8 +34,9 @@ ID_PREFIX_MIN_LENGTH = 8
 
 ToolName = Literal["incidents", "inventory"]
 # Por qué una tool no dio un resultado utilizable. `no_reference`: la pregunta nombra un
-# identificador que no es un UUID ni un prefijo válido (p. ej. «el ticket 482»).
-ToolFailureCause = Literal["timeout", "unavailable", "not_found", "no_reference"]
+# identificador que no es un UUID ni un prefijo válido (p. ej. «el ticket 482»). `unsupported_filter`:
+# la pregunta solo da criterios que el gestor de incidencias no tiene (p. ej. «en Madrid»).
+ToolFailureCause = Literal["timeout", "unavailable", "not_found", "no_reference", "unsupported_filter"]
 
 _Result = TypeVar("_Result")
 
@@ -67,6 +68,17 @@ class IncidentQuery(TypedDict):
     origin: str | None
     branch: str | None
     limit: int
+
+
+class UnsupportedFilter(TypedDict):
+    """Un criterio de la pregunta por el que el gestor de incidencias no puede filtrar.
+
+    `filter`: el filtro cuyo vocabulario no tiene ese valor, u `other` si no corresponde a ninguno
+    («urgentes»). `value`: el criterio tal como está escrito en la pregunta; `None` si lo que propuso el
+    modelo no aparece en ella (nunca se cita texto del modelo)."""
+
+    filter: Literal["status", "category", "origin", "branch", "other"]
+    value: str | None
 
 
 class IncidentLookup(TypedDict):
@@ -111,8 +123,8 @@ class InventoryLookup(TypedDict):
 class ToolResult(TypedDict):
     """Una llamada a una tool: su entrada, su salida tipada (o `None`) y, si falló, la causa y la clase.
 
-    `input` es `None` cuando el enrutador descartó la referencia de la pregunta (`no_reference`): la
-    tool no llega a llamar al lector."""
+    `input` es `None` cuando el enrutador descartó la referencia de la pregunta (`no_reference`) o todos
+    sus criterios (`unsupported_filter`): la tool no llega a llamar al lector."""
 
     tool: ToolName
     input: IncidentQuery | InventoryQuery | None

@@ -1,8 +1,8 @@
 {
   "case_id": "inventory_stock_hub",
   "trace_version": 3,
-  "run_id": "e40e0380-40df-44f7-9156-1cb42a07dfda",
-  "created_at": "2026-12-14T20:26:13.640+00:00",
+  "run_id": "40620952-f1e4-430f-a9dc-17d154837b8f",
+  "created_at": "2026-12-16T18:59:08.754+00:00",
   "question": "¿Tenemos stock de hubs USB-C?",
   "question_length": 29,
   "generation_model": "madrid-spain/openrouter/openai/gpt-6-luna",
@@ -11,7 +11,7 @@
   "outcome": "answered",
   "answer": "Del producto «Hub USB-C» (SKU NXV-PER-002, oficina Miami) hay 4 unidades en stock ahora mismo.\n\nFuentes: inventario",
   "error": null,
-  "duration_ms": 2547.1,
+  "duration_ms": 4125.2,
   "sources_used": [
     "inventory"
   ],
@@ -26,8 +26,10 @@
       "limit": 5
     },
     "knowledge_question": null,
-    "fallback": false,
+    "unsupported_filters": [],
+    "router_fallback": false,
     "fallback_reason": null,
+    "fallback_rule": null,
     "discarded": []
   },
   "path": [
@@ -39,7 +41,7 @@
   "nodes": [
     {
       "node": "receive_question",
-      "started_at": "2026-12-14T20:26:13.641+00:00",
+      "started_at": "2026-12-16T18:59:08.756+00:00",
       "duration_ms": 0.0,
       "route": "route_question",
       "result": {
@@ -49,8 +51,8 @@
     },
     {
       "node": "route_question",
-      "started_at": "2026-12-14T20:26:13.641+00:00",
-      "duration_ms": 1634.8,
+      "started_at": "2026-12-16T18:59:08.756+00:00",
+      "duration_ms": 3256.0,
       "route": "lookup_inventory",
       "result": {
         "route": {
@@ -64,8 +66,10 @@
             "limit": 5
           },
           "knowledge_question": null,
-          "fallback": false,
+          "unsupported_filters": [],
+          "router_fallback": false,
           "fallback_reason": null,
+          "fallback_rule": null,
           "discarded": []
         }
       },
@@ -73,8 +77,8 @@
     },
     {
       "node": "lookup_inventory",
-      "started_at": "2026-12-14T20:26:15.277+00:00",
-      "duration_ms": 907.0,
+      "started_at": "2026-12-16T18:59:12.013+00:00",
+      "duration_ms": 863.1,
       "route": "compose_tool_answer",
       "result": {
         "tool": {
@@ -103,7 +107,7 @@
     },
     {
       "node": "compose_tool_answer",
-      "started_at": "2026-12-14T20:26:16.185+00:00",
+      "started_at": "2026-12-16T18:59:12.877+00:00",
       "duration_ms": 0.0,
       "route": "__end__",
       "result": {
@@ -116,7 +120,7 @@
   ],
   "checkpoints": [
     {
-      "checkpoint_id": "1f1f7fc9-b699-6f12-bfff-0fad23be376d",
+      "checkpoint_id": "1f1f982c-5f6d-6d19-bfff-8b241fb55aec",
       "step": -1,
       "source": "input",
       "written_by": null,
@@ -125,7 +129,7 @@
       ]
     },
     {
-      "checkpoint_id": "1f1f7fc9-b69b-669a-8000-e2969595bf85",
+      "checkpoint_id": "1f1f982c-5f6f-6bbc-8000-5a8f78748cb1",
       "step": 0,
       "source": "loop",
       "written_by": "__start__",
@@ -134,7 +138,7 @@
       ]
     },
     {
-      "checkpoint_id": "1f1f7fc9-b69c-6d8e-8001-98598c56d40c",
+      "checkpoint_id": "1f1f982c-5f71-6691-8001-4d98c83f0949",
       "step": 1,
       "source": "loop",
       "written_by": "receive_question",
@@ -143,7 +147,7 @@
       ]
     },
     {
-      "checkpoint_id": "1f1f7fc9-c635-651d-8002-51b9f504cf82",
+      "checkpoint_id": "1f1f982c-7e80-66ff-8002-88d5d967f48a",
       "step": 2,
       "source": "loop",
       "written_by": "route_question",
@@ -152,7 +156,7 @@
       ]
     },
     {
-      "checkpoint_id": "1f1f7fc9-cedd-6b3d-8003-a6117acabc5a",
+      "checkpoint_id": "1f1f982c-86bd-6682-8003-e1d8ac4a9e91",
       "step": 3,
       "source": "loop",
       "written_by": "lookup_inventory",
@@ -161,7 +165,7 @@
       ]
     },
     {
-      "checkpoint_id": "1f1f7fc9-cee0-6530-8004-2afc51f5fb86",
+      "checkpoint_id": "1f1f982c-86bf-6a9a-8004-6f3e907f80a4",
       "step": 4,
       "source": "loop",
       "written_by": "compose_tool_answer",

@@ -27,7 +27,8 @@ Parte 2 (enrutamiento y tools fuera del RAG):
 12. Inventario: solo `inventory`, y el stock de la respuesta es el de la tool.
 13. Listado por filtro: «en curso» → `status=in_progress`, y el recuento es el de la tool.
 14. Sin referencia («ticket 482»): la referencia se descarta y la tool no lee nada.
-15. Un criterio que el gestor no tiene («en Madrid»): la respuesta dice que no aplicó ningún filtro.
+15. Un criterio que el gestor no tiene («en Madrid») y ningún otro: no se lee nada y la respuesta no da
+    ninguna cifra; dice qué sucursales hay.
 Además: cada fixture es el de su caso, con el modelo y el umbral de producción, sus fuentes en orden
 y una decisión del enrutador real (sin fallback), y ninguno lleva secretos, URLs, el texto de los
 chunks ni la `description` de una incidencia.
@@ -42,7 +43,7 @@ import pytest
 from agent.answers import FALLBACK_ANSWERS
 from agent.state import NO_INFORMATION_ANSWER
 from agent.tracing import TRACE_VERSION
-from nexova_shared.incidents import IncidentStatus
+from nexova_shared.incidents import BRANCH_LABELS, IncidentStatus
 
 ROOT = Path(__file__).resolve().parents[2]
 EVAL_DIR = ROOT / "data" / "eval" / "agent"
@@ -91,7 +92,8 @@ def test_each_fixture_is_the_real_trace_of_its_case(case_id: str) -> None:
 @pytest.mark.parametrize("case_id", sorted(set(CASES) - {"empty_question"}))
 def test_the_real_router_decided_every_route_without_falling_back(case_id: str) -> None:
     recorded = trace(case_id)
-    assert recorded["route"]["fallback"] is False and recorded["route"]["fallback_reason"] is None
+    route = recorded["route"]
+    assert (route["router_fallback"], route["fallback_reason"], route["fallback_rule"]) == (False, None, None)
     assert recorded["route"]["sources"] == recorded["sources_used"]
     assert node(recorded, "route_question")["result"] == {"route": recorded["route"]}
 
@@ -326,9 +328,16 @@ def test_eval_14_a_question_without_a_usable_reference_reads_nothing() -> None:
     assert "UUID" in recorded["answer"] and not any(status in recorded["answer"] for status in STATUSES)
 
 
-def test_eval_15_a_criterion_the_manager_does_not_have_is_not_passed_off_as_applied() -> None:
+def test_eval_15_a_criterion_the_manager_does_not_have_never_gets_the_total_of_the_manager() -> None:
     recorded = trace("incidents_unsupported_filter")
-    query = recorded["route"]["incident_query"]
-    assert [query[name] for name in ("status", "category", "origin", "branch")] == [None] * 4
-    assert recorded["answer"].startswith(f"Hay {tool_of(recorded)['output']['total']} incidencias")
-    assert "Filtros aplicados: ninguno. El gestor solo filtra por estado, categoría, origen y sucursal." in recorded["answer"]
+    assert recorded["route"]["incident_query"] is None
+    assert recorded["route"]["unsupported_filters"] == [{"filter": "branch", "value": "Madrid"}]
+    tool = tool_of(recorded)
+    assert (tool["cause"], tool["input"], tool["output"]) == ("unsupported_filter", None, None)
+    assert recorded["outcome"] == "tool_fallback"
+    answer = recorded["answer"]
+    assert answer.startswith("El gestor de incidencias no tiene la sucursal «Madrid». Las sucursales son: ")
+    assert all(label in answer for label in BRANCH_LABELS.values())
+    # Ni el total del gestor ni ninguna otra cifra, ni un listado.
+    assert re.search(r"\d", answer) is None and "Hay " not in answer
+    assert sources_block(answer) == "Fuentes: ninguna"

@@ -12,7 +12,7 @@ Librería de la API de Nexova, como `telemetry` y `task_queue`: la imagen la cop
 |---|---|
 | `state.py` | `AgentState` (sin historial), `Chunk`, `RouteDecision`, `QUESTION_MAX_LENGTH` (500) y la respuesta fija sin información |
 | `nodes.py` | `receive_question`, `retrieve`, `generate`, `no_information`, `invalid_question`; Parte 2: `route_question`, `lookup_incidents`, `lookup_inventory`, `compose_tool_answer`, `tool_fallback`, `combine_answers`; y las funciones de enrutado. `knowledge_rag` se importa al usarlo |
-| `router.py` | `decide()`: pide a `GENERATION_MODEL` una decisión en JSON (5 s) y la valida de forma determinista; cualquier fallo → la ruta de conocimiento |
+| `router.py` | `decide()`: pide a `GENERATION_MODEL` una decisión en JSON (5 s) y la valida de forma determinista; si el modelo falla → la tool de incidencias cuando la pregunta lleva una referencia y, si no, la ruta de conocimiento |
 | `tools.py` | Contratos tipados, los Protocols `IncidentReader` e `InventoryReader` (solo lecturas), las dos consultas, `TOOL_TIMEOUT_SECONDS = 3` y `call_with_timeout` |
 | `answers.py` | Respuestas sin LLM: plantillas, textos fijos de fallback y cómo se une una respuesta mixta |
 | `graph.py` | `build_graph(load_rag, route_model=…, incidents=…, inventory=…, wrap=…)`, `compile_graph(graph, checkpointer=…)` (`GraphStructureError`) y `mermaid()` |

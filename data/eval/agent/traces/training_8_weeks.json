@@ -1,17 +1,17 @@
 {
   "case_id": "training_8_weeks",
   "trace_version": 3,
-  "run_id": "70f6f636-9644-40a5-bcde-e1b3f921bd92",
-  "created_at": "2026-12-14T20:21:23.866+00:00",
+  "run_id": "056eba8f-56c1-465e-a905-cee8434136c8",
+  "created_at": "2026-12-16T18:57:14.010+00:00",
   "question": "¿Cuánto cuesta un programa de formación de 8 semanas?",
   "question_length": 53,
   "generation_model": "madrid-spain/openrouter/openai/gpt-6-luna",
   "min_score": 0.25,
   "top_k": 5,
   "outcome": "answered",
-  "answer": "El programa de formación de 8 semanas cuesta desde 6.200 USD para grupos de hasta 15 personas. La formación puede ser presencial, virtual o híbrida. ¿Cuántas personas participarían para confirmar si aplica esa tarifa?\n\nFuentes:\n- pricing-model › Modelo de Tarifas › Formación corporativa\n- service-lines › Líneas de Servicio › Formación corporativa en habilidades blandas y liderazgo",
+  "answer": "Para grupos de hasta 15 personas, el programa de formación de 8 semanas cuesta desde 6.200 USD. Si el grupo es mayor, requiere una cotización personalizada.\n\nFuentes:\n- pricing-model › Modelo de Tarifas › Formación corporativa",
   "error": null,
-  "duration_ms": 5220.4,
+  "duration_ms": 5109.1,
   "sources_used": [
     "knowledge"
   ],
@@ -22,8 +22,10 @@
     "incident_query": null,
     "inventory_query": null,
     "knowledge_question": null,
-    "fallback": false,
+    "unsupported_filters": [],
+    "router_fallback": false,
     "fallback_reason": null,
+    "fallback_rule": null,
     "discarded": []
   },
   "path": [
@@ -35,7 +37,7 @@
   "nodes": [
     {
       "node": "receive_question",
-      "started_at": "2026-12-14T20:21:23.869+00:00",
+      "started_at": "2026-12-16T18:57:14.013+00:00",
       "duration_ms": 0.0,
       "route": "route_question",
       "result": {
@@ -45,8 +47,8 @@
     },
     {
       "node": "route_question",
-      "started_at": "2026-12-14T20:21:23.870+00:00",
-      "duration_ms": 2953.9,
+      "started_at": "2026-12-16T18:57:14.013+00:00",
+      "duration_ms": 3272.1,
       "route": "retrieve",
       "result": {
         "route": {
@@ -56,8 +58,10 @@
           "incident_query": null,
           "inventory_query": null,
           "knowledge_question": null,
-          "fallback": false,
+          "unsupported_filters": [],
+          "router_fallback": false,
           "fallback_reason": null,
+          "fallback_rule": null,
           "discarded": []
         }
       },
@@ -65,8 +69,8 @@
     },
     {
       "node": "retrieve",
-      "started_at": "2026-12-14T20:21:26.825+00:00",
-      "duration_ms": 968.1,
+      "started_at": "2026-12-16T18:57:17.286+00:00",
+      "duration_ms": 1066.3,
       "route": "generate",
       "result": {
         "chunks": 3,
@@ -92,12 +96,12 @@
     },
     {
       "node": "generate",
-      "started_at": "2026-12-14T20:21:27.794+00:00",
-      "duration_ms": 1290.1,
+      "started_at": "2026-12-16T18:57:18.354+00:00",
+      "duration_ms": 762.7,
       "route": "__end__",
       "result": {
-        "answer_length": 383,
-        "answer": "El programa de formación de 8 semanas cuesta desde 6.200 USD para grupos de hasta 15 personas. La formación puede ser presencial, virtual o híbrida. ¿Cuántas personas participarían para confirmar si aplica esa tarifa?\n\nFuentes:\n- pricing-model › Modelo de Tarifas › Formación corporativa\n- service-lines › Líneas de Servicio › Formación corporativa en habilidades blandas y liderazgo",
+        "answer_length": 226,
+        "answer": "Para grupos de hasta 15 personas, el programa de formación de 8 semanas cuesta desde 6.200 USD. Si el grupo es mayor, requiere una cotización personalizada.\n\nFuentes:\n- pricing-model › Modelo de Tarifas › Formación corporativa",
         "outcome": "answered"
       },
       "error": null
@@ -105,7 +109,7 @@
   ],
   "checkpoints": [
     {
-      "checkpoint_id": "1f1f7fbe-eb1d-67a6-bfff-344d043ec8ab",
+      "checkpoint_id": "1f1f9828-1927-6547-bfff-d71e604bbb7a",
       "step": -1,
       "source": "input",
       "written_by": null,
@@ -114,7 +118,7 @@
       ]
     },
     {
-      "checkpoint_id": "1f1f7fbe-eb20-6cf7-8000-28f383148410",
+      "checkpoint_id": "1f1f9828-1929-63e3-8000-76cdcf075681",
       "step": 0,
       "source": "loop",
       "written_by": "__start__",
@@ -123,7 +127,7 @@
       ]
     },
     {
-      "checkpoint_id": "1f1f7fbe-eb22-6fd7-8001-4060e2f3d804",
+      "checkpoint_id": "1f1f9828-192b-67e6-8001-b77167c396f3",
       "step": 1,
       "source": "loop",
       "written_by": "receive_question",
@@ -132,7 +136,7 @@
       ]
     },
     {
-      "checkpoint_id": "1f1f7fbf-0750-6d82-8002-db1635311d50",
+      "checkpoint_id": "1f1f9828-3861-65be-8002-25c7a84e2401",
       "step": 2,
       "source": "loop",
       "written_by": "route_question",
@@ -141,7 +145,7 @@
       ]
     },
     {
-      "checkpoint_id": "1f1f7fbf-108e-6db3-8003-dfd061bc0a1c",
+      "checkpoint_id": "1f1f9828-428f-60be-8003-4eec28f913f1",
       "step": 3,
       "source": "loop",
       "written_by": "retrieve",
@@ -150,7 +154,7 @@
       ]
     },
     {
-      "checkpoint_id": "1f1f7fbf-1cde-64e0-8004-3f19bfec2199",
+      "checkpoint_id": "1f1f9828-49d8-61ca-8004-477998b57355",
       "step": 4,
       "source": "loop",
       "written_by": "generate",

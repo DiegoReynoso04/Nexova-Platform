@@ -1,8 +1,8 @@
 {
   "case_id": "incidents_in_progress",
   "trace_version": 3,
-  "run_id": "5ac154c5-6898-4faf-8f8d-28d3ea5ecc5c",
-  "created_at": "2026-12-16T18:08:12.910+00:00",
+  "run_id": "359c5194-24a8-483d-9db0-1f7866db5b2b",
+  "created_at": "2026-12-16T18:58:20.134+00:00",
   "question": "¿Qué incidencias están en curso ahora mismo?",
   "question_length": 44,
   "generation_model": "madrid-spain/openrouter/openai/gpt-6-luna",
@@ -11,7 +11,7 @@
   "outcome": "answered",
   "answer": "Hay 2 incidencias con estado «in_progress»:\n- d9b91590-2fd9-4dd3-a194-b840d4ebb2e6 («Incidencia fallo en consultor de base de datos»): estado «in_progress», categoría technical_failure, origen branch, sucursal Central — Sede Valencia, creada 2026-10-07 21:21 UTC, actualizada 2026-10-07 21:22 UTC.\n- 5fcb8779-cbd7-44e6-a01a-4d67c0e62db5 («Synthetic ticket 028»): estado «in_progress», categoría technical_failure, origen customer, sucursal Central — Sede Valencia, creada 2026-08-28 00:00 UTC, actualizada 2026-10-27 23:22 UTC.\n\nFiltros aplicados: estado «in_progress». El gestor solo filtra por estado, categoría, origen y sucursal.\n\nFuentes: gestor de incidencias",
   "error": null,
-  "duration_ms": 2621.7,
+  "duration_ms": 4494.6,
   "sources_used": [
     "incidents"
   ],
@@ -30,8 +30,10 @@
     },
     "inventory_query": null,
     "knowledge_question": null,
-    "fallback": false,
+    "unsupported_filters": [],
+    "router_fallback": false,
     "fallback_reason": null,
+    "fallback_rule": null,
     "discarded": []
   },
   "path": [
@@ -43,7 +45,7 @@
   "nodes": [
     {
       "node": "receive_question",
-      "started_at": "2026-12-16T18:08:12.914+00:00",
+      "started_at": "2026-12-16T18:58:20.136+00:00",
       "duration_ms": 0.0,
       "route": "route_question",
       "result": {
@@ -53,8 +55,8 @@
     },
     {
       "node": "route_question",
-      "started_at": "2026-12-16T18:08:12.914+00:00",
-      "duration_ms": 2611.9,
+      "started_at": "2026-12-16T18:58:20.136+00:00",
+      "duration_ms": 4483.1,
       "route": "lookup_incidents",
       "result": {
         "route": {
@@ -72,8 +74,10 @@
           },
           "inventory_query": null,
           "knowledge_question": null,
-          "fallback": false,
+          "unsupported_filters": [],
+          "router_fallback": false,
           "fallback_reason": null,
+          "fallback_rule": null,
           "discarded": []
         }
       },
@@ -81,8 +85,8 @@
     },
     {
       "node": "lookup_incidents",
-      "started_at": "2026-12-16T18:08:15.526+00:00",
-      "duration_ms": 2.0,
+      "started_at": "2026-12-16T18:58:24.621+00:00",
+      "duration_ms": 3.4,
       "route": "compose_tool_answer",
       "result": {
         "tool": {
@@ -118,8 +122,8 @@
     },
     {
       "node": "compose_tool_answer",
-      "started_at": "2026-12-16T18:08:15.529+00:00",
-      "duration_ms": 0.0,
+      "started_at": "2026-12-16T18:58:24.625+00:00",
+      "duration_ms": 0.1,
       "route": "__end__",
       "result": {
         "answer_length": 665,
@@ -131,7 +135,7 @@
   ],
   "checkpoints": [
     {
-      "checkpoint_id": "1f1f97ba-88a4-64e9-bfff-841b9ae3ba24",
+      "checkpoint_id": "1f1f982a-8fbf-6c16-bfff-f96ae7b4b7a1",
       "step": -1,
       "source": "input",
       "written_by": null,
@@ -140,7 +144,7 @@
       ]
     },
     {
-      "checkpoint_id": "1f1f97ba-88a6-6f7f-8000-c749eb857876",
+      "checkpoint_id": "1f1f982a-8fc1-6f7c-8000-092c6ddadd84",
       "step": 0,
       "source": "loop",
       "written_by": "__start__",
@@ -149,7 +153,7 @@
       ]
     },
     {
-      "checkpoint_id": "1f1f97ba-88a9-6211-8001-cd15629783f3",
+      "checkpoint_id": "1f1f982a-8fc4-6aed-8001-00a280ec71cf",
       "step": 1,
       "source": "loop",
       "written_by": "receive_question",
@@ -158,7 +162,7 @@
       ]
     },
     {
-      "checkpoint_id": "1f1f97ba-a193-61e2-8002-5ad723c5f44d",
+      "checkpoint_id": "1f1f982a-ba88-623d-8002-5f78371d04e0",
       "step": 2,
       "source": "loop",
       "written_by": "route_question",
@@ -167,7 +171,7 @@
       ]
     },
     {
-      "checkpoint_id": "1f1f97ba-a199-63cd-8003-ea5349bd1a9b",
+      "checkpoint_id": "1f1f982a-ba93-6185-8003-9f9214033706",
       "step": 3,
       "source": "loop",
       "written_by": "lookup_incidents",
@@ -176,7 +180,7 @@
       ]
     },
     {
-      "checkpoint_id": "1f1f97ba-a19a-6b8a-8004-56f97f5f50ba",
+      "checkpoint_id": "1f1f982a-ba96-6151-8004-407b870f5d40",
       "step": 4,
       "source": "loop",
       "written_by": "compose_tool_answer",

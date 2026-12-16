@@ -13,7 +13,7 @@ o la causa del fallo de la tool) y `tool_answer` (el texto de la parte de la too
 
 from typing import Literal, NotRequired, TypedDict
 
-from agent.tools import IncidentQuery, InventoryQuery, ToolResult
+from agent.tools import IncidentQuery, InventoryQuery, ToolResult, UnsupportedFilter
 
 # El mismo límite que `POST /knowledge/query` (`app/modules/knowledge/schemas.py`); lo comprueba
 # `services/api/tests/test_agent_api.py`. Se repite aquí porque `agent` no importa `app`.
@@ -24,6 +24,8 @@ QuestionError = Literal["question_empty", "question_too_long"]
 # Las fuentes que puede usar una corrida: la base de conocimiento (RAG) y las dos tools.
 Source = Literal["knowledge", "incidents", "inventory"]
 SOURCES: tuple[Source, ...] = ("knowledge", "incidents", "inventory")
+# La regla que elige la ruta cuando el modelo del enrutador no da una decisión utilizable.
+FallbackRule = Literal["incident_reference", "knowledge"]
 
 # Texto de cada error de pregunta, para quien llame al grafo directamente (la API valida antes con 422).
 QUESTION_ERRORS: dict[str, str] = {
@@ -55,19 +57,25 @@ class RouteDecision(TypedDict):
 
     - `sources`: en el orden en que se usan; como mucho una tool, y siempre antes que `knowledge`.
     - `incident_query` / `inventory_query`: los argumentos validados de la tool elegida; `None` si
-      no se eligió o si se descartó su referencia (la tool responde `no_reference`).
+      no se eligió o si se descartó su referencia (la tool responde `no_reference`) o todos sus
+      criterios (`unsupported_filter`).
+    - `unsupported_filters`: los criterios de la pregunta que el gestor de incidencias no tiene.
     - `knowledge_question`: la parte de conocimiento de una pregunta mixta; `None` si la ruta es
       solo de conocimiento (entonces el RAG recibe la pregunta original, como en la Parte 1).
-    - `fallback`: el modelo falló, agotó el tiempo o devolvió algo inválido, y la ruta es `knowledge`;
-      `fallback_reason` dice por qué. `discarded`: lo que propuso el modelo y la validación quitó.
+    - `router_fallback`: el modelo falló, agotó el tiempo o devolvió algo inválido, y la ruta la eligió
+      una regla fija. `fallback_reason` dice por qué y `fallback_rule`, qué regla: `incident_reference`
+      (la pregunta lleva la referencia de una incidencia → `incidents`) o `knowledge` (no la lleva).
+    - `discarded`: lo que propuso el modelo y la validación quitó.
     """
 
     sources: list[Source]
     incident_query: IncidentQuery | None
     inventory_query: InventoryQuery | None
     knowledge_question: str | None
-    fallback: bool
+    unsupported_filters: list[UnsupportedFilter]
+    router_fallback: bool
     fallback_reason: str | None
+    fallback_rule: FallbackRule | None
     discarded: list[str]
 
 

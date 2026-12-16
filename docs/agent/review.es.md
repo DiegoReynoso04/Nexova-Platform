@@ -115,11 +115,11 @@ Lo que añade la Parte 2 y cómo comprobarlo. Diseño: [`agent-design.es.md`](./
 
 | Qué | Comando | Esperado |
 |---|---|---|
-| Grafo, tools, enrutador y evals (un paso) | `services\api\.venv\Scripts\python -m pytest tests/pipelines/test_agent_graph.py tests/pipelines/test_agent_tools.py tests/pipelines/test_agent_evals.py -W error` | `201 passed` (41 + 97 + 63) |
+| Grafo, tools, enrutador y evals (un paso) | `services\api\.venv\Scripts\python -m pytest tests/pipelines/test_agent_graph.py tests/pipelines/test_agent_tools.py tests/pipelines/test_agent_evals.py -W error` | `232 passed` (41 + 128 + 63) |
 | Lectores en PostgreSQL (opcional; un PostgreSQL **local** desechable, nunca la demo) | `$env:AGENT_READERS_TEST_DATABASE_URL = "postgresql://…@127.0.0.1:…/…"` y luego `services\api\.venv\Scripts\python -m unittest services/api/tests/test_agent_readers.py` | `Ran 18 tests … OK` (sin la variable: 4 omitidos) |
 | El resto de la API | los comandos de §2 | `OK` / todo en verde |
 
-Lo que prueba `test_agent_tools.py` con dobles: el límite de 3 s es real (un lector colgado → `tool_fallback` en 3–4 s, el hilo es daemon), la validación del enrutador (un id que no está en la pregunta, un prefijo de menos de 8 hexadecimales, un filtro fuera del vocabulario, una segunda tool, cada fallo del modelo → ruta de conocimiento), las plantillas y los fallbacks fijos (sin estado ni stock en ningún fallback) y los campos del trace v3. Lo que prueba `test_agent_architecture.py`: el código de las tools no llama a ningún método de escritura, y solo `router.py` importa `knowledge_index`, dentro de una función.
+Lo que prueba `test_agent_tools.py` con dobles: el límite de 3 s es real (un lector colgado → `tool_fallback` en 3–4 s, el hilo es daemon), la validación del enrutador (un id que no está en la pregunta, un prefijo de menos de 8 hexadecimales, un filtro fuera del vocabulario, una segunda tool), su regla de fallback (un modelo que falla, tarda o devuelve algo inutilizable → `incidents` si la pregunta lleva una referencia y `knowledge` si no; cuando el modelo responde, su decisión manda), los criterios no soportados (solos → ni recuento ni listado; con otro aplicado → van primero), las plantillas y los fallbacks fijos (sin estado ni stock en ningún fallback) y los campos del trace v3. Lo que prueba `test_agent_architecture.py`: el código de las tools no llama a ningún método de escritura, y solo `router.py` importa `knowledge_index`, dentro de una función.
 
 ### 9.2 En Docker
 
@@ -134,12 +134,13 @@ Por `localhost:3001/backend` (o `/docs`), *Authorize* con cualquier usuario, `PO
 | «¿En qué estado está la incidencia 00000000-0000-4000-8000-000000000000?» | «No encuentro ninguna incidencia con ese identificador…», sin estado |
 | «¿En qué estado está el ticket 482?» | La respuesta fija que explica que las incidencias se identifican con un UUID; no se lee nada |
 | «¿Está resuelta la incidencia `<8 primeros caracteres de una abierta>`?» | Su estado real («open»), nunca «no encuentro» |
-| «¿Cuántas incidencias hay en la sucursal de Madrid?» | El total, con «Filtros aplicados: ninguno. El gestor solo filtra por estado, categoría, origen y sucursal.» |
+| «¿Cuántas incidencias hay en la sucursal de Madrid?» | «El gestor de incidencias no tiene la sucursal «Madrid». Las sucursales son: …», sin ninguna cifra; `cause: unsupported_filter` en el trace |
+| «¿Cuántas incidencias abiertas hay en la sucursal de Madrid?» | Empieza por «No he podido filtrar por «Madrid»: …»; después, «Con el resto de criterios:» y las abiertas |
 | `docker compose stop qdrant`, luego una pregunta de incidencias y una de conocimiento, y después **`docker compose start qdrant`** | Incidencias: 200 (las tools no dependen del RAG). Conocimiento: el mismo 503 `knowledge_unavailable` de la Parte 1 |
 
 Después, `docker compose exec api python -m agent.cli list --limit 10`: una línea por corrida con sus fuentes en orden (`incidents`, `knowledge`, `incidents,knowledge`, `inventory`) y su camino; y `show <run_id>` de la corrida de incidencias: `trace_version` 3, `sources_used`, `route` (la decisión validada) y, en `lookup_incidents`, `tool` con la entrada, el id y el estado, la causa y la clase del error; ni título ni descripción.
 
-**El fallback de «servicio caído»** no se reproduce parando el gestor de incidencias (vive dentro del proceso de la API): está en el trace grabado `incident_manager_timeout` (un lector colgado inyectado solo en ese caso, 3007,9 ms → `tool_fallback`) y en `test_agent_api.py` (`get` que lanza → 200 con «No he podido confirmar…» y `unavailable`/`OSError` en el trace).
+**El fallback de «servicio caído»** no se reproduce parando el gestor de incidencias (vive dentro del proceso de la API): está en el trace grabado `incident_manager_timeout` (un lector colgado inyectado solo en ese caso, 3012,1 ms → `tool_fallback`) y en `test_agent_api.py` (`get` que lanza → 200 con «No he podido confirmar…» y `unavailable`/`OSError` en el trace).
 
 ### 9.3 Regrabar los traces
 

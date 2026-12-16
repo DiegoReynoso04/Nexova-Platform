@@ -19,7 +19,7 @@ import time
 from uuid import UUID, uuid4
 
 import pytest
-from nexova_shared.incidents import IncidentStatus
+from nexova_shared.incidents import BRANCH_LABELS, IncidentStatus
 
 from agent import answers, cli, nodes, router, tools
 from agent.graph import build_graph, compile_graph
@@ -398,6 +398,7 @@ def test_the_rag_receives_the_knowledge_part_of_a_mixed_question() -> None:
 # --- Enrutador: validación determinista de la decisión del modelo ------------------------------
 
 QUESTION_WITH_ID = f"¿En qué estado está la incidencia {OPEN_ID}?"
+WITHOUT_REFERENCE = "¿Cuánto cuesta un headhunting?"
 
 
 def model_returning(payload: object) -> router.RouteModel:
@@ -415,7 +416,7 @@ def incidents_payload(**arguments: object) -> dict:
 
 def test_a_status_question_is_routed_to_the_incident_tool_with_the_literal_id() -> None:
     decision = decide(incidents_payload(incident_id=OPEN_ID.upper()))
-    assert decision["sources"] == ["incidents"] and decision["fallback"] is False
+    assert decision["sources"] == ["incidents"] and decision["router_fallback"] is False
     assert decision["incident_query"] == {"incident_id": OPEN_ID, "id_prefix": None, "status": None, "category": None,
                                           "origin": None, "branch": None, "limit": LOOKUP_LIMIT_DEFAULT}
     assert decision["discarded"] == []
@@ -476,6 +477,101 @@ def test_a_filter_outside_the_vocabulary_is_discarded_and_the_rest_is_kept() -> 
     query = decision["incident_query"]
     assert (query["status"], query["category"], query["branch"]) == (None, "sla_breach", None)
     assert decision["discarded"] == ["status fuera del vocabulario: cerrada", "branch fuera del vocabulario: madrid"]
+    # «cerrada» se cita como está en la pregunta; «madrid» no está en ella, así que no se cita.
+    assert decision["unsupported_filters"] == [{"filter": "status", "value": "cerrada"}, {"filter": "branch", "value": None}]
+
+
+# --- Filtros que el gestor no tiene ------------------------------------------------------------
+
+MADRID = "¿Cuántas incidencias hay en la sucursal de Madrid?"
+BRANCHES_TEXT = "Las sucursales son: Central — Sede Valencia, Valencia — Operaciones, Miami Office y Remoto (empleado sin sede fija)."
+
+
+def test_an_unsupported_filter_alone_neither_lists_nor_counts_and_says_what_exists() -> None:
+    reader = FakeIncidents()
+    state, rag = graph_run(incidents_payload(branch="madrid"), MADRID, incidents=reader)
+    assert state["answer"] == ("El gestor de incidencias no tiene la sucursal «Madrid». " + BRANCHES_TEXT
+                               + "\n\nFuentes: ninguna")
+    assert (state["outcome"], state["tool_result"]["cause"]) == ("tool_fallback", "unsupported_filter")
+    assert state["tool_result"]["input"] is None and reader.calls == [] and rag.calls == []
+    assert all(label in state["answer"] for label in BRANCH_LABELS.values())  # etiquetas de nexova_shared
+
+
+def test_an_applied_filter_plus_a_discarded_one_starts_by_what_it_could_not_filter() -> None:
+    question = "¿Cuántas incidencias abiertas hay en la sucursal de Madrid?"
+    reader = FakeIncidents()
+    state, _ = graph_run(incidents_payload(status="open", branch="Madrid"), question, incidents=reader)
+    answer = state["answer"]
+    assert answer.startswith("No he podido filtrar por «Madrid»: el gestor de incidencias no tiene esa sucursal. " + BRANCHES_TEXT)
+    assert state["outcome"] == "answered" and state["tool_result"]["cause"] is None and reader.calls
+    assert answer.index("No he podido filtrar") < answer.index("Con el resto de criterios") < answer.index(OPEN_ID)
+    assert WORKING_ID not in answer and "Filtros aplicados: estado «open»." in answer
+    assert answer.endswith("Fuentes: gestor de incidencias")
+
+
+def test_an_applied_filter_without_matches_still_starts_by_the_discarded_one() -> None:
+    state, _ = graph_run(incidents_payload(status="discarded", branch="Madrid"), "¿Hay descartadas en Madrid?",
+                         incidents=FakeIncidents())
+    assert state["answer"].startswith("No he podido filtrar por «Madrid»")
+    assert "No hay ninguna incidencia con estado «discarded»" in state["answer"]
+
+
+def test_a_criterion_without_a_filter_of_its_own_is_unsupported_too() -> None:
+    """«Urgentes» no es ningún valor de ningún filtro: el total tampoco responde a eso."""
+    reader = FakeIncidents()
+    state, _ = graph_run(incidents_payload(unsupported=["urgentes"]), "¿Hay incidencias urgentes?", incidents=reader)
+    assert state["answer"] == ("El gestor de incidencias no permite filtrar por «urgentes»: solo filtra por estado, "
+                               "categoría, origen y sucursal.\n\nFuentes: ninguna")
+    assert state["tool_result"]["cause"] == "unsupported_filter" and reader.calls == []
+
+
+def test_a_value_that_is_not_in_the_question_is_never_quoted() -> None:
+    """El texto del modelo no entra en la respuesta: solo se cita lo que escribió el usuario."""
+    state, _ = graph_run(incidents_payload(status="texto del modelo", unsupported="otro texto del modelo"),
+                         "¿Qué incidencias están cerradas?", incidents=FakeIncidents())
+    assert "del modelo" not in state["answer"]
+    assert state["answer"].startswith("El gestor de incidencias no tiene ese estado. Los estados son: open, in_progress, "
+                                      "resolved y discarded.")
+
+
+def test_the_same_unsupported_criterion_is_said_once() -> None:
+    decision = decide(incidents_payload(branch="Madrid", unsupported=["Madrid", " madrid "]), MADRID)
+    assert decision["unsupported_filters"] == [{"filter": "branch", "value": "Madrid"}]
+
+
+def test_the_label_of_a_branch_is_its_value() -> None:
+    for branch, label in BRANCH_LABELS.items():
+        decision = decide(incidents_payload(branch=label), f"¿Qué incidencias hay en {label}?")
+        assert decision["incident_query"]["branch"] == branch.value and decision["unsupported_filters"] == []
+
+
+@pytest.mark.parametrize(("place", "branch"), [("Miami", "miami_office"), ("Remoto", "remote"), ("Valencia", None), ("Madrid", None)])
+def test_part_of_a_label_is_a_branch_only_when_it_names_exactly_one(place: str, branch: str | None) -> None:
+    """«Valencia» está en dos sucursales: no se elige una por el usuario, se le dicen las que hay."""
+    decision = decide(incidents_payload(branch=place), f"¿Cuántas incidencias hay en {place}?")
+    if branch is None:
+        assert decision["incident_query"] is None
+        assert decision["unsupported_filters"] == [{"filter": "branch", "value": place}]
+    else:
+        assert decision["incident_query"]["branch"] == branch and decision["unsupported_filters"] == []
+
+
+def test_a_listing_without_any_criterion_still_counts_everything() -> None:
+    state, _ = graph_run(incidents_payload(), "¿Cuántas incidencias hay?", incidents=FakeIncidents())
+    assert state["answer"].startswith("Hay 2 incidencias") and state["route"]["unsupported_filters"] == []
+
+
+def test_a_reference_makes_an_unsupported_filter_irrelevant() -> None:
+    state, _ = graph_run(incidents_payload(id_prefix="91fa0c77", branch="Madrid"), "¿La 91fa0c77 es de Madrid?",
+                         incidents=FakeIncidents())
+    assert state["route"]["unsupported_filters"] == [] and state["answer"].startswith(f"La incidencia {OPEN_ID}")
+
+
+def test_a_mixed_question_with_an_unsupported_filter_still_answers_the_knowledge_part() -> None:
+    payload = {"sources": ["incidents", "knowledge"], "incidents": {"branch": "Madrid"}, "knowledge_question": "¿Qué garantía tenéis?"}
+    state, rag = graph_run(payload, "¿Cuántas incidencias hay en Madrid y qué garantía tenéis?", incidents=FakeIncidents())
+    assert state["answer"].startswith("El gestor de incidencias no tiene la sucursal «Madrid».") and len(rag.calls) == 2
+    assert state["outcome"] == "tool_fallback" and "garantía de reemplazo" in state["answer"]
 
 
 def test_filters_alone_are_a_listing_with_a_bounded_limit() -> None:
@@ -496,32 +592,86 @@ def test_the_vocabulary_of_the_filters_comes_from_nexova_shared() -> None:
     ('{"sources": []}', "sin fuentes"),
     ('{"sources": ["crm"]}', "sin fuentes"),
 ])
-def test_an_unusable_answer_falls_back_to_the_knowledge_route(raw: str, reason: str) -> None:
-    decision = decide(raw)
-    assert (decision["sources"], decision["fallback"], decision["fallback_reason"]) == (["knowledge"], True, reason)
+def test_an_unusable_answer_without_a_reference_falls_back_to_the_knowledge_route(raw: str, reason: str) -> None:
+    decision = decide(raw, WITHOUT_REFERENCE)
+    assert (decision["sources"], decision["router_fallback"], decision["fallback_reason"]) == (["knowledge"], True, reason)
+    assert decision["fallback_rule"] == "knowledge"
     assert decision["incident_query"] is None and decision["inventory_query"] is None
 
 
-def test_a_failing_model_falls_back_to_the_knowledge_route_with_its_class() -> None:
-    def failing(question: str) -> str:
-        raise ConnectionError("gateway caído (simulado)")
+def failing_model(question: str) -> str:
+    raise ConnectionError("gateway caído (simulado)")
 
-    decision = router.decide(QUESTION_WITH_ID, failing)
-    assert (decision["sources"], decision["fallback_reason"]) == (["knowledge"], "model_error: ConnectionError")
+
+def test_a_failing_model_without_a_reference_falls_back_to_the_knowledge_route() -> None:
+    decision = router.decide(WITHOUT_REFERENCE, failing_model)
+    assert (decision["sources"], decision["incident_query"]) == (["knowledge"], None)
+    assert (decision["router_fallback"], decision["fallback_reason"], decision["fallback_rule"]) == (
+        True, "model_error: ConnectionError", "knowledge")
     assert "simulado" not in json.dumps(decision)
 
 
-def test_a_slow_model_falls_back_to_the_knowledge_route_after_its_limit() -> None:
+@pytest.mark.parametrize(("reference", "incident_id", "id_prefix"), [
+    (OPEN_ID, OPEN_ID, None),
+    (OPEN_ID.upper(), OPEN_ID, None),
+    (OPEN_ID.replace("-", ""), OPEN_ID, None),
+    ("91fa0c77", None, "91fa0c77"),
+    ("«91fa0c77-d6cb»", None, "91fa0c77-d6cb"),
+])
+def test_a_failing_model_with_a_reference_falls_back_to_the_incident_tool(
+        reference: str, incident_id: str | None, id_prefix: str | None) -> None:
+    decision = router.decide(f"¿Está resuelta la incidencia {reference}?", failing_model)
+    assert decision["sources"] == ["incidents"]
+    assert (decision["incident_query"]["incident_id"], decision["incident_query"]["id_prefix"]) == (incident_id, id_prefix)
+    assert (decision["router_fallback"], decision["fallback_reason"], decision["fallback_rule"]) == (
+        True, "model_error: ConnectionError", "incident_reference")
+
+
+@pytest.mark.parametrize("raw", ["no es JSON", '{"sources": "incidents"}', '{"sources": ["crm"]}'])
+def test_an_unusable_answer_with_a_reference_falls_back_to_the_incident_tool(raw: str) -> None:
+    decision = decide(raw)
+    assert (decision["sources"], decision["fallback_rule"]) == (["incidents"], "incident_reference")
+
+
+def test_a_slow_model_falls_back_after_its_limit_with_the_same_rule() -> None:
     release = threading.Event()
     started = time.perf_counter()
-    decision = router.decide(QUESTION_WITH_ID, lambda question: release.wait(30) and "{}", timeout=0.2)
+    slow = lambda question: release.wait(30) and "{}"  # noqa: E731
+    with_reference = router.decide(QUESTION_WITH_ID, slow, timeout=0.2)
+    without = router.decide(WITHOUT_REFERENCE, slow, timeout=0.2)
     release.set()
     assert time.perf_counter() - started < 1
-    assert (decision["sources"], decision["fallback_reason"]) == (["knowledge"], "timeout")
+    assert (with_reference["sources"], with_reference["fallback_reason"], with_reference["fallback_rule"]) == (
+        ["incidents"], "timeout", "incident_reference")
+    assert (without["sources"], without["fallback_reason"], without["fallback_rule"]) == (["knowledge"], "timeout", "knowledge")
+
+
+@pytest.mark.parametrize("question", ["¿Y el ticket 482?", "¿Y la 91fa0c7?", "¿Y el pedido x91fa0c77z?", "¿Y la " + "a1" * 20 + "?"])
+def test_something_that_is_not_a_reference_does_not_trigger_the_incident_rule(question: str) -> None:
+    assert router.decide(question, failing_model)["fallback_rule"] == "knowledge"
+
+
+def test_when_the_model_answers_its_decision_wins_over_a_reference_in_the_question() -> None:
+    decision = decide({"sources": ["knowledge"]})  # la pregunta lleva un UUID completo
+    assert decision["sources"] == ["knowledge"]
+    assert (decision["router_fallback"], decision["fallback_reason"], decision["fallback_rule"]) == (False, None, None)
+
+
+def test_a_failing_model_still_gives_the_real_status_of_the_incident() -> None:
+    rag = TinyRag()
+    graph = compile_graph(build_graph(lambda: rag, route_model=failing_model, incidents=FakeIncidents()))
+    state = graph.invoke({"run_id": "r", "question": "¿Está resuelta la incidencia 91fa0c77?"})
+    assert state["outcome"] == "answered" and f"La incidencia {OPEN_ID}" in state["answer"] and "«open»" in state["answer"]
+    assert rag.calls == []
 
 
 def test_the_router_limit_is_explicit_and_numeric() -> None:
     assert router.ROUTER_TIMEOUT_SECONDS == 5 and router.ROUTER_TEMPERATURE == 0
+
+
+def test_the_router_prompt_stays_short() -> None:
+    """Un prompt de 1 259 tokens (unos 4 700 caracteres) dobló la latencia y agotaba los 5 s en parte de las preguntas."""
+    assert len(router.SYSTEM_PROMPT) < 3600
 
 
 def test_a_code_block_around_the_json_is_accepted() -> None:
@@ -699,6 +849,20 @@ def test_the_trace_of_an_incident_run_names_the_tool_its_input_and_ids_and_statu
     assert "Incidencia ficticia abierta" not in json.dumps(tool, ensure_ascii=False)  # ni título ni descripción
 
 
+def test_the_trace_says_router_fallback_and_the_rule_it_applied(tmp_path) -> None:
+    trace = traced_run(tmp_path, "esto no es JSON", QUESTION_WITH_ID, incidents=FakeIncidents())
+    route = trace["route"]
+    assert (route["router_fallback"], route["fallback_reason"], route["fallback_rule"]) == (True, "invalid_json", "incident_reference")
+    assert trace["sources_used"] == ["incidents"] and trace["outcome"] == "answered"
+
+
+def test_the_trace_of_an_unsupported_filter_names_its_cause(tmp_path) -> None:
+    trace = traced_run(tmp_path, incidents_payload(branch="Madrid"), MADRID, incidents=FakeIncidents())
+    tool = _node(trace, "lookup_incidents")["result"]["tool"]
+    assert (tool["cause"], tool["input"], tool["output"]) == ("unsupported_filter", None, None)
+    assert trace["route"]["unsupported_filters"] == [{"filter": "branch", "value": "Madrid"}]
+
+
 def test_the_trace_of_a_mixed_run_keeps_the_order_of_the_sources(tmp_path) -> None:
     trace = traced_run(tmp_path, {"sources": ["incidents", "knowledge"], "incidents": {"incident_id": OPEN_ID},
                                   "knowledge_question": "¿Qué garantía tenéis?"},
@@ -730,7 +894,7 @@ def test_the_trace_of_an_inventory_run_keeps_id_sku_and_stock(tmp_path) -> None:
 def test_the_trace_of_a_failed_router_says_so_and_uses_the_knowledge_route(tmp_path) -> None:
     trace = traced_run(tmp_path, "esto no es JSON", "¿Cuánto cuesta?")
     assert trace["sources_used"] == ["knowledge"]
-    assert (trace["route"]["fallback"], trace["route"]["fallback_reason"]) == (True, "invalid_json")
+    assert (trace["route"]["router_fallback"], trace["route"]["fallback_reason"]) == (True, "invalid_json")
     assert "esto no es JSON" not in json.dumps(trace, ensure_ascii=False)  # la decisión validada, no el texto
 
 

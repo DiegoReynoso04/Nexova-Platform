@@ -1,8 +1,8 @@
 {
   "case_id": "incident_manager_timeout",
   "trace_version": 3,
-  "run_id": "8fb07518-eb1b-469c-8f60-3bd919550c14",
-  "created_at": "2026-12-14T20:25:51.360+00:00",
+  "run_id": "bacea2cf-b763-40e1-9dd8-04662a099335",
+  "created_at": "2026-12-16T18:57:56.230+00:00",
   "question": "¿En qué estado está la incidencia e3a1be27-541a-4597-b4c6-dc884aa287a5?",
   "question_length": 71,
   "generation_model": "madrid-spain/openrouter/openai/gpt-6-luna",
@@ -11,7 +11,7 @@
   "outcome": "tool_fallback",
   "answer": "No he podido confirmar el estado de esa incidencia ahora mismo: el gestor de incidencias no ha respondido a tiempo. Vuelve a preguntármelo en unos minutos.\n\nFuentes: ninguna",
   "error": null,
-  "duration_ms": 4582.0,
+  "duration_ms": 7975.1,
   "sources_used": [
     "incidents"
   ],
@@ -30,8 +30,10 @@
     },
     "inventory_query": null,
     "knowledge_question": null,
-    "fallback": false,
+    "unsupported_filters": [],
+    "router_fallback": false,
     "fallback_reason": null,
+    "fallback_rule": null,
     "discarded": []
   },
   "path": [
@@ -43,7 +45,7 @@
   "nodes": [
     {
       "node": "receive_question",
-      "started_at": "2026-12-14T20:25:51.362+00:00",
+      "started_at": "2026-12-16T18:57:56.232+00:00",
       "duration_ms": 0.0,
       "route": "route_question",
       "result": {
@@ -53,8 +55,8 @@
     },
     {
       "node": "route_question",
-      "started_at": "2026-12-14T20:25:51.362+00:00",
-      "duration_ms": 1569.3,
+      "started_at": "2026-12-16T18:57:56.232+00:00",
+      "duration_ms": 4956.4,
       "route": "lookup_incidents",
       "result": {
         "route": {
@@ -72,8 +74,10 @@
           },
           "inventory_query": null,
           "knowledge_question": null,
-          "fallback": false,
+          "unsupported_filters": [],
+          "router_fallback": false,
           "fallback_reason": null,
+          "fallback_rule": null,
           "discarded": []
         }
       },
@@ -81,8 +85,8 @@
     },
     {
       "node": "lookup_incidents",
-      "started_at": "2026-12-14T20:25:52.932+00:00",
-      "duration_ms": 3007.9,
+      "started_at": "2026-12-16T18:58:01.189+00:00",
+      "duration_ms": 3012.1,
       "route": "tool_fallback",
       "result": {
         "tool": {
@@ -105,7 +109,7 @@
     },
     {
       "node": "tool_fallback",
-      "started_at": "2026-12-14T20:25:55.941+00:00",
+      "started_at": "2026-12-16T18:58:04.202+00:00",
       "duration_ms": 0.0,
       "route": "__end__",
       "result": {
@@ -118,7 +122,7 @@
   ],
   "checkpoints": [
     {
-      "checkpoint_id": "1f1f7fc8-e221-64dc-bfff-175520e4d42c",
+      "checkpoint_id": "1f1f9829-abc9-6765-bfff-2a11de453d4e",
       "step": -1,
       "source": "input",
       "written_by": null,
@@ -127,7 +131,7 @@
       ]
     },
     {
-      "checkpoint_id": "1f1f7fc8-e222-6edc-8000-561bafe3ca67",
+      "checkpoint_id": "1f1f9829-abcb-603c-8000-cbd95fb0cb1e",
       "step": 0,
       "source": "loop",
       "written_by": "__start__",
@@ -136,7 +140,7 @@
       ]
     },
     {
-      "checkpoint_id": "1f1f7fc8-e224-653f-8001-68e47aa3f307",
+      "checkpoint_id": "1f1f9829-abcc-6fc1-8001-8741891bcf9d",
       "step": 1,
       "source": "loop",
       "written_by": "receive_question",
@@ -145,7 +149,7 @@
       ]
     },
     {
-      "checkpoint_id": "1f1f7fc8-f11c-6fbb-8002-e7e94977a646",
+      "checkpoint_id": "1f1f9829-db12-6ce2-8002-1a80cab57fdb",
       "step": 2,
       "source": "loop",
       "written_by": "route_question",
@@ -154,7 +158,7 @@
       ]
     },
     {
-      "checkpoint_id": "1f1f7fc9-0dcd-6c11-8003-29b3081f30c5",
+      "checkpoint_id": "1f1f9829-f7ce-6233-8003-5eb3621e051f",
       "step": 3,
       "source": "loop",
       "written_by": "lookup_incidents",
@@ -163,7 +167,7 @@
       ]
     },
     {
-      "checkpoint_id": "1f1f7fc9-0dcf-6b39-8004-e3ae7e26e92a",
+      "checkpoint_id": "1f1f9829-f7d1-6d3f-8004-e5128b00f041",
       "step": 4,
       "source": "loop",
       "written_by": "tool_fallback",

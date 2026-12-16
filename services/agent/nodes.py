@@ -138,7 +138,6 @@ def make_route_question(route_model: router.RouteModel, *,
     return route_question
 
 
-
 def _names_one_record(tool: ToolName, query: IncidentQuery | InventoryQuery) -> bool:
     """La pregunta señala un registro concreto (id, prefijo o producto): 0 resultados es `not_found`.
 
@@ -150,15 +149,18 @@ def _names_one_record(tool: ToolName, query: IncidentQuery | InventoryQuery) -> 
 
 
 def run_tool(tool: ToolName, query: IncidentQuery | InventoryQuery | None, reader: object | None,
-             lookup: Callable[[Any, Any], Any], timeout: float) -> ToolResult:
-    """Llama a una tool con su límite de tiempo y devuelve su `ToolResult`. Nunca lanza."""
+             lookup: Callable[[Any, Any], Any], timeout: float,
+             without_query: tools.ToolFailureCause = "no_reference") -> ToolResult:
+    """Llama a una tool con su límite de tiempo y devuelve su `ToolResult`. Nunca lanza.
+
+    Con `query=None` no hay nada que consultar, y la causa es `without_query`."""
 
     def failed(cause: tools.ToolFailureCause, error: BaseException | None) -> ToolResult:
         return ToolResult(tool=tool, input=query, output=None, cause=cause,
                           error_class=None if error is None else type(error).__name__)
 
     if query is None:
-        return failed("no_reference", None)
+        return failed(without_query, None)
     if reader is None:
         return failed("unavailable", ToolNotConfiguredError(f"sin lector para {tool}"))
     try:
@@ -174,8 +176,10 @@ def run_tool(tool: ToolName, query: IncidentQuery | InventoryQuery | None, reade
 def make_lookup_incidents(reader: IncidentReader | None, *,
                           timeout: float = TOOL_TIMEOUT_SECONDS) -> Callable[[AgentState], dict]:
     def lookup_incidents(state: AgentState) -> dict:
-        query = (state.get("route") or {}).get("incident_query")
-        return {"tool_result": run_tool("incidents", query, reader, tools.lookup_incidents, timeout)}
+        route = state.get("route") or {}
+        without_query = "unsupported_filter" if route.get("unsupported_filters") else "no_reference"
+        return {"tool_result": run_tool("incidents", route.get("incident_query"), reader, tools.lookup_incidents, timeout,
+                                        without_query)}
 
     return lookup_incidents
 
@@ -189,11 +193,15 @@ def make_lookup_inventory(reader: InventoryReader | None, *,
     return lookup_inventory
 
 
+def _unsupported(state: AgentState) -> list[tools.UnsupportedFilter]:
+    return list((state.get("route") or {}).get("unsupported_filters") or [])
+
+
 def compose_tool_answer(state: AgentState) -> dict:
     result = state["tool_result"]
     assert result is not None and result["output"] is not None and result["input"] is not None
     if result["tool"] == "incidents":
-        text = answers.incidents_answer(result["input"], result["output"])  # type: ignore[arg-type]
+        text = answers.incidents_answer(result["input"], result["output"], _unsupported(state))  # type: ignore[arg-type]
     else:
         text = answers.inventory_answer(result["input"], result["output"])  # type: ignore[arg-type]
     return {"tool_answer": text, "answer": text, "outcome": "answered"}
@@ -202,7 +210,10 @@ def compose_tool_answer(state: AgentState) -> dict:
 def tool_fallback(state: AgentState) -> dict:
     result = state["tool_result"]
     assert result is not None and result["cause"] is not None
-    text = answers.fallback_answer(result["tool"], result["cause"])
+    if result["cause"] == "unsupported_filter":
+        text = answers.unsupported_filter_answer(_unsupported(state))
+    else:
+        text = answers.fallback_answer(result["tool"], result["cause"])
     return {"tool_answer": text, "answer": text, "outcome": "tool_fallback"}
 
 

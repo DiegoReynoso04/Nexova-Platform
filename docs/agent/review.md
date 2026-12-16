@@ -115,11 +115,11 @@ What Part 2 adds and how to check it. Design: [`agent-design.md`](./agent-design
 
 | What | Command | Expected |
 |---|---|---|
-| Graph, tools, router and evals (one step) | `services\api\.venv\Scripts\python -m pytest tests/pipelines/test_agent_graph.py tests/pipelines/test_agent_tools.py tests/pipelines/test_agent_evals.py -W error` | `201 passed` (41 + 97 + 63) |
+| Graph, tools, router and evals (one step) | `services\api\.venv\Scripts\python -m pytest tests/pipelines/test_agent_graph.py tests/pipelines/test_agent_tools.py tests/pipelines/test_agent_evals.py -W error` | `232 passed` (41 + 128 + 63) |
 | Readers on PostgreSQL (optional; a **local** throwaway PostgreSQL, never the demo) | `$env:AGENT_READERS_TEST_DATABASE_URL = "postgresql://…@127.0.0.1:…/…"`, then `services\api\.venv\Scripts\python -m unittest services/api/tests/test_agent_readers.py` | `Ran 18 tests … OK` (without the variable: 4 skipped) |
 | The rest of the API | the commands of §2 | `OK` / all passed |
 
-What `test_agent_tools.py` proves with doubles: the 3 s limit is real (a hanging reader → `tool_fallback` in 3–4 s, the thread is a daemon), the router's validation (an id not in the question, a prefix under 8 hex characters, a filter outside the vocabulary, a second tool, every model failure → knowledge route), the templates and fixed fallbacks (no status or stock in any fallback), and the trace v3 fields. What `test_agent_architecture.py` proves: the tool code calls no write method, and only `router.py` imports `knowledge_index`, inside a function.
+What `test_agent_tools.py` proves with doubles: the 3 s limit is real (a hanging reader → `tool_fallback` in 3–4 s, the thread is a daemon), the router's validation (an id not in the question, a prefix under 8 hex characters, a filter outside the vocabulary, a second tool), its fallback rule (a failing, slow or unusable model → `incidents` if the question carries a reference, `knowledge` if not; when the model answers, its decision wins), the unsupported criteria (alone → no count and no list; with an applied one → they go first), the templates and fixed fallbacks (no status or stock in any fallback), and the trace v3 fields. What `test_agent_architecture.py` proves: the tool code calls no write method, and only `router.py` imports `knowledge_index`, inside a function.
 
 ### 9.2 In Docker
 
@@ -134,12 +134,13 @@ By `localhost:3001/backend` (or `/docs`), *Authorize* with any user, `POST /agen
 | «¿En qué estado está la incidencia 00000000-0000-4000-8000-000000000000?» | «No encuentro ninguna incidencia con ese identificador…», no status |
 | «¿En qué estado está el ticket 482?» | The fixed answer explaining that incidents are identified by a UUID; nothing read |
 | «¿Está resuelta la incidencia `<first 8 characters of an open one>`?» | Its real status («open»), never "not found" |
-| «¿Cuántas incidencias hay en la sucursal de Madrid?» | The total, with «Filtros aplicados: ninguno. El gestor solo filtra por estado, categoría, origen y sucursal.» |
+| «¿Cuántas incidencias hay en la sucursal de Madrid?» | «El gestor de incidencias no tiene la sucursal «Madrid». Las sucursales son: …», with no figure; `cause: unsupported_filter` in the trace |
+| «¿Cuántas incidencias abiertas hay en la sucursal de Madrid?» | Starts with «No he podido filtrar por «Madrid»: …»; then «Con el resto de criterios:» and the open ones |
 | `docker compose stop qdrant`, then an incident question and a knowledge question, then **`docker compose start qdrant`** | Incident: 200 (the tools do not depend on the RAG). Knowledge: the same 503 `knowledge_unavailable` as Part 1 |
 
 Then `docker compose exec api python -m agent.cli list --limit 10`: one line per run with its sources in order (`incidents`, `knowledge`, `incidents,knowledge`, `inventory`) and its path; and `show <run_id>` of the incident run: `trace_version` 3, `sources_used`, `route` (the validated decision) and, in `lookup_incidents`, `tool` with the input, the id and status, the cause and the error class — no title, no description.
 
-**The "service down" fallback** is not reproduced by stopping the incident manager (it lives inside the API process): it is in the recorded trace `incident_manager_timeout` (a hanging reader injected only for that case, 3007.9 ms → `tool_fallback`) and in `test_agent_api.py` (`get` raising → 200 with «No he podido confirmar…» and `unavailable`/`OSError` in the trace).
+**The "service down" fallback** is not reproduced by stopping the incident manager (it lives inside the API process): it is in the recorded trace `incident_manager_timeout` (a hanging reader injected only for that case, 3012.1 ms → `tool_fallback`) and in `test_agent_api.py` (`get` raising → 200 with «No he podido confirmar…» and `unavailable`/`OSError` in the trace).
 
 ### 9.3 Re-recording the traces
 

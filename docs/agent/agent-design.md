@@ -250,18 +250,19 @@ graph TD;
 
 | Path | When |
 |---|---|
-| `receive_question → route_question → retrieve → generate` (or `no_information`) | A knowledge question, or the router failed (Part 1 behaviour) |
-| `… route_question → lookup_incidents → compose_tool_answer` | An incident question and the tool answered |
+| `receive_question → route_question → retrieve → generate` (or `no_information`) | A knowledge question, or the router failed and the question names no incident (Part 1 behaviour) |
+| `… route_question → lookup_incidents → compose_tool_answer` | An incident question and the tool answered; also when the router failed and the question carries an incident reference |
 | `… route_question → lookup_inventory → compose_tool_answer` | A stock question and the tool answered |
-| `… lookup_* → tool_fallback` | The tool timed out, failed, found nothing for a named record, or the question had no usable reference |
+| `… lookup_* → tool_fallback` | The tool timed out, failed, found nothing for a named record, or the question had no usable reference or only criteria the manager does not have |
 | `… lookup_incidents → compose_tool_answer` (or `tool_fallback`) `→ retrieve → generate → combine_answers` | A mixed question: the tool first, then the RAG with the knowledge part only |
 | `receive_question → invalid_question` | Empty or too long: the router is never called |
 
 ### 10.2 Router (`route_question`)
 
-- **Model:** `GENERATION_MODEL` through the `knowledge_index` client (no new client or configuration), `temperature=0`, at most 300 tokens, a **5 s** limit (`ROUTER_TIMEOUT_SECONDS`). The prompt lists the three sources, the vocabulary of `nexova_shared` and examples with placeholder ids.
-- **Validation after the model** (the model proposes, the code decides): the JSON must match `RouterOutput` (Pydantic); unknown sources are discarded; one tool per run, always before `knowledge`; an incident id or prefix (≥ 8 hex characters) is kept **only if it appears literally in the question** (a model cannot invent an id), with or without hyphens; when there is a reference the filters are dropped («¿está resuelta la 91fa0c77?» must not answer "not found" about an incident that exists and is open); filters outside the `nexova_shared` vocabulary are discarded; a `product_id` must be a number in the question. What is discarded goes to `route.discarded` in the trace.
-- **Failure:** timeout, an exception, invalid JSON or an invalid schema → the knowledge route, with `fallback: true` and `fallback_reason` (`timeout`, `model_error: <Class>`, `invalid_json`, `invalid_schema`). The question is still answered as in Part 1.
+- **Model:** `GENERATION_MODEL` through the `knowledge_index` client (no new client or configuration), `temperature=0`, at most 300 tokens, a **5 s** limit (`ROUTER_TIMEOUT_SECONDS`). The prompt lists the three sources, the vocabulary of `nexova_shared` (with the branch names) and short examples with placeholder ids. It is short on purpose: a first version of 1,259 tokens doubled the latency (median 4.1 s against 2.2 s, 24 calls each, interleaved) and 3 of 24 calls exceeded the limit; the current one has 832 and a median of 2.0 s.
+- **Validation after the model** (the model proposes, the code decides): the JSON must match `RouterOutput` (Pydantic); unknown sources are discarded; one tool per run, always before `knowledge`; an incident id or prefix (≥ 8 hex characters) is kept **only if it appears literally in the question** (a model cannot invent an id), with or without hyphens; when there is a reference the filters are dropped («¿está resuelta la 91fa0c77?» must not answer "not found" about an incident that exists and is open); filters outside the `nexova_shared` vocabulary are discarded and recorded in `unsupported_filters` (next point); a `product_id` must be a number in the question. What is discarded goes to `route.discarded` in the trace.
+- **Criteria the manager does not have** («in Madrid», «urgent», «last week»): the prompt asks the model to copy them instead of leaving them out (it used to drop them silently, and the answer was the manager's total). A place goes to `branch`, where the code accepts a value, a label or words that name exactly one branch («Miami» yes; «Valencia», in two, no); what belongs to no filter goes to `unsupported`. Each one ends up in `route.unsupported_filters` (`{filter, value}`), quoted only as written in the question (`null` otherwise: the model's text never reaches the answer). If no other criterion remains, `incident_query` is `null` and the tool reads nothing (`unsupported_filter`); if one remains, it is applied.
+- **Failure (`router_fallback: true`):** only when the model fails, times out or returns something unusable (invalid JSON or schema, or no known source). A fixed rule decides and the trace names it in `fallback_rule`: `incident_reference` if the question carries a UUID or a prefix of ≥ 8 hex characters (the same pattern as the validation) → `incidents` with the first one; `knowledge` otherwise, as in Part 1. `fallback_reason` says why (`timeout`, `model_error: <Class>`, `invalid_json`, `invalid_schema`, `sin fuentes`). When the model answers, its decision wins, even if the question carries a reference.
 - **Mixed questions:** the router also returns `knowledge_question`, the knowledge part on its own; `retrieve` and `generate` receive it instead of the whole question, so **no incident data reaches the LLM**.
 
 ### 10.3 The tools
@@ -274,13 +275,13 @@ graph TD;
 
 ### 10.4 Answers without an LLM
 
-- **`compose_tool_answer`:** a deterministic template. The status, stock, ids and dates in the text are exactly those returned by the tool; the status, category and origin are shown as stored (only the branch has display labels in `nexova_shared`). A listing also says which filters it applied («Filtros aplicados: …»), so a criterion the manager does not have («in Madrid», «urgent») is never passed off as applied. Ends with «Fuentes: gestor de incidencias» or «Fuentes: inventario».
-- **`tool_fallback`:** a fixed, honest text per tool and cause, with no status and no stock: «No he podido confirmar el estado de esa incidencia ahora mismo…» (timeout or unavailable), «No encuentro ninguna incidencia con ese identificador…» (not found), or an explanation that the question carries no UUID or prefix. The run's `outcome` is `tool_fallback`; the HTTP answer is a **200**, not a 503.
+- **`compose_tool_answer`:** a deterministic template. The status, stock, ids and dates in the text are exactly those returned by the tool; the status, category and origin are shown as stored (only the branch has display labels in `nexova_shared`). A listing also says which filters it applied («Filtros aplicados: …»); if another criterion could not be applied, the text **starts** with that («No he podido filtrar por «Madrid»: …») and the count comes after «Con el resto de criterios:». Ends with «Fuentes: gestor de incidencias» or «Fuentes: inventario».
+- **`tool_fallback`:** a fixed, honest text per tool and cause, with no status and no stock: «No he podido confirmar el estado de esa incidencia ahora mismo…» (timeout or unavailable), «No encuentro ninguna incidencia con ese identificador…» (not found), or an explanation that the question carries no UUID or prefix. With `unsupported_filter`, it says what the manager does not have and the values that exist («El gestor de incidencias no tiene la sucursal «Madrid». Las sucursales son: …», from `nexova_shared`), with no count and no list. The run's `outcome` is `tool_fallback`; the HTTP answer is a **200**, not a 503.
 - **Mixed:** `combine_answers` puts the tool's text first, then the RAG's, and merges both «Fuentes:» blocks. If the tool failed, its fallback goes first and the knowledge part is still answered.
 
 ### 10.5 State
 
-`AgentState` gains three optional keys: `route` (the validated decision: `sources`, `incident_query`, `inventory_query`, `knowledge_question`, `fallback`, `fallback_reason`, `discarded`), `tool_result` (`tool`, `input`, `output`, `cause`, `error_class`) and `tool_answer`. `Outcome` gains `tool_fallback`.
+`AgentState` gains three optional keys: `route` (the validated decision: `sources`, `incident_query`, `inventory_query`, `knowledge_question`, `unsupported_filters`, `router_fallback`, `fallback_reason`, `fallback_rule`, `discarded`), `tool_result` (`tool`, `input`, `output`, `cause`, `error_class`) and `tool_answer`. `Outcome` gains `tool_fallback`.
 
 ### 10.6 Trace version 3
 
@@ -288,26 +289,27 @@ Adds `sources_used` (the sources consulted, in order: `lookup_incidents` → `in
 
 ### 10.7 Evals and results
 
-Eight new cases in [`questions.json`](../../data/eval/agent/questions.json), recorded on 2026-12-14 (20:25 UTC, trace version 3; the two listings, 2026-12-16 18:08 UTC, after the self-audit) with the real router, gateway, Qdrant, the local incident manager and the demo inventory, reading only (`record_agent_traces.py` uses the API's readers and checks that `incidents.json` keeps its SHA-256). The six Part 1 cases were re-recorded at 20:21 UTC with trace version 3: same outcomes and facts, with `route_question` in their path.
+Eight new cases in [`questions.json`](../../data/eval/agent/questions.json), recorded on 2026-12-16 (18:57–18:59 UTC, trace version 3) with the real router, gateway, Qdrant, the local incident manager and the demo inventory, reading only (`record_agent_traces.py` uses the API's readers and checks that `incidents.json` keeps its SHA-256). The six Part 1 cases were re-recorded with them, because the router's prompt changed: same outcomes and facts, with `route_question` in their path. A recording in which the router itself times out is not valid for its case (the evals reject it) and is repeated: it happened with two of the fourteen.
 
 | # | Criterion | Case | Outcome · sources | Router | Tool |
 |---|---|---|---|---|---|
-| 7 | Only `incidents`, no `retrieve`/`generate`; the status in the answer is the tool's | `incident_status_real` (`91fa0c77…`, `open`) | `answered` · incidents | 1927 ms | 2.9 ms |
-| 8 | Only `knowledge`, no tool node; 6.200 USD | `training_8_weeks` | `answered` · knowledge | 2954 ms | — |
-| 9 | Hanging manager → `tool_fallback` after 3 s, fixed text, no status | `incident_manager_timeout` (slow reader injected) | `tool_fallback` · incidents | 1569 ms | 3007.9 ms (`ToolTimeoutError`) |
-| 10 | Unknown UUID → «No encuentro…», no status | `incident_not_found` | `tool_fallback` · incidents | 1191 ms | 1.0 ms |
-| 11 | Mixed: `incidents` then `knowledge`; the RAG gets only the knowledge part | `mixed_incident_and_guarantee` (`5fcb8779…`, `in_progress` + replacement guarantee) | `answered` · incidents, knowledge | 1765 ms | 1.7 ms |
-| 12 | Only `inventory`; the stock in the answer is the tool's | `inventory_stock_hub` (NXV-PER-002, 4 units) | `answered` · inventory | 1635 ms | 907.0 ms |
-| 13 | «en curso» → `status=in_progress`; the count is the tool's | `incidents_in_progress` (2) | `answered` · incidents | 2612 ms | 2.0 ms |
-| 14 | No usable reference → discarded, nothing read | `incident_reference_missing` («ticket 482») | `tool_fallback` · incidents | 1093 ms | 0.0 ms |
-| 15 | A criterion the manager does not have → the answer says no filter was applied | `incidents_unsupported_filter` («Madrid») | `answered` · incidents | 2613 ms | 3.0 ms |
+| 7 | Only `incidents`, no `retrieve`/`generate`; the status in the answer is the tool's | `incident_status_real` (`91fa0c77…`, `open`) | `answered` · incidents | 4432 ms | 2.9 ms |
+| 8 | Only `knowledge`, no tool node; 6.200 USD | `training_8_weeks` | `answered` · knowledge | 3272 ms | — |
+| 9 | Hanging manager → `tool_fallback` after 3 s, fixed text, no status | `incident_manager_timeout` (slow reader injected) | `tool_fallback` · incidents | 4956 ms | 3012.1 ms (`ToolTimeoutError`) |
+| 10 | Unknown UUID → «No encuentro…», no status | `incident_not_found` | `tool_fallback` · incidents | 4332 ms | 1.3 ms |
+| 11 | Mixed: `incidents` then `knowledge`; the RAG gets only the knowledge part | `mixed_incident_and_guarantee` (`5fcb8779…`, `in_progress` + replacement guarantee) | `answered` · incidents, knowledge | 3784 ms | 1.2 ms |
+| 12 | Only `inventory`; the stock in the answer is the tool's | `inventory_stock_hub` (NXV-PER-002, 4 units) | `answered` · inventory | 3256 ms | 863.1 ms |
+| 13 | «en curso» → `status=in_progress`; the count is the tool's | `incidents_in_progress` (2) | `answered` · incidents | 4483 ms | 3.4 ms |
+| 14 | No usable reference → discarded, nothing read | `incident_reference_missing` («ticket 482») | `tool_fallback` · incidents | 4349 ms | 0.0 ms |
+| 15 | A criterion the manager does not have and no other → which branches exist, no figure at all; nothing read | `incidents_unsupported_filter` («Madrid») | `tool_fallback` · incidents | 3001 ms | 0.0 ms |
 
-Also, on every fixture: the expected sources in order, a route decided by the real router without fallback, and no `description`. Changing the status in a recorded answer makes eval 7 fail (checked by hand). `services\api\.venv\Scripts\python -m pytest tests/pipelines/test_agent_graph.py tests/pipelines/test_agent_tools.py tests/pipelines/test_agent_evals.py -W error` → `201 passed` (41 + 97 + 63).
+Also, on every fixture: the expected sources in order, a route decided by the real router without fallback, and no `description`. Changing the status in a recorded answer makes eval 7 fail (checked by hand). `services\api\.venv\Scripts\python -m pytest tests/pipelines/test_agent_graph.py tests/pipelines/test_agent_tools.py tests/pipelines/test_agent_evals.py -W error` → `232 passed` (41 + 128 + 63).
 
 ### 10.8 Limits and what is not verified
 
-- **The router costs one model call** (about 1–3 s against the gateway) on every question, also knowledge ones. Accepted: the brief asks that the agent decide from the content, and a keyword rule would route "¿en qué estado está mi propuesta?" to the incident tool.
-- **If the gateway takes more than 5 s to route**, the question goes to the RAG (decision G) even when it is about an incident: the answer is then "no information", not a status, and the trace says `fallback_reason: timeout`. In the self-audit one incident question out of several went to the RAG and three repeats did not; its trace was not kept, so the cause is unknown.
+- **The router costs one model call** (about 1–4 s against the gateway) on every question, also knowledge ones. Accepted: the brief asks that the agent decide from the content, and a keyword rule would route "¿en qué estado está mi propuesta?" to the incident tool.
+- **If the gateway takes more than 5 s to route**, a question with an incident reference still reaches its tool, but the others go to the RAG: «¿cuántas hay en Madrid?» or «¿hay stock de hubs?» then answer "no information", never a false figure. On 2026-12-16 the gateway had slow spells (while recording, 2 of 13 calls exceeded 5 s); in Docker, 0 of 14.
+- **In the fallback the reference pattern is only a shape:** a standalone number of 8 or more digits also matches and ends in "I can't find that incident". A mixed question with a reference loses its knowledge part.
 - **`sources_used` counts the source the run went to**, also when the tool failed or read nothing; `cause` says which.
 - **One tool per run:** a question about an incident and a product goes to the first one the router names; the other is discarded and recorded.
 - **Product matching is literal** (name words or SKU, accent- and plural-insensitive): synonyms («ratón» vs «mouse») are not matched; the answer then says it found nothing, never a guessed stock.

@@ -1,17 +1,17 @@
 {
   "case_id": "incidents_unsupported_filter",
   "trace_version": 3,
-  "run_id": "e8d5d143-92c0-4a1d-b7de-316a0250ad89",
-  "created_at": "2026-12-16T18:08:17.541+00:00",
+  "run_id": "2718c305-e7fc-4b91-a969-3c4a7917ea2f",
+  "created_at": "2026-12-16T18:58:42.174+00:00",
   "question": "¿Cuántas incidencias hay en la sucursal de Madrid?",
   "question_length": 50,
   "generation_model": "madrid-spain/openrouter/openai/gpt-6-luna",
   "min_score": 0.25,
   "top_k": 5,
-  "outcome": "answered",
-  "answer": "Hay 97 incidencias (muestro las 5 más recientes):\n- d9b91590-2fd9-4dd3-a194-b840d4ebb2e6 («Incidencia fallo en consultor de base de datos»): estado «in_progress», categoría technical_failure, origen branch, sucursal Central — Sede Valencia, creada 2026-10-07 21:21 UTC, actualizada 2026-10-07 21:22 UTC.\n- 90f22913-c9e2-4cfc-9811-31832c49e9b3 («Synthetic ticket 056»): estado «resolved», categoría process_error, origen customer, sucursal Central — Sede Valencia, creada 2026-08-28 00:00 UTC, actualizada 2026-08-28 00:00 UTC.\n- 5fcb8779-cbd7-44e6-a01a-4d67c0e62db5 («Synthetic ticket 028»): estado «in_progress», categoría technical_failure, origen customer, sucursal Central — Sede Valencia, creada 2026-08-28 00:00 UTC, actualizada 2026-10-27 23:22 UTC.\n- 212d19d9-9222-494a-a6c1-dbad9abcd592 («Synthetic ticket 084»): estado «discarded», categoría technical_failure, origen customer, sucursal Central — Sede Valencia, creada 2026-08-28 00:00 UTC, actualizada 2026-08-28 00:00 UTC.\n- 9dda219d-d671-412c-b764-23e30469e8e3 («Synthetic ticket 083»): estado «resolved», categoría technical_failure, origen customer, sucursal Central — Sede Valencia, creada 2026-08-27 00:00 UTC, actualizada 2026-08-27 00:00 UTC.\n\nFiltros aplicados: ninguno. El gestor solo filtra por estado, categoría, origen y sucursal.\n\nFuentes: gestor de incidencias",
+  "outcome": "tool_fallback",
+  "answer": "El gestor de incidencias no tiene la sucursal «Madrid». Las sucursales son: Central — Sede Valencia, Valencia — Operaciones, Miami Office y Remoto (empleado sin sede fija).\n\nFuentes: ninguna",
   "error": null,
-  "duration_ms": 2621.7,
+  "duration_ms": 3008.2,
   "sources_used": [
     "incidents"
   ],
@@ -19,31 +19,32 @@
     "sources": [
       "incidents"
     ],
-    "incident_query": {
-      "incident_id": null,
-      "id_prefix": null,
-      "status": null,
-      "category": null,
-      "origin": null,
-      "branch": null,
-      "limit": 5
-    },
+    "incident_query": null,
     "inventory_query": null,
     "knowledge_question": null,
-    "fallback": false,
+    "unsupported_filters": [
+      {
+        "filter": "branch",
+        "value": "Madrid"
+      }
+    ],
+    "router_fallback": false,
     "fallback_reason": null,
-    "discarded": []
+    "fallback_rule": null,
+    "discarded": [
+      "branch fuera del vocabulario: madrid"
+    ]
   },
   "path": [
     "receive_question",
     "route_question",
     "lookup_incidents",
-    "compose_tool_answer"
+    "tool_fallback"
   ],
   "nodes": [
     {
       "node": "receive_question",
-      "started_at": "2026-12-16T18:08:17.542+00:00",
+      "started_at": "2026-12-16T18:58:42.175+00:00",
       "duration_ms": 0.0,
       "route": "route_question",
       "result": {
@@ -53,97 +54,65 @@
     },
     {
       "node": "route_question",
-      "started_at": "2026-12-16T18:08:17.542+00:00",
-      "duration_ms": 2613.2,
+      "started_at": "2026-12-16T18:58:42.176+00:00",
+      "duration_ms": 3000.6,
       "route": "lookup_incidents",
       "result": {
         "route": {
           "sources": [
             "incidents"
           ],
-          "incident_query": {
-            "incident_id": null,
-            "id_prefix": null,
-            "status": null,
-            "category": null,
-            "origin": null,
-            "branch": null,
-            "limit": 5
-          },
+          "incident_query": null,
           "inventory_query": null,
           "knowledge_question": null,
-          "fallback": false,
+          "unsupported_filters": [
+            {
+              "filter": "branch",
+              "value": "Madrid"
+            }
+          ],
+          "router_fallback": false,
           "fallback_reason": null,
-          "discarded": []
+          "fallback_rule": null,
+          "discarded": [
+            "branch fuera del vocabulario: madrid"
+          ]
         }
       },
       "error": null
     },
     {
       "node": "lookup_incidents",
-      "started_at": "2026-12-16T18:08:20.156+00:00",
-      "duration_ms": 3.0,
-      "route": "compose_tool_answer",
+      "started_at": "2026-12-16T18:58:45.177+00:00",
+      "duration_ms": 0.0,
+      "route": "tool_fallback",
       "result": {
         "tool": {
           "tool": "incidents",
-          "input": {
-            "incident_id": null,
-            "id_prefix": null,
-            "status": null,
-            "category": null,
-            "origin": null,
-            "branch": null,
-            "limit": 5
-          },
-          "output": {
-            "found": true,
-            "total": 97,
-            "incidents": [
-              {
-                "id": "d9b91590-2fd9-4dd3-a194-b840d4ebb2e6",
-                "status": "in_progress"
-              },
-              {
-                "id": "90f22913-c9e2-4cfc-9811-31832c49e9b3",
-                "status": "resolved"
-              },
-              {
-                "id": "5fcb8779-cbd7-44e6-a01a-4d67c0e62db5",
-                "status": "in_progress"
-              },
-              {
-                "id": "212d19d9-9222-494a-a6c1-dbad9abcd592",
-                "status": "discarded"
-              },
-              {
-                "id": "9dda219d-d671-412c-b764-23e30469e8e3",
-                "status": "resolved"
-              }
-            ]
-          },
-          "cause": null,
+          "input": null,
+          "output": null,
+          "cause": "unsupported_filter",
           "error_class": null
         }
       },
       "error": null
     },
     {
-      "node": "compose_tool_answer",
-      "started_at": "2026-12-16T18:08:20.160+00:00",
-      "duration_ms": 0.1,
+      "node": "tool_fallback",
+      "started_at": "2026-12-16T18:58:45.179+00:00",
+      "duration_ms": 0.0,
       "route": "__end__",
       "result": {
-        "answer_length": 1336,
-        "answer": "Hay 97 incidencias (muestro las 5 más recientes):\n- d9b91590-2fd9-4dd3-a194-b840d4ebb2e6 («Incidencia fallo en consultor de base de datos»): estado «in_progress», categoría technical_failure, origen branch, sucursal Central — Sede Valencia, creada 2026-10-07 21:21 UTC, actualizada 2026-10-07 21:22 UTC.\n- 90f22913-c9e2-4cfc-9811-31832c49e9b3 («Synthetic ticket 056»): estado «resolved», categoría process_error, origen customer, sucursal Central — Sede Valencia, creada 2026-08-28 00:00 UTC, actualizada 2026-08-28 00:00 UTC.\n- 5fcb8779-cbd7-44e6-a01a-4d67c0e62db5 («Synthetic ticket 028»): estado «in_progress», categoría technical_failure, origen customer, sucursal Central — Sede Valencia, creada 2026-08-28 00:00 UTC, actualizada 2026-10-27 23:22 UTC.\n- 212d19d9-9222-494a-a6c1-dbad9abcd592 («Synthetic ticket 084»): estado «discarded», categoría technical_failure, origen customer, sucursal Central — Sede Valencia, creada 2026-08-28 00:00 UTC, actualizada 2026-08-28 00:00 UTC.\n- 9dda219d-d671-412c-b764-23e30469e8e3 («Synthetic ticket 083»): estado «resolved», categoría technical_failure, origen customer, sucursal Central — Sede Valencia, creada 2026-08-27 00:00 UTC, actualizada 2026-08-27 00:00 UTC.\n\nFiltros aplicados: ninguno. El gestor solo filtra por estado, categoría, origen y sucursal.\n\nFuentes: gestor de incidencias",
-        "outcome": "answered"
+        "answer_length": 190,
+        "answer": "El gestor de incidencias no tiene la sucursal «Madrid». Las sucursales son: Central — Sede Valencia, Valencia — Operaciones, Miami Office y Remoto (empleado sin sede fija).\n\nFuentes: ninguna",
+        "outcome": "tool_fallback"
       },
       "error": null
     }
   ],
   "checkpoints": [
     {
-      "checkpoint_id": "1f1f97ba-b4c9-6c6a-bfff-17953b50d85c",
+      "checkpoint_id": "1f1f982b-61f0-6b92-bfff-6a247336ee2a",
       "step": -1,
       "source": "input",
       "written_by": null,
@@ -152,7 +121,7 @@
       ]
     },
     {
-      "checkpoint_id": "1f1f97ba-b4cb-644e-8000-ebd41748054f",
+      "checkpoint_id": "1f1f982b-61f2-671a-8000-0574e420a40d",
       "step": 0,
       "source": "loop",
       "written_by": "__start__",
@@ -161,7 +130,7 @@
       ]
     },
     {
-      "checkpoint_id": "1f1f97ba-b4cc-684e-8001-eac0244dbf1b",
+      "checkpoint_id": "1f1f982b-61f4-603f-8001-6437539832c4",
       "step": 1,
       "source": "loop",
       "written_by": "receive_question",
@@ -170,7 +139,7 @@
       ]
     },
     {
-      "checkpoint_id": "1f1f97ba-cdb9-6b65-8002-4501673cd8de",
+      "checkpoint_id": "1f1f982b-7e93-68b4-8002-ea1ec133d187",
       "step": 2,
       "source": "loop",
       "written_by": "route_question",
@@ -179,19 +148,19 @@
       ]
     },
     {
-      "checkpoint_id": "1f1f97ba-cdc2-6a20-8003-9c505591a02d",
+      "checkpoint_id": "1f1f982b-7e96-6c38-8003-35e8211994c7",
       "step": 3,
       "source": "loop",
       "written_by": "lookup_incidents",
       "next": [
-        "compose_tool_answer"
+        "tool_fallback"
       ]
     },
     {
-      "checkpoint_id": "1f1f97ba-cdc5-6e5f-8004-bf17c303eb7e",
+      "checkpoint_id": "1f1f982b-7e98-6384-8004-69fad123b8ff",
       "step": 4,
       "source": "loop",
-      "written_by": "compose_tool_answer",
+      "written_by": "tool_fallback",
       "next": []
     }
   ]
