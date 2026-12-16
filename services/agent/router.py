@@ -14,7 +14,9 @@ el modelo no puede saltarse:
    referencia y se descartó, la consulta es `None`: la tool responde `no_reference` y nunca lista
    otras incidencias en su lugar.
 4. Un filtro con un valor fuera del vocabulario de `nexova_shared.incidents` se descarta.
-5. Un `product_id` que no aparece como número en la pregunta se descarta.
+5. Con una referencia válida, los filtros no se usan: la incidencia es la que es, tenga el estado que
+   tenga.
+6. Un `product_id` que no aparece como número en la pregunta se descarta.
 
 El trace guarda la decisión validada (`RouteDecision`) y lo descartado; nunca el texto del modelo.
 `knowledge_index` se importa dentro de `llm_route_model`: compilar el grafo no lee su configuración.
@@ -181,11 +183,13 @@ def parse_output(raw: str) -> RouterOutput:
     return RouterOutput.model_validate(json.loads(raw[start:end + 1]))
 
 
-def _is_uuid(value: str) -> bool:
+def _canonical_uuid(value: str) -> str | None:
+    """El UUID completo en su forma con guiones, también si la pregunta lo trae sin ellos. Si no lo es, `None`."""
     try:
-        return str(UUID(value)) == value.lower()
+        canonical = str(UUID(value))
     except ValueError:
-        return False
+        return None
+    return canonical if value in (canonical, canonical.replace("-", "")) else None
 
 
 def _incident_query(arguments: IncidentArguments, question: str, discarded: list[str]) -> IncidentQuery | None:
@@ -196,8 +200,8 @@ def _incident_query(arguments: IncidentArguments, question: str, discarded: list
     for value in proposed:
         if value not in text:
             discarded.append(f"referencia que no está en la pregunta: {_clip(value)}")
-        elif _is_uuid(value):
-            incident_id = incident_id or value
+        elif (canonical := _canonical_uuid(value)) is not None:
+            incident_id = incident_id or canonical
         elif _PREFIX.fullmatch(value):
             id_prefix = id_prefix or value
         else:
@@ -212,6 +216,10 @@ def _incident_query(arguments: IncidentArguments, question: str, discarded: list
             discarded.append(f"{name} fuera del vocabulario: {_clip(value)}")
             value = None
         filters[name] = value
+    if proposed:
+        # La pregunta señala una incidencia: filtrar además por el estado por el que se pregunta («¿está
+        # resuelta la 91fa0c77?») diría «no la encuentro» de una incidencia que existe.
+        filters = dict.fromkeys(filters)
     return IncidentQuery(incident_id=incident_id, id_prefix=None if incident_id else id_prefix, status=filters["status"],
                          category=filters["category"], origin=filters["origin"], branch=filters["branch"],
                          limit=bounded_limit(arguments.limit))
@@ -230,7 +238,7 @@ def _inventory_query(arguments: InventoryArguments, question: str, discarded: li
 
 
 def validate(output: RouterOutput, question: str) -> RouteDecision:
-    """Las comprobaciones deterministas de la decisión del modelo (docstring del módulo, 2–5)."""
+    """Las comprobaciones deterministas de la decisión del modelo (docstring del módulo, 2–6)."""
     discarded: list[str] = []
     sources: list[Source] = []
     for name in output.sources:

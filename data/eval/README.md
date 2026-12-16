@@ -48,7 +48,7 @@ Evals of the agent (`services/agent/`) against **recorded real traces**, not liv
 
 | File | What it is |
 |---|---|
-| `agent/questions.json` | 13 cases (6 from Part 1, 7 from Part 2): `id`, `question`, `expected_path` (the nodes in order), `expected_sources` (in order) and `why`. `qdrant_url` (a closed port) makes `retrieve` really fail in one case; `"incidents_reader": "slow"` wraps the real reader in one that hangs, so the 3 s timeout is real and the service is never stopped |
+| `agent/questions.json` | 14 cases (6 from Part 1, 8 from Part 2): `id`, `question`, `expected_path` (the nodes in order), `expected_sources` (in order) and `why`. `qdrant_url` (a closed port) makes `retrieve` really fail in one case; `"incidents_reader": "slow"` wraps the real reader in one that hangs, so the 3 s timeout is real and the service is never stopped |
 | `agent/traces/<id>.json` | The real trace of each case, as the agent saved it, plus `case_id`. Without chunk text, URLs, keys or an incident's `description` (the recording script refuses to write the last three) |
 
 **Record** (from `services/api`, with Qdrant indexed, the gateway answering and the inventory database reachable; does not print the `.env`; with case ids, only those):

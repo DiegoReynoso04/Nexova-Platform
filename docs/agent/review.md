@@ -115,7 +115,7 @@ What Part 2 adds and how to check it. Design: [`agent-design.md`](./agent-design
 
 | What | Command | Expected |
 |---|---|---|
-| Graph, tools, router and evals (one step) | `services\api\.venv\Scripts\python -m pytest tests/pipelines/test_agent_graph.py tests/pipelines/test_agent_tools.py tests/pipelines/test_agent_evals.py -W error` | `193 passed` (41 + 93 + 59) |
+| Graph, tools, router and evals (one step) | `services\api\.venv\Scripts\python -m pytest tests/pipelines/test_agent_graph.py tests/pipelines/test_agent_tools.py tests/pipelines/test_agent_evals.py -W error` | `201 passed` (41 + 97 + 63) |
 | Readers on PostgreSQL (optional; a **local** throwaway PostgreSQL, never the demo) | `$env:AGENT_READERS_TEST_DATABASE_URL = "postgresql://…@127.0.0.1:…/…"`, then `services\api\.venv\Scripts\python -m unittest services/api/tests/test_agent_readers.py` | `Ran 18 tests … OK` (without the variable: 4 skipped) |
 | The rest of the API | the commands of §2 | `OK` / all passed |
 
@@ -133,6 +133,8 @@ By `localhost:3001/backend` (or `/docs`), *Authorize* with any user, `POST /agen
 | «¿Tenemos stock de hubs USB-C?» | «Del producto «Hub USB-C» (SKU …) hay N unidades…» with the stock of `GET /inventory/products` |
 | «¿En qué estado está la incidencia 00000000-0000-4000-8000-000000000000?» | «No encuentro ninguna incidencia con ese identificador…», no status |
 | «¿En qué estado está el ticket 482?» | The fixed answer explaining that incidents are identified by a UUID; nothing read |
+| «¿Está resuelta la incidencia `<first 8 characters of an open one>`?» | Its real status («open»), never "not found" |
+| «¿Cuántas incidencias hay en la sucursal de Madrid?» | The total, with «Filtros aplicados: ninguno. El gestor solo filtra por estado, categoría, origen y sucursal.» |
 | `docker compose stop qdrant`, then an incident question and a knowledge question, then **`docker compose start qdrant`** | Incident: 200 (the tools do not depend on the RAG). Knowledge: the same 503 `knowledge_unavailable` as Part 1 |
 
 Then `docker compose exec api python -m agent.cli list --limit 10`: one line per run with its sources in order (`incidents`, `knowledge`, `incidents,knowledge`, `inventory`) and its path; and `show <run_id>` of the incident run: `trace_version` 3, `sources_used`, `route` (the validated decision) and, in `lookup_incidents`, `tool` with the input, the id and status, the cause and the error class — no title, no description.
@@ -154,4 +156,4 @@ With case ids it records only those. It reads the local incident manager and the
 
 - The PostgreSQL `statement_timeout` and `READ ONLY` against the demo (checked against a local PostgreSQL 17 only).
 - The real incident manager actually hanging (simulated by an injected reader).
-- The router with questions far from the test set: it is evaluated on 13 recorded cases and the brief's examples.
+- The router with questions far from the test set: it is evaluated on 14 recorded cases and the brief's examples.

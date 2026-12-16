@@ -115,7 +115,7 @@ Lo que añade la Parte 2 y cómo comprobarlo. Diseño: [`agent-design.es.md`](./
 
 | Qué | Comando | Esperado |
 |---|---|---|
-| Grafo, tools, enrutador y evals (un paso) | `services\api\.venv\Scripts\python -m pytest tests/pipelines/test_agent_graph.py tests/pipelines/test_agent_tools.py tests/pipelines/test_agent_evals.py -W error` | `193 passed` (41 + 93 + 59) |
+| Grafo, tools, enrutador y evals (un paso) | `services\api\.venv\Scripts\python -m pytest tests/pipelines/test_agent_graph.py tests/pipelines/test_agent_tools.py tests/pipelines/test_agent_evals.py -W error` | `201 passed` (41 + 97 + 63) |
 | Lectores en PostgreSQL (opcional; un PostgreSQL **local** desechable, nunca la demo) | `$env:AGENT_READERS_TEST_DATABASE_URL = "postgresql://…@127.0.0.1:…/…"` y luego `services\api\.venv\Scripts\python -m unittest services/api/tests/test_agent_readers.py` | `Ran 18 tests … OK` (sin la variable: 4 omitidos) |
 | El resto de la API | los comandos de §2 | `OK` / todo en verde |
 
@@ -133,6 +133,8 @@ Por `localhost:3001/backend` (o `/docs`), *Authorize* con cualquier usuario, `PO
 | «¿Tenemos stock de hubs USB-C?» | «Del producto «Hub USB-C» (SKU …) hay N unidades…» con el stock de `GET /inventory/products` |
 | «¿En qué estado está la incidencia 00000000-0000-4000-8000-000000000000?» | «No encuentro ninguna incidencia con ese identificador…», sin estado |
 | «¿En qué estado está el ticket 482?» | La respuesta fija que explica que las incidencias se identifican con un UUID; no se lee nada |
+| «¿Está resuelta la incidencia `<8 primeros caracteres de una abierta>`?» | Su estado real («open»), nunca «no encuentro» |
+| «¿Cuántas incidencias hay en la sucursal de Madrid?» | El total, con «Filtros aplicados: ninguno. El gestor solo filtra por estado, categoría, origen y sucursal.» |
 | `docker compose stop qdrant`, luego una pregunta de incidencias y una de conocimiento, y después **`docker compose start qdrant`** | Incidencias: 200 (las tools no dependen del RAG). Conocimiento: el mismo 503 `knowledge_unavailable` de la Parte 1 |
 
 Después, `docker compose exec api python -m agent.cli list --limit 10`: una línea por corrida con sus fuentes en orden (`incidents`, `knowledge`, `incidents,knowledge`, `inventory`) y su camino; y `show <run_id>` de la corrida de incidencias: `trace_version` 3, `sources_used`, `route` (la decisión validada) y, en `lookup_incidents`, `tool` con la entrada, el id y el estado, la causa y la clase del error; ni título ni descripción.
@@ -154,4 +156,4 @@ Con ids de caso graba solo esos. Lee el gestor de incidencias local y el inventa
 
 - El `statement_timeout` y el `READ ONLY` de PostgreSQL contra la demo (comprobados solo contra un PostgreSQL 17 local).
 - El gestor de incidencias real colgado de verdad (simulado con un lector inyectado).
-- El enrutador con preguntas lejos del conjunto de prueba: se evalúa con 13 casos grabados y los ejemplos del brief.
+- El enrutador con preguntas lejos del conjunto de prueba: se evalúa con 14 casos grabados y los ejemplos del brief.

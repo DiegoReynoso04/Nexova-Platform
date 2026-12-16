@@ -305,10 +305,21 @@ def test_a_listing_says_how_many_and_shows_each_status() -> None:
     assert f"{WORKING_ID} («Incidencia ficticia en curso»): estado «in_progress»" in text
 
 
+def test_a_listing_says_which_filters_it_applied_so_an_unsupported_one_is_not_hidden() -> None:
+    """«¿Cuántas hay en Madrid?»: Madrid no es una sucursal del gestor; la respuesta no puede pasar por filtrada."""
+    everything = _compose(nodes.make_lookup_incidents(FakeIncidents())(state_with(incident_query=incident_query())))
+    assert "Filtros aplicados: ninguno. El gestor solo filtra por estado, categoría, origen y sucursal." in everything
+    by_status = _compose(nodes.make_lookup_incidents(FakeIncidents())(state_with(incident_query=incident_query(status="open"))))
+    assert "Filtros aplicados: estado «open»." in by_status  # también con un solo resultado
+    by_id = _compose(nodes.make_lookup_incidents(FakeIncidents())(state_with(incident_query=incident_query(incident_id=OPEN_ID))))
+    assert "Filtros aplicados" not in by_id
+
+
 def test_filters_without_matches_say_so() -> None:
     update = nodes.make_lookup_incidents(FakeIncidents())(state_with(incident_query=incident_query(status="discarded")))
     assert _compose(update) == ("No hay ninguna incidencia con estado «discarded» en el gestor de incidencias ahora "
-                                "mismo.\n\nFuentes: gestor de incidencias")
+                                "mismo.\n\nFiltros aplicados: estado «discarded». El gestor solo filtra por estado, "
+                                "categoría, origen y sucursal.\n\nFuentes: gestor de incidencias")
 
 
 def test_the_stock_answer_has_the_stock_of_the_tool() -> None:
@@ -429,6 +440,30 @@ def test_a_prefix_is_accepted_even_in_the_id_field_and_a_full_id_even_in_the_pre
     assert (short["incident_id"], short["id_prefix"]) == (None, "91fa0c77")
     full = decide(incidents_payload(id_prefix=OPEN_ID))["incident_query"]
     assert (full["incident_id"], full["id_prefix"]) == (OPEN_ID, None)
+
+
+def test_a_uuid_without_hyphens_is_the_same_reference() -> None:
+    plain = OPEN_ID.replace("-", "")
+    decision = decide(incidents_payload(id_prefix=plain), f"¿En qué estado está la incidencia {plain}?")
+    assert decision["incident_query"]["incident_id"] == OPEN_ID and decision["discarded"] == []
+    state, _ = graph_run(incidents_payload(id_prefix=plain), f"¿En qué estado está la {plain}?", incidents=FakeIncidents())
+    assert state["outcome"] == "answered" and "estado «open»" in state["answer"]
+
+
+def test_a_prefix_without_hyphens_finds_the_incident() -> None:
+    prefix = OPEN_ID.replace("-", "")[:12]
+    output = tools.lookup_incidents(FakeIncidents(), incident_query(id_prefix=prefix))
+    assert [record["id"] for record in output["incidents"]] == [OPEN_ID]
+
+
+def test_a_reference_wins_over_the_filters_so_an_existing_incident_is_never_not_found() -> None:
+    """«¿Está resuelta la 91fa0c77?» con `status=resolved` del modelo: la incidencia existe y está abierta."""
+    question = "¿Está resuelta la incidencia 91fa0c77?"
+    payload = incidents_payload(id_prefix="91fa0c77", status="resolved", branch="miami_office")
+    query = decide(payload, question)["incident_query"]
+    assert (query["id_prefix"], query["status"], query["branch"]) == ("91fa0c77", None, None)
+    state, _ = graph_run(payload, question, incidents=FakeIncidents())
+    assert state["outcome"] == "answered" and f"La incidencia {OPEN_ID}" in state["answer"] and "«open»" in state["answer"]
 
 
 def test_a_prefix_shorter_than_8_hex_characters_is_discarded() -> None:

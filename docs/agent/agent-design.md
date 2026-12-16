@@ -260,7 +260,7 @@ graph TD;
 ### 10.2 Router (`route_question`)
 
 - **Model:** `GENERATION_MODEL` through the `knowledge_index` client (no new client or configuration), `temperature=0`, at most 300 tokens, a **5 s** limit (`ROUTER_TIMEOUT_SECONDS`). The prompt lists the three sources, the vocabulary of `nexova_shared` and examples with placeholder ids.
-- **Validation after the model** (the model proposes, the code decides): the JSON must match `RouterOutput` (Pydantic); unknown sources are discarded; one tool per run, always before `knowledge`; an incident id or prefix (≥ 8 hex characters) is kept **only if it appears literally in the question** (a model cannot invent an id); filters outside the `nexova_shared` vocabulary are discarded; a `product_id` must be a number in the question. What is discarded goes to `route.discarded` in the trace.
+- **Validation after the model** (the model proposes, the code decides): the JSON must match `RouterOutput` (Pydantic); unknown sources are discarded; one tool per run, always before `knowledge`; an incident id or prefix (≥ 8 hex characters) is kept **only if it appears literally in the question** (a model cannot invent an id), with or without hyphens; when there is a reference the filters are dropped («¿está resuelta la 91fa0c77?» must not answer "not found" about an incident that exists and is open); filters outside the `nexova_shared` vocabulary are discarded; a `product_id` must be a number in the question. What is discarded goes to `route.discarded` in the trace.
 - **Failure:** timeout, an exception, invalid JSON or an invalid schema → the knowledge route, with `fallback: true` and `fallback_reason` (`timeout`, `model_error: <Class>`, `invalid_json`, `invalid_schema`). The question is still answered as in Part 1.
 - **Mixed questions:** the router also returns `knowledge_question`, the knowledge part on its own; `retrieve` and `generate` receive it instead of the whole question, so **no incident data reaches the LLM**.
 
@@ -274,7 +274,7 @@ graph TD;
 
 ### 10.4 Answers without an LLM
 
-- **`compose_tool_answer`:** a deterministic template. The status, stock, ids and dates in the text are exactly those returned by the tool; the status, category and origin are shown as stored (only the branch has display labels in `nexova_shared`). Ends with «Fuentes: gestor de incidencias» or «Fuentes: inventario».
+- **`compose_tool_answer`:** a deterministic template. The status, stock, ids and dates in the text are exactly those returned by the tool; the status, category and origin are shown as stored (only the branch has display labels in `nexova_shared`). A listing also says which filters it applied («Filtros aplicados: …»), so a criterion the manager does not have («in Madrid», «urgent») is never passed off as applied. Ends with «Fuentes: gestor de incidencias» or «Fuentes: inventario».
 - **`tool_fallback`:** a fixed, honest text per tool and cause, with no status and no stock: «No he podido confirmar el estado de esa incidencia ahora mismo…» (timeout or unavailable), «No encuentro ninguna incidencia con ese identificador…» (not found), or an explanation that the question carries no UUID or prefix. The run's `outcome` is `tool_fallback`; the HTTP answer is a **200**, not a 503.
 - **Mixed:** `combine_answers` puts the tool's text first, then the RAG's, and merges both «Fuentes:» blocks. If the tool failed, its fallback goes first and the knowledge part is still answered.
 
@@ -288,7 +288,7 @@ Adds `sources_used` (the sources consulted, in order: `lookup_incidents` → `in
 
 ### 10.7 Evals and results
 
-Seven new cases in [`questions.json`](../../data/eval/agent/questions.json), recorded on 2026-12-14 (20:25 UTC, trace version 3) with the real router, gateway, Qdrant, the local incident manager and the demo inventory, reading only (`record_agent_traces.py` uses the API's readers and checks that `incidents.json` keeps its SHA-256). The six Part 1 cases were re-recorded at 20:21 UTC with trace version 3: same outcomes and facts, with `route_question` in their path.
+Eight new cases in [`questions.json`](../../data/eval/agent/questions.json), recorded on 2026-12-14 (20:25 UTC, trace version 3; the two listings, 2026-12-16 18:08 UTC, after the self-audit) with the real router, gateway, Qdrant, the local incident manager and the demo inventory, reading only (`record_agent_traces.py` uses the API's readers and checks that `incidents.json` keeps its SHA-256). The six Part 1 cases were re-recorded at 20:21 UTC with trace version 3: same outcomes and facts, with `route_question` in their path.
 
 | # | Criterion | Case | Outcome · sources | Router | Tool |
 |---|---|---|---|---|---|
@@ -298,14 +298,17 @@ Seven new cases in [`questions.json`](../../data/eval/agent/questions.json), rec
 | 10 | Unknown UUID → «No encuentro…», no status | `incident_not_found` | `tool_fallback` · incidents | 1191 ms | 1.0 ms |
 | 11 | Mixed: `incidents` then `knowledge`; the RAG gets only the knowledge part | `mixed_incident_and_guarantee` (`5fcb8779…`, `in_progress` + replacement guarantee) | `answered` · incidents, knowledge | 1765 ms | 1.7 ms |
 | 12 | Only `inventory`; the stock in the answer is the tool's | `inventory_stock_hub` (NXV-PER-002, 4 units) | `answered` · inventory | 1635 ms | 907.0 ms |
-| 13 | «en curso» → `status=in_progress`; the count is the tool's | `incidents_in_progress` (2) | `answered` · incidents | 951 ms | 1.5 ms |
+| 13 | «en curso» → `status=in_progress`; the count is the tool's | `incidents_in_progress` (2) | `answered` · incidents | 2612 ms | 2.0 ms |
 | 14 | No usable reference → discarded, nothing read | `incident_reference_missing` («ticket 482») | `tool_fallback` · incidents | 1093 ms | 0.0 ms |
+| 15 | A criterion the manager does not have → the answer says no filter was applied | `incidents_unsupported_filter` («Madrid») | `answered` · incidents | 2613 ms | 3.0 ms |
 
-Also, on every fixture: the expected sources in order, a route decided by the real router without fallback, and no `description`. Changing the status in a recorded answer makes eval 7 fail (checked by hand). `services\api\.venv\Scripts\python -m pytest tests/pipelines/test_agent_graph.py tests/pipelines/test_agent_tools.py tests/pipelines/test_agent_evals.py -W error` → `193 passed` (41 + 93 + 59).
+Also, on every fixture: the expected sources in order, a route decided by the real router without fallback, and no `description`. Changing the status in a recorded answer makes eval 7 fail (checked by hand). `services\api\.venv\Scripts\python -m pytest tests/pipelines/test_agent_graph.py tests/pipelines/test_agent_tools.py tests/pipelines/test_agent_evals.py -W error` → `201 passed` (41 + 97 + 63).
 
 ### 10.8 Limits and what is not verified
 
 - **The router costs one model call** (about 1–3 s against the gateway) on every question, also knowledge ones. Accepted: the brief asks that the agent decide from the content, and a keyword rule would route "¿en qué estado está mi propuesta?" to the incident tool.
+- **If the gateway takes more than 5 s to route**, the question goes to the RAG (decision G) even when it is about an incident: the answer is then "no information", not a status, and the trace says `fallback_reason: timeout`. Seen once in the self-audit.
+- **`sources_used` counts the source the run went to**, also when the tool failed or read nothing; `cause` says which.
 - **One tool per run:** a question about an incident and a product goes to the first one the router names; the other is discarded and recorded.
 - **Product matching is literal** (name words or SKU, accent- and plural-insensitive): synonyms («ratón» vs «mouse») are not matched; the answer then says it found nothing, never a guessed stock.
 - **The real incident manager down** is shown with an injected hanging reader, not by stopping it; the PostgreSQL `statement_timeout` is checked against a local PostgreSQL 17, not against the demo.

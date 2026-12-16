@@ -167,7 +167,7 @@ def lookup_incidents(reader: IncidentReader, query: IncidentQuery) -> IncidentLo
 
     - `incident_id`: `reader.get` (un UUID que no existe → `found=False`).
     - si no: `reader.find` con los filtros (AND, de la más reciente a la más antigua) y, si hay
-      `id_prefix`, solo las que empiezan por él.
+      `id_prefix`, solo las que empiezan por él (con o sin guiones).
     `total` cuenta todas las que cumplen; se devuelven las `limit` primeras.
     """
     limit = bounded_limit(query["limit"])
@@ -178,8 +178,8 @@ def lookup_incidents(reader: IncidentReader, query: IncidentQuery) -> IncidentLo
         matches = reader.find(status=query["status"], category=query["category"], origin=query["origin"],
                               branch=query["branch"])
         if query["id_prefix"]:
-            prefix = query["id_prefix"].lower()
-            matches = [record for record in matches if record["id"].lower().startswith(prefix)]
+            prefix = query["id_prefix"].lower().replace("-", "")
+            matches = [record for record in matches if record["id"].lower().replace("-", "").startswith(prefix)]
     return IncidentLookup(found=bool(matches), total=len(matches), incidents=list(matches[:limit]))
 
 

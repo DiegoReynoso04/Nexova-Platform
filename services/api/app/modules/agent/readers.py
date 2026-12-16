@@ -31,7 +31,7 @@ from app.modules.incident_manager.repository import IncidentRepository
 from app.modules.inventory import service as inventory_service
 from app.modules.inventory.schemas import AssetRead
 
-# El mismo límite que la espera del agente, para que PostgreSQL corte la consulta antes.
+# El mismo límite que la espera del agente: si el agente deja de esperar, la consulta tampoco sigue viva.
 STATEMENT_TIMEOUT_MS = int(TOOL_TIMEOUT_SECONDS * 1000)
 
 

@@ -48,7 +48,7 @@ Evals del agente (`services/agent/`) contra **traces reales grabados**, no en vi
 
 | Archivo | Qué es |
 |---|---|
-| `agent/questions.json` | 13 casos (6 de la Parte 1 y 7 de la Parte 2): `id`, `question`, `expected_path` (los nodos en orden), `expected_sources` (en orden) y `why`. `qdrant_url` (un puerto cerrado) hace que `retrieve` falle de verdad en un caso; `"incidents_reader": "slow"` envuelve el lector real en uno que se cuelga, así el timeout de 3 s es real y el servicio nunca se para |
+| `agent/questions.json` | 14 casos (6 de la Parte 1 y 8 de la Parte 2): `id`, `question`, `expected_path` (los nodos en orden), `expected_sources` (en orden) y `why`. `qdrant_url` (un puerto cerrado) hace que `retrieve` falle de verdad en un caso; `"incidents_reader": "slow"` envuelve el lector real en uno que se cuelga, así el timeout de 3 s es real y el servicio nunca se para |
 | `agent/traces/<id>.json` | El trace real de cada caso, tal como lo guardó el agente, más `case_id`. Sin texto de chunks, URLs, claves ni la `description` de una incidencia (el script de grabación se niega a escribir las tres últimas) |
 
 **Grabar** (desde `services/api`, con Qdrant indexado, el gateway respondiendo y la base del inventario accesible; no imprime el `.env`; con ids de caso, solo esos):

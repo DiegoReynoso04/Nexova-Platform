@@ -260,7 +260,7 @@ graph TD;
 ### 10.2 Enrutador (`route_question`)
 
 - **Modelo:** `GENERATION_MODEL` por el cliente de `knowledge_index` (sin cliente ni configuración nuevos), `temperature=0`, como mucho 300 tokens y un límite de **5 s** (`ROUTER_TIMEOUT_SECONDS`). El prompt enumera las tres fuentes, el vocabulario de `nexova_shared` y ejemplos con ids de relleno.
-- **Validación después del modelo** (el modelo propone, el código decide): el JSON debe cumplir `RouterOutput` (Pydantic); las fuentes desconocidas se descartan; una tool por corrida y siempre antes que `knowledge`; un id o prefijo de incidencia (≥ 8 hexadecimales) se conserva **solo si aparece literalmente en la pregunta** (el modelo no puede inventar un id); los filtros fuera del vocabulario de `nexova_shared` se descartan; un `product_id` tiene que ser un número de la pregunta. Lo descartado queda en `route.discarded` del trace.
+- **Validación después del modelo** (el modelo propone, el código decide): el JSON debe cumplir `RouterOutput` (Pydantic); las fuentes desconocidas se descartan; una tool por corrida y siempre antes que `knowledge`; un id o prefijo de incidencia (≥ 8 hexadecimales) se conserva **solo si aparece literalmente en la pregunta** (el modelo no puede inventar un id), con o sin guiones; si hay una referencia, los filtros no se usan («¿está resuelta la 91fa0c77?» no puede responder «no la encuentro» de una incidencia que existe y está abierta); los filtros fuera del vocabulario de `nexova_shared` se descartan; un `product_id` tiene que ser un número de la pregunta. Lo descartado queda en `route.discarded` del trace.
 - **Fallo:** timeout, una excepción, JSON inválido o un esquema inválido → la ruta de conocimiento, con `fallback: true` y `fallback_reason` (`timeout`, `model_error: <Clase>`, `invalid_json`, `invalid_schema`). La pregunta se responde igual que en la Parte 1.
 - **Preguntas mixtas:** el enrutador devuelve además `knowledge_question`, la parte de conocimiento sola; `retrieve` y `generate` la reciben en lugar de la pregunta entera, así que **ningún dato de la incidencia llega al LLM**.
 
@@ -274,7 +274,7 @@ graph TD;
 
 ### 10.4 Respuestas sin LLM
 
-- **`compose_tool_answer`:** una plantilla determinista. El estado, el stock, los ids y las fechas del texto son exactamente los que devolvió la tool; estado, categoría y origen se muestran tal cual se guardan (solo la sucursal tiene etiquetas en `nexova_shared`). Termina en «Fuentes: gestor de incidencias» o «Fuentes: inventario».
+- **`compose_tool_answer`:** una plantilla determinista. El estado, el stock, los ids y las fechas del texto son exactamente los que devolvió la tool; estado, categoría y origen se muestran tal cual se guardan (solo la sucursal tiene etiquetas en `nexova_shared`). Un listado dice además qué filtros aplicó («Filtros aplicados: …»), para que un criterio que el gestor no tiene («en Madrid», «urgentes») nunca pase por aplicado. Termina en «Fuentes: gestor de incidencias» o «Fuentes: inventario».
 - **`tool_fallback`:** un texto fijo y honesto por tool y causa, sin estado ni stock: «No he podido confirmar el estado de esa incidencia ahora mismo…» (timeout o no disponible), «No encuentro ninguna incidencia con ese identificador…» (no encontrada) o la explicación de que la pregunta no trae un UUID ni un prefijo. El `outcome` de la corrida es `tool_fallback`; la respuesta HTTP es un **200**, no un 503.
 - **Mixta:** `combine_answers` pone primero el texto de la tool, luego el del RAG, y une los dos bloques «Fuentes:». Si la tool falló, su fallback va primero y la parte de conocimiento se responde igual.
 
@@ -288,7 +288,7 @@ Añade `sources_used` (las fuentes consultadas, en orden: `lookup_incidents` →
 
 ### 10.7 Evals y resultados
 
-Siete casos nuevos en [`questions.json`](../../data/eval/agent/questions.json), grabados el 2026-12-14 (20:25 UTC, trace versión 3) con el enrutador, el gateway, Qdrant, el gestor de incidencias local y el inventario de la demo reales, solo con lecturas (`record_agent_traces.py` usa los lectores de la API y comprueba que `incidents.json` conserva su SHA-256). Los seis casos de la Parte 1 se regrabaron a las 20:21 UTC con la versión 3 del trace: mismos resultados y hechos, con `route_question` en su camino.
+Ocho casos nuevos en [`questions.json`](../../data/eval/agent/questions.json), grabados el 2026-12-14 (20:25 UTC, trace versión 3; los dos listados, el 2026-12-16 a las 18:08 UTC, tras la autoauditoría) con el enrutador, el gateway, Qdrant, el gestor de incidencias local y el inventario de la demo reales, solo con lecturas (`record_agent_traces.py` usa los lectores de la API y comprueba que `incidents.json` conserva su SHA-256). Los seis casos de la Parte 1 se regrabaron a las 20:21 UTC con la versión 3 del trace: mismos resultados y hechos, con `route_question` en su camino.
 
 | # | Criterio | Caso | Resultado · fuentes | Enrutador | Tool |
 |---|---|---|---|---|---|
@@ -298,14 +298,17 @@ Siete casos nuevos en [`questions.json`](../../data/eval/agent/questions.json), 
 | 10 | UUID inexistente → «No encuentro…», sin estado | `incident_not_found` | `tool_fallback` · incidents | 1191 ms | 1,0 ms |
 | 11 | Mixta: `incidents` y luego `knowledge`; el RAG recibe solo la parte de conocimiento | `mixed_incident_and_guarantee` (`5fcb8779…`, `in_progress` + garantía de reemplazo) | `answered` · incidents, knowledge | 1765 ms | 1,7 ms |
 | 12 | Solo `inventory`; el stock de la respuesta es el de la tool | `inventory_stock_hub` (NXV-PER-002, 4 unidades) | `answered` · inventory | 1635 ms | 907,0 ms |
-| 13 | «en curso» → `status=in_progress`; el recuento es el de la tool | `incidents_in_progress` (2) | `answered` · incidents | 951 ms | 1,5 ms |
+| 13 | «en curso» → `status=in_progress`; el recuento es el de la tool | `incidents_in_progress` (2) | `answered` · incidents | 2612 ms | 2,0 ms |
 | 14 | Sin referencia utilizable → descartada, nada leído | `incident_reference_missing` («ticket 482») | `tool_fallback` · incidents | 1093 ms | 0,0 ms |
+| 15 | Un criterio que el gestor no tiene → la respuesta dice que no aplicó ningún filtro | `incidents_unsupported_filter` («Madrid») | `answered` · incidents | 2613 ms | 3,0 ms |
 
-Además, en cada fixture: las fuentes esperadas en orden, una ruta decidida por el enrutador real sin fallback y ninguna `description`. Cambiar el estado de una respuesta grabada hace fallar el eval 7 (comprobado a mano). `services\api\.venv\Scripts\python -m pytest tests/pipelines/test_agent_graph.py tests/pipelines/test_agent_tools.py tests/pipelines/test_agent_evals.py -W error` → `193 passed` (41 + 93 + 59).
+Además, en cada fixture: las fuentes esperadas en orden, una ruta decidida por el enrutador real sin fallback y ninguna `description`. Cambiar el estado de una respuesta grabada hace fallar el eval 7 (comprobado a mano). `services\api\.venv\Scripts\python -m pytest tests/pipelines/test_agent_graph.py tests/pipelines/test_agent_tools.py tests/pipelines/test_agent_evals.py -W error` → `201 passed` (41 + 97 + 63).
 
 ### 10.8 Límites y lo no verificado
 
 - **El enrutador cuesta una llamada al modelo** (unos 1–3 s contra el gateway) en cada pregunta, también en las de conocimiento. Aceptado: el encargo pide que el agente decida por el contenido, y una regla de palabras clave mandaría «¿en qué estado está mi propuesta?» a la tool de incidencias.
+- **Si el gateway tarda más de 5 s en enrutar**, la pregunta va al RAG (decisión G) aunque trate de una incidencia: la respuesta es entonces «sin información», no un estado, y el trace lo dice (`fallback_reason: timeout`). Visto una vez en la autoauditoría.
+- **`sources_used` cuenta la fuente a la que fue la corrida**, también cuando la tool falló o no leyó nada; `cause` dice cuál de los casos es.
 - **Una tool por corrida:** una pregunta sobre una incidencia y un producto va a la primera que nombre el enrutador; la otra se descarta y queda registrada.
 - **La búsqueda de producto es literal** (palabras del nombre o SKU, sin distinguir tildes ni plurales): los sinónimos («ratón» frente a «mouse») no se encuentran; la respuesta dice entonces que no lo encuentra, nunca un stock adivinado.
 - **El gestor de incidencias real caído** se muestra con un lector colgado inyectado, no parándolo; el `statement_timeout` de PostgreSQL se comprueba contra un PostgreSQL 17 local, no contra la demo.

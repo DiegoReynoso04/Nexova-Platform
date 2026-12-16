@@ -1,17 +1,17 @@
 {
   "case_id": "incidents_in_progress",
   "trace_version": 3,
-  "run_id": "ad17dbd2-4760-42e0-9852-5e1b41ec9cf0",
-  "created_at": "2026-12-14T20:26:04.262+00:00",
+  "run_id": "5ac154c5-6898-4faf-8f8d-28d3ea5ecc5c",
+  "created_at": "2026-12-16T18:08:12.910+00:00",
   "question": "¿Qué incidencias están en curso ahora mismo?",
   "question_length": 44,
   "generation_model": "madrid-spain/openrouter/openai/gpt-6-luna",
   "min_score": 0.25,
   "top_k": 5,
   "outcome": "answered",
-  "answer": "Hay 2 incidencias con estado «in_progress»:\n- d9b91590-2fd9-4dd3-a194-b840d4ebb2e6 («Incidencia fallo en consultor de base de datos»): estado «in_progress», categoría technical_failure, origen branch, sucursal Central — Sede Valencia, creada 2026-10-07 21:21 UTC, actualizada 2026-10-07 21:22 UTC.\n- 5fcb8779-cbd7-44e6-a01a-4d67c0e62db5 («Synthetic ticket 028»): estado «in_progress», categoría technical_failure, origen customer, sucursal Central — Sede Valencia, creada 2026-08-28 00:00 UTC, actualizada 2026-10-27 23:22 UTC.\n\nFuentes: gestor de incidencias",
+  "answer": "Hay 2 incidencias con estado «in_progress»:\n- d9b91590-2fd9-4dd3-a194-b840d4ebb2e6 («Incidencia fallo en consultor de base de datos»): estado «in_progress», categoría technical_failure, origen branch, sucursal Central — Sede Valencia, creada 2026-10-07 21:21 UTC, actualizada 2026-10-07 21:22 UTC.\n- 5fcb8779-cbd7-44e6-a01a-4d67c0e62db5 («Synthetic ticket 028»): estado «in_progress», categoría technical_failure, origen customer, sucursal Central — Sede Valencia, creada 2026-08-28 00:00 UTC, actualizada 2026-10-27 23:22 UTC.\n\nFiltros aplicados: estado «in_progress». El gestor solo filtra por estado, categoría, origen y sucursal.\n\nFuentes: gestor de incidencias",
   "error": null,
-  "duration_ms": 957.2,
+  "duration_ms": 2621.7,
   "sources_used": [
     "incidents"
   ],
@@ -43,7 +43,7 @@
   "nodes": [
     {
       "node": "receive_question",
-      "started_at": "2026-12-14T20:26:04.264+00:00",
+      "started_at": "2026-12-16T18:08:12.914+00:00",
       "duration_ms": 0.0,
       "route": "route_question",
       "result": {
@@ -53,8 +53,8 @@
     },
     {
       "node": "route_question",
-      "started_at": "2026-12-14T20:26:04.264+00:00",
-      "duration_ms": 950.8,
+      "started_at": "2026-12-16T18:08:12.914+00:00",
+      "duration_ms": 2611.9,
       "route": "lookup_incidents",
       "result": {
         "route": {
@@ -81,8 +81,8 @@
     },
     {
       "node": "lookup_incidents",
-      "started_at": "2026-12-14T20:26:05.216+00:00",
-      "duration_ms": 1.5,
+      "started_at": "2026-12-16T18:08:15.526+00:00",
+      "duration_ms": 2.0,
       "route": "compose_tool_answer",
       "result": {
         "tool": {
@@ -118,12 +118,12 @@
     },
     {
       "node": "compose_tool_answer",
-      "started_at": "2026-12-14T20:26:05.218+00:00",
-      "duration_ms": 0.1,
+      "started_at": "2026-12-16T18:08:15.529+00:00",
+      "duration_ms": 0.0,
       "route": "__end__",
       "result": {
-        "answer_length": 559,
-        "answer": "Hay 2 incidencias con estado «in_progress»:\n- d9b91590-2fd9-4dd3-a194-b840d4ebb2e6 («Incidencia fallo en consultor de base de datos»): estado «in_progress», categoría technical_failure, origen branch, sucursal Central — Sede Valencia, creada 2026-10-07 21:21 UTC, actualizada 2026-10-07 21:22 UTC.\n- 5fcb8779-cbd7-44e6-a01a-4d67c0e62db5 («Synthetic ticket 028»): estado «in_progress», categoría technical_failure, origen customer, sucursal Central — Sede Valencia, creada 2026-08-28 00:00 UTC, actualizada 2026-10-27 23:22 UTC.\n\nFuentes: gestor de incidencias",
+        "answer_length": 665,
+        "answer": "Hay 2 incidencias con estado «in_progress»:\n- d9b91590-2fd9-4dd3-a194-b840d4ebb2e6 («Incidencia fallo en consultor de base de datos»): estado «in_progress», categoría technical_failure, origen branch, sucursal Central — Sede Valencia, creada 2026-10-07 21:21 UTC, actualizada 2026-10-07 21:22 UTC.\n- 5fcb8779-cbd7-44e6-a01a-4d67c0e62db5 («Synthetic ticket 028»): estado «in_progress», categoría technical_failure, origen customer, sucursal Central — Sede Valencia, creada 2026-08-28 00:00 UTC, actualizada 2026-10-27 23:22 UTC.\n\nFiltros aplicados: estado «in_progress». El gestor solo filtra por estado, categoría, origen y sucursal.\n\nFuentes: gestor de incidencias",
         "outcome": "answered"
       },
       "error": null
@@ -131,7 +131,7 @@
   ],
   "checkpoints": [
     {
-      "checkpoint_id": "1f1f7fc9-5d2c-62a9-bfff-bdd140c02295",
+      "checkpoint_id": "1f1f97ba-88a4-64e9-bfff-841b9ae3ba24",
       "step": -1,
       "source": "input",
       "written_by": null,
@@ -140,7 +140,7 @@
       ]
     },
     {
-      "checkpoint_id": "1f1f7fc9-5d2d-6b00-8000-bd0ef84f1691",
+      "checkpoint_id": "1f1f97ba-88a6-6f7f-8000-c749eb857876",
       "step": 0,
       "source": "loop",
       "written_by": "__start__",
@@ -149,7 +149,7 @@
       ]
     },
     {
-      "checkpoint_id": "1f1f7fc9-5d2f-68fd-8001-f2f60dab8964",
+      "checkpoint_id": "1f1f97ba-88a9-6211-8001-cd15629783f3",
       "step": 1,
       "source": "loop",
       "written_by": "receive_question",
@@ -158,7 +158,7 @@
       ]
     },
     {
-      "checkpoint_id": "1f1f7fc9-6642-6084-8002-81ffb7e25585",
+      "checkpoint_id": "1f1f97ba-a193-61e2-8002-5ad723c5f44d",
       "step": 2,
       "source": "loop",
       "written_by": "route_question",
@@ -167,7 +167,7 @@
       ]
     },
     {
-      "checkpoint_id": "1f1f7fc9-6647-6332-8003-0e297b7dadc3",
+      "checkpoint_id": "1f1f97ba-a199-63cd-8003-ea5349bd1a9b",
       "step": 3,
       "source": "loop",
       "written_by": "lookup_incidents",
@@ -176,7 +176,7 @@
       ]
     },
     {
-      "checkpoint_id": "1f1f7fc9-6649-6bc8-8004-36a88b342c6f",
+      "checkpoint_id": "1f1f97ba-a19a-6b8a-8004-56f97f5f50ba",
       "step": 4,
       "source": "loop",
       "written_by": "compose_tool_answer",

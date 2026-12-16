@@ -100,6 +100,16 @@ def _incident_line(record: IncidentRecord) -> str:
             f"actualizada {_when(record['updated_at'])}.")
 
 
+def _applied_filters(query: IncidentQuery) -> str:
+    """Qué filtros se aplicaron a un listado. Si la pregunta pedía un criterio que el gestor no tiene
+    («en Madrid», «urgentes»), el recuento no puede pasar por filtrado."""
+    applied = [f"{label} «{value}»" for label, value in (
+        ("estado", query["status"]), ("categoría", query["category"]), ("origen", query["origin"]),
+        ("sucursal", _branch(query["branch"]) if query["branch"] else None)) if value]
+    return (f"Filtros aplicados: {', '.join(applied) or 'ninguno'}. El gestor solo filtra por estado, categoría, "
+            "origen y sucursal.")
+
+
 def _criteria(query: IncidentQuery) -> str:
     parts = []
     if query["id_prefix"]:
@@ -124,6 +134,8 @@ def incidents_answer(query: IncidentQuery, output: IncidentLookup) -> str:
     else:
         more = f" (muestro las {len(shown)} más recientes)" if output["total"] > len(shown) else ""
         body = f"Hay {output['total']} incidencias{_criteria(query)}{more}:\n" + "\n".join(map(_incident_line, shown))
+    if not (query["incident_id"] or query["id_prefix"]):
+        body = f"{body}\n\n{_applied_filters(query)}"
     return with_sources(body, [SOURCE_LABELS["incidents"]])
 
 

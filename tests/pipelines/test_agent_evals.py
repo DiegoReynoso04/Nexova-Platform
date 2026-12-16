@@ -27,6 +27,7 @@ Parte 2 (enrutamiento y tools fuera del RAG):
 12. Inventario: solo `inventory`, y el stock de la respuesta es el de la tool.
 13. Listado por filtro: «en curso» → `status=in_progress`, y el recuento es el de la tool.
 14. Sin referencia («ticket 482»): la referencia se descarta y la tool no lee nada.
+15. Un criterio que el gestor no tiene («en Madrid»): la respuesta dice que no aplicó ningún filtro.
 Además: cada fixture es el de su caso, con el modelo y el umbral de producción, sus fuentes en orden
 y una decisión del enrutador real (sin fallback), y ninguno lleva secretos, URLs, el texto de los
 chunks ni la `description` de una incidencia.
@@ -312,6 +313,7 @@ def test_eval_13_a_listing_maps_the_words_to_the_vocabulary_and_counts_what_the_
     assert output["total"] == len(output["incidents"]) >= 1
     assert {incident["status"] for incident in output["incidents"]} == {"in_progress"}
     assert recorded["answer"].startswith(f"Hay {output['total']} incidencia")
+    assert "Filtros aplicados: estado «in_progress»." in recorded["answer"]
     for incident in output["incidents"]:
         assert incident["id"] in recorded["answer"]
 
@@ -322,3 +324,11 @@ def test_eval_14_a_question_without_a_usable_reference_reads_nothing() -> None:
     tool = tool_of(recorded)
     assert (tool["cause"], tool["input"], tool["output"]) == ("no_reference", None, None)
     assert "UUID" in recorded["answer"] and not any(status in recorded["answer"] for status in STATUSES)
+
+
+def test_eval_15_a_criterion_the_manager_does_not_have_is_not_passed_off_as_applied() -> None:
+    recorded = trace("incidents_unsupported_filter")
+    query = recorded["route"]["incident_query"]
+    assert [query[name] for name in ("status", "category", "origin", "branch")] == [None] * 4
+    assert recorded["answer"].startswith(f"Hay {tool_of(recorded)['output']['total']} incidencias")
+    assert "Filtros aplicados: ninguno. El gestor solo filtra por estado, categoría, origen y sucursal." in recorded["answer"]

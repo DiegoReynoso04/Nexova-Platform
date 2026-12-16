@@ -93,6 +93,13 @@
       "expected_path": ["receive_question", "route_question", "lookup_inventory", "compose_tool_answer"],
       "expected_sources": ["inventory"],
       "why": "Inventario real (PostgreSQL de la demo en una sesión READ ONLY): el stock de la respuesta es el que devolvió la tool."
+    },
+    {
+      "id": "incidents_unsupported_filter",
+      "question": "¿Cuántas incidencias hay en la sucursal de Madrid?",
+      "expected_path": ["receive_question", "route_question", "lookup_incidents", "compose_tool_answer"],
+      "expected_sources": ["incidents"],
+      "why": "Criterio que el gestor no tiene (Madrid no es una sucursal): la respuesta dice qué filtros aplicó, para que el recuento no pase por filtrado."
     }
   ]
 }
