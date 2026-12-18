@@ -1,0 +1,415 @@
+{
+  "$defs": {
+    "ClientHq": {
+      "description": "Sede del cliente (BRIEFING §2.3 y §5). `Miami` cubre cualquier sede en EE. UU.",
+      "enum": [
+        "España",
+        "Miami"
+      ],
+      "title": "ClientHq",
+      "type": "string"
+    },
+    "Conflict": {
+      "additionalProperties": false,
+      "description": "Dos fuentes dicen cosas distintas del mismo hecho. Se lista; no se resuelve.",
+      "properties": {
+        "topic": {
+          "title": "Topic",
+          "type": "string"
+        },
+        "description": {
+          "title": "Description",
+          "type": "string"
+        },
+        "values": {
+          "items": {
+            "$ref": "#/$defs/ConflictValue"
+          },
+          "title": "Values",
+          "type": "array"
+        }
+      },
+      "required": [
+        "topic",
+        "description",
+        "values"
+      ],
+      "title": "Conflict",
+      "type": "object"
+    },
+    "ConflictValue": {
+      "additionalProperties": false,
+      "properties": {
+        "source": {
+          "title": "Source",
+          "type": "string"
+        },
+        "value": {
+          "title": "Value",
+          "type": "string"
+        }
+      },
+      "required": [
+        "source",
+        "value"
+      ],
+      "title": "ConflictValue",
+      "type": "object"
+    },
+    "Currency": {
+      "enum": [
+        "EUR",
+        "USD"
+      ],
+      "title": "Currency",
+      "type": "string"
+    },
+    "DepartmentAnalysis": {
+      "additionalProperties": false,
+      "properties": {
+        "department_id": {
+          "$ref": "#/$defs/DepartmentId"
+        },
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "owner": {
+          "title": "Owner",
+          "type": "string"
+        },
+        "key_aspects": {
+          "items": {
+            "$ref": "#/$defs/KeyAspect"
+          },
+          "title": "Key Aspects",
+          "type": "array"
+        },
+        "open_questions": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Open Questions",
+          "type": "array"
+        },
+        "source_excerpts": {
+          "items": {
+            "$ref": "#/$defs/ExcerptRef"
+          },
+          "title": "Source Excerpts",
+          "type": "array"
+        }
+      },
+      "required": [
+        "department_id",
+        "name",
+        "owner",
+        "key_aspects",
+        "open_questions",
+        "source_excerpts"
+      ],
+      "title": "DepartmentAnalysis",
+      "type": "object"
+    },
+    "DepartmentId": {
+      "enum": [
+        "seleccion",
+        "capacitacion",
+        "soporte"
+      ],
+      "title": "DepartmentId",
+      "type": "string"
+    },
+    "ExcerptRef": {
+      "additionalProperties": false,
+      "description": "Referencia a un fragmento del Markdown (`data/raw/rfp/<ticket_id>.md`): `texto[start:end]`.",
+      "properties": {
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "start": {
+          "title": "Start",
+          "type": "integer"
+        },
+        "end": {
+          "title": "End",
+          "type": "integer"
+        },
+        "preview": {
+          "title": "Preview",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "start",
+        "end",
+        "preview"
+      ],
+      "title": "ExcerptRef",
+      "type": "object"
+    },
+    "HandoffMetadata": {
+      "additionalProperties": false,
+      "properties": {
+        "client_name": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Client Name"
+        },
+        "client_hq": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ClientHq"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "currency": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Currency"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "services_requested": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Services Requested",
+          "type": "array"
+        },
+        "scope": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Scope",
+          "type": "array"
+        },
+        "deadline": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Deadline"
+        },
+        "budget_range": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Budget Range"
+        },
+        "departments_needed": {
+          "items": {
+            "$ref": "#/$defs/DepartmentId"
+          },
+          "title": "Departments Needed",
+          "type": "array"
+        }
+      },
+      "required": [
+        "client_name",
+        "client_hq",
+        "currency",
+        "services_requested",
+        "scope",
+        "deadline",
+        "budget_range",
+        "departments_needed"
+      ],
+      "title": "HandoffMetadata",
+      "type": "object"
+    },
+    "KeyAspect": {
+      "additionalProperties": false,
+      "description": "Un aspecto clave de un departamento, con los fragmentos de la RFP que lo sostienen.",
+      "properties": {
+        "aspect": {
+          "title": "Aspect",
+          "type": "string"
+        },
+        "label": {
+          "title": "Label",
+          "type": "string"
+        },
+        "value": {
+          "title": "Value",
+          "type": "string"
+        },
+        "source_ids": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Source Ids",
+          "type": "array"
+        }
+      },
+      "required": [
+        "aspect",
+        "label",
+        "value",
+        "source_ids"
+      ],
+      "title": "KeyAspect",
+      "type": "object"
+    },
+    "UnmappedRequest": {
+      "additionalProperties": false,
+      "description": "Algo que pide la RFP y que ningún departamento de Nexova ofrece.",
+      "properties": {
+        "request": {
+          "title": "Request",
+          "type": "string"
+        },
+        "reason": {
+          "title": "Reason",
+          "type": "string"
+        }
+      },
+      "required": [
+        "request",
+        "reason"
+      ],
+      "title": "UnmappedRequest",
+      "type": "object"
+    },
+    "Workstream": {
+      "additionalProperties": false,
+      "description": "«Qué pedir a quién»: lo que el departamento tiene que aportar a la propuesta.",
+      "properties": {
+        "department_id": {
+          "$ref": "#/$defs/DepartmentId"
+        },
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "owner": {
+          "title": "Owner",
+          "type": "string"
+        },
+        "request": {
+          "title": "Request",
+          "type": "string"
+        },
+        "asks": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Asks",
+          "type": "array"
+        }
+      },
+      "required": [
+        "department_id",
+        "name",
+        "owner",
+        "request",
+        "asks"
+      ],
+      "title": "Workstream",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "contract_version": {
+      "const": "1.0",
+      "default": "1.0",
+      "title": "Contract Version",
+      "type": "string"
+    },
+    "ticket_id": {
+      "format": "uuid",
+      "title": "Ticket Id",
+      "type": "string"
+    },
+    "rfp_id": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Rfp Id"
+    },
+    "metadata": {
+      "$ref": "#/$defs/HandoffMetadata"
+    },
+    "departments": {
+      "items": {
+        "$ref": "#/$defs/DepartmentAnalysis"
+      },
+      "title": "Departments",
+      "type": "array"
+    },
+    "overview": {
+      "title": "Overview",
+      "type": "string"
+    },
+    "workstreams": {
+      "items": {
+        "$ref": "#/$defs/Workstream"
+      },
+      "title": "Workstreams",
+      "type": "array"
+    },
+    "open_questions": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Open Questions",
+      "type": "array"
+    },
+    "conflicts": {
+      "items": {
+        "$ref": "#/$defs/Conflict"
+      },
+      "title": "Conflicts",
+      "type": "array"
+    },
+    "unmapped_requests": {
+      "items": {
+        "$ref": "#/$defs/UnmappedRequest"
+      },
+      "title": "Unmapped Requests",
+      "type": "array"
+    }
+  },
+  "required": [
+    "ticket_id",
+    "rfp_id",
+    "metadata",
+    "departments",
+    "overview",
+    "workstreams",
+    "open_questions",
+    "conflicts",
+    "unmapped_requests"
+  ],
+  "title": "HandoffPayload",
+  "type": "object"
+}
