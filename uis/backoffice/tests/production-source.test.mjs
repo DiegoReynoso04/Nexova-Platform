@@ -733,6 +733,37 @@ describe('código de producción', () => {
     }
   });
 
+  // Recepción de RFPs (/rfp, Hito 9): la ruta de la API solo en su servicio, las vistas pasan por su hook,
+  // lo que viene del documento o del modelo se pinta como texto y ningún responsable está escrito aquí.
+  test('la recepción de RFPs: ruta de la API solo en su servicio, vistas por su hook y todo como texto', () => {
+    const files = PRODUCTION_FILES.filter((path) => /(^|\/)(use-)?rfp([/.-]|$)/.test(path));
+    for (const file of [
+      'app/rfp/page.tsx',
+      'app/rfp/[ticketId]/page.tsx',
+      'components/rfp/rfp-inbox-view.tsx',
+      'components/rfp/rfp-ticket-view.tsx',
+      'hooks/use-rfp-inbox.ts',
+      'hooks/use-rfp-ticket.ts',
+      'services/rfp.service.ts',
+      'types/rfp.ts',
+    ]) {
+      assert.ok(files.includes(file), file);
+    }
+    for (const file of PRODUCTION_FILES.filter((path) => path !== 'services/rfp.service.ts')) {
+      assert.doesNotMatch(codeWithoutComments(file), /\/rfp\/tickets/, file);
+    }
+    for (const file of files) {
+      const code = codeWithoutComments(file);
+      assert.doesNotMatch(code, /dangerouslySetInnerHTML|innerHTML|\btrack\(|lib\/telemetry'|localStorage/, file);
+      assert.doesNotMatch(code, /Javier Almeida|Elena Vargas|Roberto Díaz/, file);
+      if (file.startsWith('components/') || file.startsWith('app/')) {
+        assert.doesNotMatch(code, /services\/rfp\.service|lib\/api-client/, file);
+      }
+      if (file.startsWith('app/')) assert.doesNotMatch(code, /['"]use client['"]/, file);
+    }
+    assert.match(codeWithoutComments('components/auth/account-nav.tsx'), /<NavLink href=\{RFP_PATH\}/);
+  });
+
   test('el reporte semanal no muestra el centinela, la fase ni la clase de error de la corrida', () => {
     // `_unassigned` solo existe como constante tipada (types/reporting.ts); la pantalla dice «Sin programa asignado».
     const withSentinel = PRODUCTION_FILES.filter((file) => /['"`]_unassigned['"`]/.test(codeWithoutComments(file)));

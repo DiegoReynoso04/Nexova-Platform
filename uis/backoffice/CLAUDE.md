@@ -4,7 +4,7 @@ Fuente de verdad de negocio: `contexts/CONTEXT.md` si existe en tu checkout (car
 
 ## Alcance actual
 
-El backoffice tiene siete piezas de negocio, y **solo estas siete**, más un reporte técnico (`/telemetry`, sección propia abajo), protegidas por la autenticación de AUTH-02 (sección propia abajo):
+El backoffice tiene ocho piezas de negocio, y **solo estas ocho**, más un reporte técnico (`/telemetry`, sección propia abajo), protegidas por la autenticación de AUTH-02 (sección propia abajo):
 
 1. **Vista de entrada (`/`)** — ficha de empresa y roadmap. Se mantiene tal cual.
 2. **Análisis de incidentes de soporte (`/incidents`)** — capacidad de negocio **autorizada** por el tech lead como Fase 3 del procesador de incidentes de Nexova (rama `feature/incident-analyzer`). Ver sección propia abajo.
@@ -13,6 +13,7 @@ El backoffice tiene siete piezas de negocio, y **solo estas siete**, más un rep
 5. **Inventario de equipos y materiales (`/inventory/products`, `/inventory/orders/inbound`, `/inventory/orders/outbound`, `/inventory/orders`)** — autorizado por el usuario el 2026-10-19 (frontend del Hito 5, rama `feature/inventory-frontend`) sobre la API de `services/api` (SPECS Parte F). Ver sección propia abajo.
 6. **Reporte semanal de desempeño por oficina y programa (`/reporting`)** — autorizado por el usuario el 2026-11-12 (Parte 3 del hito Data Pipelines, rama `feature/business-pipeline-subflows`) sobre `GET /reporting/…` de `services/api` (SPECS Parte I). Ver sección propia abajo.
 7. **Base de conocimiento de ventas (`/knowledge`)** — la «interfaz mínima de consulta» que pide el BRIEFING del Hito 7 ([`docs/training-rag/milestone-7-rag-knowledge-base.md`](../../docs/training-rag/milestone-7-rag-knowledge-base.md) §7, «Entregables esperados»; rama `feature/rag-knowledge-base`), sobre `POST /knowledge/query` de `services/api` (SPECS Parte K). Ver sección propia abajo.
+8. **Recepción de RFPs (`/rfp`, `/rfp/[ticketId]`)** — autorizado por el usuario el 2026-12-18 (Parte 1 del Hito 9, rama `feature/rfp-intake`), sobre `/rfp/tickets` de `services/api` (SPECS Parte M). Ver sección propia abajo.
 
 Cualquier otra capacidad de negocio (gestión de personas, operaciones, comunicación interna…) sigue **prohibida** sin un contexto de hito propio que la respalde — mismo criterio que `uis/talent-pipeline-tracker` (que tiene su `SPECS.md`).
 
@@ -221,6 +222,21 @@ Reglas específicas (lo no citado sigue las de `/telemetry`: capas, sin `console
 - **Tema:** solo los tokens de `app/globals.css` (`bg-surface`, `text-ink`, `border-border`…). El backoffice no tiene tema oscuro; la página lo seguirá cuando los tokens lo tengan.
 - **Fuera de la telemetría a propósito:** `/knowledge` y `/knowledge/query` no están en los enums del contrato, así que la página no emite `page_viewed` ni `client_request_failed` (mismo criterio que `/reporting`).
 - **Tests:** `tests/knowledge.test.mjs` (normalizador, servicio con el cliente real, reducer y sesión: cancelación, carreras y `dispose`), `__tests__/utils/knowledge-format.test.ts` (Jest: límites, estado de carga y textos) y la regla de `tests/production-source.test.mjs` (ruta de la API solo en el servicio, vista por su hook, respuesta como texto, sin telemetría ni almacenamiento).
+
+## Recepción de RFPs (`/rfp`, `/rfp/[ticketId]`)
+
+Parte 1 del Hito 9. Contrato: [`services/api/SPECS.md`](../../services/api/SPECS.md) Parte M; diseño del flujo en [`docs/rfp/design.es.md`](../../docs/rfp/design.es.md). Mismas reglas que `/incidents` para no inventar campos ni endpoints.
+
+Reglas específicas (lo no citado sigue las de `/telemetry`: capas, sin `console.*` ni persistencia en el navegador):
+
+- **Capas:** `app/rfp/page.tsx` y `app/rfp/[ticketId]/page.tsx` (Server Components) → `components/rfp/rfp-inbox-view.tsx` y `rfp-ticket-view.tsx` (`'use client'`) → `hooks/use-rfp-inbox.ts` y `use-rfp-ticket.ts` → `services/rfp.service.ts` (único módulo con `/rfp/tickets`) → `lib/api-client.ts`. `unknown` solo en `services/normalizers.ts`.
+- **Actualización sola:** `hooks/rfp-live-data.ts` pregunta cada 3 s mientras haya un análisis en cola o en curso y cada 15 s si solo quedan fallidos (cambian si alguien los reprocesa); con todo terminado, deja de preguntar. Un fallo al actualizar conserva lo que ya se veía y lo dice encima. Al salir se cancelan la petición y la espera.
+- **Subida:** varios PDF a la vez, uno tras otro; el rechazo de uno no impide los demás. Extensión y tamaño (≈ 1 MB) se comprueban sin leer el archivo; la última palabra la tiene la API.
+- **Descartado no es fallido:** «Descartado» es neutro y muestra el motivo del clasificador. Un fallo del análisis es «Error en el análisis», en rojo, con un texto por causa y «queda pendiente de que el equipo técnico la vuelva a analizar». Nunca se muestran códigos, causas internas ni mensajes de la API.
+- **Todo como texto:** lo que viene del documento o del modelo se pinta como texto, nunca como HTML.
+- **Responsables, etiquetas y preguntas vienen de la API:** ningún nombre de persona está escrito en el frontend. Los nombres de los departamentos (para la tabla) y el vocabulario se comparan con `nexova_shared.rfp` en `tests/rfp-contract.test.mjs`.
+- **Fuera de la telemetría a propósito:** `/rfp` no está en los enums del contrato (mismo criterio que `/reporting` y `/knowledge`).
+- **Tests:** `tests/rfp.test.mjs` (normalizadores, servicio, actualización y subida), `tests/rfp-contract.test.mjs`, `__tests__/utils/rfp-format.test.ts` (Jest) y la regla de `tests/production-source.test.mjs`.
 
 ## Docker (#infra-40)
 

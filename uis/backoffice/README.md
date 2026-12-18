@@ -73,6 +73,15 @@ La «interfaz mínima de consulta» del BRIEFING del Hito 7 ([`docs/training-rag
 - Respuesta en texto plano con su lista «Fuentes:»; errores como errores, con «Reintentar» y un texto distinto para «espera un minuto» (límite de frecuencia) y «avisa al equipo técnico» (configuración).
 - Cualquier usuario con sesión; sin telemetría propia ni librerías nuevas. Prueba manual: [`docs/rag/review.es.md`](../../docs/rag/review.es.md) §7.
 
+### `/rfp` — recepción de RFPs (Hito 9, Parte 1)
+
+Subida de solicitudes de propuesta en PDF y resultado de su análisis, por `/rfp/tickets` (contrato en [`services/api/SPECS.md`](../../services/api/SPECS.md) Parte M). Reglas en [`CLAUDE.md`](./CLAUDE.md) («Recepción de RFPs»).
+
+- Uno o varios PDF (≈ 1 MB como máximo cada uno). La lista muestra el estado de cada solicitud y se actualiza sola hasta que todas terminan.
+- El detalle (`/rfp/[ticketId]`) muestra qué pedir a cada departamento y a quién, con los datos de la RFP, su fragmento de origen y las preguntas abiertas; los datos del cliente, la moneda y la legibilidad.
+- Una solicitud descartada muestra el motivo; una cuyo análisis ha fallado, el error en lenguaje corriente y que queda pendiente de reproceso.
+- Cualquier usuario con sesión; sin telemetría propia ni librerías nuevas. Prueba manual: [`docs/rfp/review.es.md`](../../docs/rfp/review.es.md).
+
 ### Autenticación — `/login`, `/register`, `/account/profile` (AUTH-02)
 
 Contexto: [`docs/auth-frontend.md`](../../docs/auth-frontend.md); contrato: [`services/api/SPECS.md`](../../services/api/SPECS.md) Parte C.
@@ -164,6 +173,7 @@ app/
 │   └── orders/outbound/page.tsx # Salida de activos (lee ?asset_id=)
 ├── reporting/page.tsx          # Reporte semanal de desempeño por oficina y programa
 ├── knowledge/page.tsx          # Base de conocimiento de ventas (Hito 7, RAG)
+├── rfp/page.tsx, rfp/[ticketId]/page.tsx # Recepción de RFPs (Hito 9): bandeja y detalle
 └── globals.css                 # Tailwind v4 + paleta y tokens semánticos compartidos con talent-pipeline-tracker
 
 components/
@@ -171,6 +181,7 @@ components/
 ├── auth/                       # sesión, guard, navegación de cuenta, login, registro, perfil y contraseñas
 ├── reporting/                  # vista cliente (weekly-performance-view), bloques por KPI, comparación de oficinas, selector de semana y frescura
 ├── knowledge/                  # vista cliente (knowledge-query-view): pregunta, espera con contador y cancelación, respuesta y errores
+├── rfp/                        # vistas cliente (rfp-inbox-view, rfp-ticket-view), subida, tabla, insignia y tarjetas del detalle
 ├── incidents/                  # vista cliente (incident-analysis-view) + componentes presentacionales
 ├── suppliers/                  # vista cliente (supplier-directory-view) + filtros, tabla, formulario, badges
 ├── incident-manager/           # vistas cliente (board, form) + resumen, filtros, tabla, formulario, errores
@@ -185,6 +196,7 @@ hooks/use-auth-session.ts       # sesión: token de localStorage + validación c
 hooks/use-auth-form.ts          # envío de /login, /register y los formularios de contraseña
 hooks/use-profile.ts            # /account/profile: GET /auth/me + PUT /profiles/me
 hooks/use-knowledge-query.ts    # /knowledge: reducer + sesión (una pregunta a la vez, cancelación, carreras)
+hooks/use-rfp-inbox.ts, use-rfp-ticket.ts # /rfp: lista y detalle que se actualizan solos (rfp-live-data.ts) y subida
 hooks/use-inventory-assets.ts   # Activos (también el selector de los formularios)
 hooks/use-inbound-form.ts       # envío de la entrada (formKey)
 hooks/use-outbound-form.ts      # activo elegido, stock reactivo y envío de la salida
@@ -195,6 +207,7 @@ services/
 ├── incident-manager.service.ts # frontera HTTP del gestor (validación en cliente, 400 → textos propios por campo)
 ├── auth.service.ts             # login, registro, usuario actual, perfil y contraseñas (services/api Partes C y D)
 ├── inventory.service.ts        # único módulo que llama a /inventory (validación, body, errores)
+├── rfp.service.ts              # único módulo que llama a /rfp/tickets
 └── normalizers.ts              # única frontera con `unknown` de red
 lib/
 ├── api-client.ts               # cliente HTTP genérico (timeout, errores tipados, Bearer y 401, sin credentials)
