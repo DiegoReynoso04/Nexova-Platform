@@ -62,6 +62,7 @@ _NOT_COLLECTED = {
     "test_agent_evals.py": (HAS_AGENT_ENV, "sin langgraph; usa el venv de services/api"),
     "test_rfp_agents.py": (HAS_RFP_ENV, "sin markitdown/readability; usa el venv de services/api"),
     "test_rfp_graph.py": (HAS_RFP_ENV, "sin markitdown/readability; usa el venv de services/api"),
+    "test_rfp_runner.py": (HAS_RFP_ENV, "sin markitdown/readability; usa el venv de services/api"),
 }
 collect_ignore = [name for name, (available, _) in _NOT_COLLECTED.items() if not available]
 

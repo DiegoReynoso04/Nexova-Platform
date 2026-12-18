@@ -19,7 +19,7 @@ from .errors import InvalidAgentOutputError
 TEMPERATURE = 0.1
 MAX_OUTPUT_TOKENS = 2000
 # Cinco llamadas seguidas (los workers van en paralelo) con su segundo intento caben en el límite
-# blando de la tarea (`task_queue.tasks.RFP_SOFT_TIME_LIMIT_SECONDS`).
+# blando de la tarea (`task_queue.rfp.SOFT_TIME_LIMIT_SECONDS`).
 TIMEOUT_SECONDS = 20.0
 MAX_OUTPUT_ATTEMPTS = 2
 

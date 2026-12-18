@@ -6,6 +6,7 @@
 2. si la tarea termina: línea `status=success` con la duración;
 3. si falla con un error transitorio (`errors.is_retryable`, también envuelto) y quedan
    reintentos: línea `status=retry` con la cuenta atrás de `retries.backoff_countdown`
+   (o la que pida el proveedor, si es mayor: `RetryableTaskError.retry_after`)
    y `self.retry(...)` con una excepción ya redactada (`TaskFailedError`);
 4. si no: fallo definitivo. Línea `status=dead_letter` (ERROR) con el error
    completo redactado, fila en `ops.task_dead_letters` (o línea
@@ -117,7 +118,7 @@ class ReliableTask(Task):
         except Exception as error:
             error_class, message = describe_failure(error)
             if is_retryable(error) and retries < self.max_retries:
-                countdown = backoff_countdown(retries)
+                countdown = max(backoff_countdown(retries), getattr(error, "retry_after", None) or 0)
                 log_task(
                     logging.WARNING,
                     **common,

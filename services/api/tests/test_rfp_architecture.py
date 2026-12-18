@@ -89,6 +89,7 @@ class ImageAndComposeTests(unittest.TestCase):
             "- ./packages/shared/nexova_shared:/packages/shared/nexova_shared:ro",
             # La única con escritura: el PDF subido y su Markdown. Nunca todo data/raw.
             "- ./data/raw/rfp:/data/raw/rfp",
+            "- ./scripts/rfp_tickets.py:/scripts/rfp_tickets.py:ro",
         })
 
     def test_the_api_gets_the_uploads_folder_but_not_the_graph(self) -> None:

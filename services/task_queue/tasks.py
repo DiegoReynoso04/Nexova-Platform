@@ -3,17 +3,24 @@ nombre (`client.TaskQueueClient`), sin importar este módulo.
 
 Cada mensaje lleva solo referencias (C8): `task_queue.telemetry_report` recibe
 `start` y `end` (dos fechas ISO); el worker lee `telemetry_events` él mismo.
+`task_queue.rfp_intake` recibe solo `ticket_id`: el PDF y el ticket los lee él.
 """
 
 from __future__ import annotations
 
 from typing import Any
 
+from celery import Task
+from celery.signals import worker_ready
+
 from .celery_app import app
 from .database import get_engine
-from .names import PING_TASK, TELEMETRY_REPORT_TASK
+from .names import PING_TASK, RFP_INTAKE_TASK, TELEMETRY_REPORT_TASK
+from .rfp import SOFT_TIME_LIMIT_SECONDS as RFP_SOFT_TIME_LIMIT_SECONDS
+from .rfp import TIME_LIMIT_SECONDS as RFP_TIME_LIMIT_SECONDS
+from .rfp import recover_stale_tickets, run_rfp_intake
 
-__all__ = ["PING_TASK", "TELEMETRY_REPORT_TASK", "ping", "telemetry_report"]
+__all__ = ["PING_TASK", "RFP_INTAKE_TASK", "TELEMETRY_REPORT_TASK", "ping", "rfp_intake", "telemetry_report"]
 
 
 @app.task(name=PING_TASK)
@@ -28,3 +35,14 @@ def telemetry_report(start: str, end: str) -> dict[str, Any]:
     from .reports import build_telemetry_report
 
     return build_telemetry_report(get_engine(), start, end)
+
+
+@app.task(name=RFP_INTAKE_TASK, bind=True, soft_time_limit=RFP_SOFT_TIME_LIMIT_SECONDS, time_limit=RFP_TIME_LIMIT_SECONDS)
+def rfp_intake(self: Task, ticket_id: str) -> dict[str, str]:
+    """Analiza una RFP (Hito 9). Devuelve solo el ticket y cómo acabó: el análisis está en la base."""
+    return run_rfp_intake(ticket_id, task_id=self.request.id, retries_left=int(self.request.retries or 0) < self.max_retries)
+
+
+@worker_ready.connect
+def _recover_stale_rfps(**_kwargs: Any) -> None:
+    recover_stale_tickets()
