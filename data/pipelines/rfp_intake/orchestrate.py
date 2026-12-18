@@ -33,7 +33,8 @@ Reglas:
 - Para cada uno, indica los fragmentos que necesita (por su id) y solo esos: los de su servicio y los que digan sus plazos, \
 cantidades o condiciones. No le des los de otro departamento.
 - Un servicio que no es de ninguno va en "unmapped_requests". Nunca inventes un departamento ni lo fuerces en uno que no lo ofrece.
-- Los criterios de evaluación, los plazos y las instrucciones de entrega no son servicios.
+- Los criterios de evaluación, los plazos, las instrucciones de entrega y preguntar el precio o cómo funciona un servicio no son \
+servicios: el precio forma parte de la propuesta.
 
 Devuelve:
 {{"departments": [{{"department_id": "...", "services": ["servicio pedido, en español"], "fragment_ids": ["F1"]}}],

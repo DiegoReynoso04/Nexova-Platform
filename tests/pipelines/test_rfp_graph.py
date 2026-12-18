@@ -96,6 +96,8 @@ def test_the_orchestrator_prompt_has_the_three_departments_and_no_owner():
     for department in DEPARTMENTS.values():
         assert department.id.value in system and department.name in system
         assert department.owner not in system
+    # «¿cuánto costaría?» salía como un servicio que nadie cubre (E2E con nexova-request-2).
+    assert "el precio forma parte de la propuesta" in system
 
 
 # --- Workers ---------------------------------------------------------------------------------------
