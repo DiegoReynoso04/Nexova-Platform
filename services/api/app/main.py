@@ -37,6 +37,7 @@ from app.modules.inventory.database import build_engine, inventory_lifespan
 from app.modules.inventory.router import router as inventory_router
 from app.modules.knowledge.router import router as knowledge_router
 from app.modules.knowledge.service import rag_query
+from app.modules.rfp.router import router as rfp_router
 from app.modules.telemetry.collector import EventRateLimiter
 from app.modules.telemetry.router import TELEMETRY_EVENTS_PATH, TELEMETRY_MAX_BODY_BYTES
 from app.modules.telemetry.router import router as telemetry_router
@@ -126,6 +127,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(knowledge_router, dependencies=authenticated)
     # Agente LangGraph (Hito 8, SPECS Parte L): convive con /knowledge/query; cualquier rol con token.
     app.include_router(agent_router, dependencies=authenticated)
+    # Recepción de RFPs (Hito 9, SPECS Parte M): guarda, encola y lee; el grafo corre en el worker.
+    app.include_router(rfp_router, dependencies=authenticated)
 
     # OpenAPI del gestor de incidencias: sin el 422 que nunca responde (valida con 400).
     default_openapi = app.openapi

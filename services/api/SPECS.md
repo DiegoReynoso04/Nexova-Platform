@@ -1159,3 +1159,43 @@ Cualquier excepción del grafo (de `retrieve()`, de `generate_answer()` o inespe
 - **Respuesta:** `compose_tool_answer` con una plantilla determinista (sin LLM): el estado o el stock son exactamente los que devolvió la tool. Un listado de incidencias dice qué filtros aplicó («Filtros aplicados: …») y, si algún criterio no se pudo aplicar, empieza por eso («No he podido filtrar por «Madrid»: …»), antes del recuento. En una pregunta mixta, la tool va primero y el RAG recibe solo la parte de conocimiento (`route.knowledge_question`); `combine_answers` une los dos textos y sus fuentes. Ningún dato de la incidencia llega al modelo.
 - **Fallback (`tool_fallback`):** respuesta fija, sin LLM y sin ningún estado ni stock: timeout o servicio no disponible («No he podido confirmar el estado de esa incidencia ahora mismo…»), registro inexistente («No encuentro ninguna incidencia con ese identificador…») pregunta sin referencia utilizable, o pregunta que solo da criterios que el gestor no tiene («El gestor de incidencias no tiene la sucursal «Madrid». Las sucursales son: …»: sin leer, contar ni listar nada). El resultado de la corrida es `tool_fallback` y el trace guarda la causa y la clase del error.
 
+---
+
+# Parte M — Recepción y enrutamiento de RFPs (Hito 9, Parte 1)
+
+Análisis y decisiones: [`docs/rfp/analysis.es.md`](../../docs/rfp/analysis.es.md); diseño: `docs/rfp/design.es.md`. La API guarda el PDF, crea el ticket, lo encola y lee: el grafo de agentes vive en [`data/pipelines/rfp_intake/`](../../data/pipelines/rfp_intake/) y lo ejecuta el worker de la cola (Parte J). Ninguna ruta espera al análisis ni importa `langgraph` (`tests/test_rfp_architecture.py`).
+
+## 68. Rutas
+
+Las tres con Bearer, cualquier rol (la bandeja de Ventas es común: un ticket no es de quien lo subió), y `Cache-Control: no-store`.
+
+| Ruta | Éxito | Errores propios |
+|---|---|---|
+| `POST /rfp/tickets` (multipart, campo `file`) | **202** `{ticket_id, status: "analizando"}` + `Location: /rfp/tickets/{ticket_id}` | 400 `invalid_pdf` (no empieza por `%PDF-` o está vacío); 413 `file_too_large` (el cuerpo supera `MAX_UPLOAD_BYTES`); 415 `unsupported_file_type` (extensión o tipo declarado); 503 `task_queue_unavailable` o `storage_unavailable` |
+| `GET /rfp/tickets?limit=50` (1–200) | 200, lista con los más recientes primero | 422 |
+| `GET /rfp/tickets/{ticket_id}` | 200, el detalle | 404 `rfp_ticket_not_found`; 422 si no es un UUID |
+
+- **Orden del `POST`:** valida el PDF → escribe `data/raw/rfp/<ticket_id>.pdf` de forma atómica → inserta el ticket y confirma → publica el mensaje, que lleva **solo** `ticket_id`. Si la base falla, se borra el archivo; si falla la cola, también la fila: un 503 nunca deja un ticket a medias.
+- **El nombre del archivo** del cliente se guarda limpio (`original_filename`) y nunca forma una ruta ni sale en un error.
+
+## 69. Estados
+
+- **De negocio (`status`):** `analizando` → `descartado` | `analisis_completo`, y nada más en la Parte 1 (`nexova_shared.rfp.validate_transition`, y un `CHECK` en la base).
+- **Técnico (`pipeline.state`):** `queued`, `running` o `failed` mientras el ticket está en `analizando`; `null` al terminar. Un fallo deja `status = analizando` y `pipeline.state = failed`, con `error_cause` de un vocabulario cerrado (`rate_limited`, `timeout`, `llm_unavailable`, `invalid_agent_output`, `conversion`, `empty_document`, `config`, `storage`, `time_limit`, `stale`, `internal`). La clase de la excepción se guarda en la base y no sale por la API; su mensaje no se guarda en ningún sitio.
+
+## 70. Detalle del ticket
+
+`RfpTicketDetail` = los campos del listado (`ticket_id`, `original_filename`, `status`, `pipeline`, `client_name`, `departments`, `created_at`, `updated_at`) más:
+
+- `classification` (`is_rfp`, `confidence`, `reason`): en un ticket descartado, el motivo.
+- `document`: tamaño del Markdown y legibilidad, o `readability_note` con el motivo si no hay métricas.
+- `metadata` (`null` si se descartó): cliente, sede, moneda (derivada de la sede), servicios, alcance, plazo (tal como lo escribe el documento) y presupuesto. Lo que la RFP no dice es `null`.
+- `department_sections`: una por departamento activo, con su responsable (BRIEFING §2.1), `key_aspects` (cada uno con los fragmentos que lo sostienen), `open_questions` y `source_excerpts` (referencias a los fragmentos, no el documento).
+- `summary`: `overview`, `workstreams` («qué pedir a quién»), `open_questions`, `conflicts` y `unmapped_requests`.
+- `handoff_status` (`pending` al terminar; `consumed` lo pondrá la Parte 2) y `last_run`: nodos en orden con su duración, departamentos y número de llamadas al modelo.
+
+## 71. Tablas y configuración
+
+- `rfp_tickets`, `rfp_metadata` (1:1), `rfp_department_sections` (PK ticket + departamento) y `rfp_pipeline_runs` (una fila por corrida, con su trace). En la base de `DATABASE_URL`, con RLS y sin permisos para los roles de la Data API. Solo las crea `python -m app.modules.rfp.migrate` (`--dry-run` primero; `--allow-demo` para una base que no es local): nunca el arranque.
+- `RFP_UPLOAD_DIR` (opcional; por defecto `data/raw/rfp` de la raíz, ignorada por git). En Docker, la misma carpeta montada en `api` y `worker`.
+- **Tests:** `tests/test_rfp_tables.py`, `tests/test_rfp_api.py` y `tests/test_rfp_architecture.py`. El grafo, en `tests/pipelines/test_rfp_*.py`.

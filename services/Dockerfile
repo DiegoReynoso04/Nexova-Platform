@@ -9,6 +9,8 @@
 # trigger.py: el disparo manual, de librería estándar. Nunca Prefect ni el ETL.
 # Y knowledge_index.py y knowledge_rag.py (Hito 7, RAG): embed() y la consulta;
 # la API nunca indexa y no recibe data/process (docs/rag/analysis.md §4 C).
+# Y rfp_intake/ (Hito 9): el grafo de recepción de RFPs, que ejecuta el worker; la API solo
+# lo encola (docs/rfp/analysis.es.md).
 #
 # Sin secretos: ni ENV ni ARG con claves. La configuración llega en tiempo de
 # ejecución desde el .env de la raíz (ver .env.example).
@@ -29,7 +31,16 @@ COPY --from=packages shared/nexova_shared /packages/shared/nexova_shared
 COPY --from=packages incident-analyzer/incident_analyzer /packages/incident-analyzer/incident_analyzer
 COPY --from=pipelines business_performance/__init__.py business_performance/trigger.py /pipelines/business_performance/
 COPY --from=pipelines knowledge_index.py knowledge_rag.py /pipelines/
-RUN find /packages \( -name __pycache__ -o -name "*.pyc" \) -prune -exec rm -rf {} +
+COPY --from=pipelines rfp_intake /pipelines/rfp_intake
+RUN find /packages /pipelines \( -name __pycache__ -o -name "*.pyc" \) -prune -exec rm -rf {} +
+
+# Datos de NLTK para py-readability-metrics (Hito 9): el separador de frases en inglés,
+# fijado por commit y SHA-256 y dentro de la imagen: nada se descarga en ejecución.
+FROM ${PYTHON_IMAGE} AS nltk-data
+ADD --checksum=sha256:e57f64187974277726a3417ca6f181ec5403676c717672eef6a748a7b20e0106 \
+    https://raw.githubusercontent.com/nltk/nltk_data/4f15a3d89eefe9748ec1c05be495d91289197155/packages/tokenizers/punkt_tab.zip \
+    /tmp/punkt_tab.zip
+RUN python -c "import zipfile; z = zipfile.ZipFile('/tmp/punkt_tab.zip'); z.extractall('/nltk_data/tokenizers', [n for n in z.namelist() if n.startswith('punkt_tab/english/')])"
 
 FROM ${PYTHON_IMAGE} AS runtime
 
@@ -45,7 +56,8 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     # /app/api (DEV-55): Celery solo añade el directorio actual a sys.path mientras
     # importa la app (`celery.utils.imports.cwd_in_path`); la clase base de las tareas
     # y sus importaciones (job_runner, telemetry) se resuelven después, sin él.
-    PYTHONPATH=/app/api:/packages/shared:/packages/incident-analyzer:/pipelines
+    PYTHONPATH=/app/api:/packages/shared:/packages/incident-analyzer:/pipelines \
+    NLTK_DATA=/usr/local/share/nltk_data
 
 WORKDIR /app/api
 
@@ -59,6 +71,7 @@ RUN uv pip install --system --no-cache --require-hashes -r requirements.txt
 #    caché de bytecode (ver la etapa monorepo-packages).
 COPY --from=monorepo-packages /packages /packages
 COPY --from=monorepo-packages /pipelines /pipelines
+COPY --from=nltk-data /nltk_data /usr/local/share/nltk_data
 
 # 3. Código de la API (lo que más cambia, al final).
 COPY api/app ./app

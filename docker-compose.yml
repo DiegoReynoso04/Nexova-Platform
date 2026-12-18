@@ -65,6 +65,8 @@ services:
       # host. Docker es el único modo de arranque, así que no hay otro uvicorn
       # escribiendo en los mismos archivos. En producción, un volumen con nombre.
       - ./services/api/data:/app/api/data
+      # RFPs subidas (Hito 9): la API guarda el PDF y el worker lo lee. Ignorada por git.
+      - ./data/raw/rfp:/data/raw/rfp
     ports:
       - "8000:8000"
     healthcheck:
@@ -182,6 +184,10 @@ services:
   # TELEMETRY_SUPPLIER_KEY. Sin puertos. No recarga solo: tras un cambio,
   # `docker compose restart worker`.
   #
+  # Excepción justificada a la lista blanca (Hito 9): las cuatro variables del modelo, para el
+  # pipeline de RFPs (data/pipelines/rfp_intake). Opcionales: sin ellas, el worker arranca
+  # igual y el ticket queda en `failed` con la causa `config`. Sin QDRANT_URL ni RAG_*.
+  #
   # DATABASE_URL sale del .env de la raíz: **la demo**, igual que la API. El worker solo
   # escribe en ops.task_dead_letters, que no existe en la demo hasta que el usuario la
   # migre (`python -m task_queue.migrate --allow-demo`, solo con su confirmación); hasta
@@ -198,6 +204,10 @@ services:
     environment:
       REDIS_URL: ${REDIS_URL:?falta REDIS_URL en el .env de la raíz (ver .env.example)}
       DATABASE_URL: ${DATABASE_URL:?falta DATABASE_URL en el .env de la raíz (ver .env.example)}
+      LLM_BASE_URL: ${LLM_BASE_URL:-}
+      LLM_API_KEY: ${LLM_API_KEY:-}
+      EMBEDDING_MODEL: ${EMBEDDING_MODEL:-}
+      GENERATION_MODEL: ${GENERATION_MODEL:-}
       TZ: UTC
     command: [celery, -A, task_queue.celery_app, worker, --loglevel=INFO, "--hostname=worker@%h"]
     volumes:
@@ -207,6 +217,12 @@ services:
       - ./services/job_runner:/app/api/job_runner:ro
       - ./services/telemetry:/app/api/telemetry:ro
       - ./services/api/app:/app/api/app:ro
+      # Pipeline de RFPs (Hito 9): el grafo, el cliente del modelo del RAG y el vocabulario
+      # compartido. data/raw/rfp, con escritura: lee el PDF y guarda el Markdown.
+      - ./data/pipelines/rfp_intake:/pipelines/rfp_intake:ro
+      - ./data/pipelines/knowledge_index.py:/pipelines/knowledge_index.py:ro
+      - ./packages/shared/nexova_shared:/packages/shared/nexova_shared:ro
+      - ./data/raw/rfp:/data/raw/rfp
     init: true
     restart: unless-stopped
     # Mayor que task_time_limit (150 s): la parada en caliente deja terminar la tarea en curso.

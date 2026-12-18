@@ -98,7 +98,9 @@ class ApiImageTests(unittest.TestCase):
             "COPY --from=pipelines business_performance/__init__.py business_performance/trigger.py "
             "/pipelines/business_performance/",
             # RAG (Hito 7): embed() y la consulta (docs/rag/analysis.md §4 C).
-            "COPY --from=pipelines knowledge_index.py knowledge_rag.py /pipelines/"])
+            "COPY --from=pipelines knowledge_index.py knowledge_rag.py /pipelines/",
+            # Recepción de RFPs (Hito 9): el grafo que ejecuta el worker (misma imagen).
+            "COPY --from=pipelines rfp_intake /pipelines/rfp_intake"])
 
     def test_compose_mounts_only_the_trigger_in_the_api(self):
         compose = (REPO_ROOT / "docker-compose.yml").read_text(encoding="utf-8")
@@ -110,6 +112,7 @@ class ApiImageTests(unittest.TestCase):
             "- ./data/pipelines/business_performance/trigger.py:/pipelines/business_performance/trigger.py",
             "- ./data/pipelines/knowledge_index.py:/pipelines/knowledge_index.py",  # RAG (Hito 7)
             "- ./data/pipelines/knowledge_rag.py:/pipelines/knowledge_rag.py",
+            "- ./data/raw/rfp:/data/raw/rfp",  # los PDF subidos (Hito 9); el grafo, solo en el worker
         })
 
     def test_prefect_is_not_a_dependency_of_the_api(self):

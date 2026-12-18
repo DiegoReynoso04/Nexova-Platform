@@ -5,6 +5,8 @@ restricciones se prueban en SQLite. La migración real se prueba aparte, en un P
 local efímero (docs/rfp/review.es.md).
 """
 
+import contextlib
+import io
 import subprocess
 import sys
 import unittest
@@ -210,8 +212,10 @@ class MigrationCommandTests(unittest.TestCase):
             self.assertIn("--allow-demo", written)
             self.assertNotIn(HOST, written)
             applied.return_value = []
-            self.assertEqual(migrate.run(["--allow-demo"], settings=Settings(database_url=DEMO_URL)), 0)
-            self.assertEqual(migrate.run([], settings=Settings(database_url=LOCAL_URL)), 0)
+            with contextlib.redirect_stdout(io.StringIO()) as printed:
+                self.assertEqual(migrate.run(["--allow-demo"], settings=Settings(database_url=DEMO_URL)), 0)
+                self.assertEqual(migrate.run([], settings=Settings(database_url=LOCAL_URL)), 0)
+            self.assertIn("Nada que migrar", printed.getvalue())
 
     def test_errors_name_only_the_class(self) -> None:
         failure = OperationalError("SELECT", {}, Exception(f"could not connect to {HOST}"))
