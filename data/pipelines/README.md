@@ -25,6 +25,15 @@ The "Weekly Performance Report by Office and Programme": a Prefect 3 flow that a
   - `python -m pytest tests/pipelines/test_pipeline.py`: the KPI transformation tasks, called with `.fn` (no Prefect server, no database). It needs pytest, a **development-only** dependency (`requirements-dev.txt`, with hashes): `uv pip install --python data/pipelines/.venv --require-hashes -r data/pipelines/requirements-dev.txt` (no `uv sync`).
   - In the image (no `.env`: only `data/`, `packages/` and `tests/` are mounted), PowerShell from the root: `docker run --rm -v "${PWD}/data:/repo/data" -v "${PWD}/packages:/repo/packages" -v "${PWD}/tests:/repo/tests" -w /repo nexova-pipeline:dev sh -c "uv pip install --system --no-cache --require-hashes -q -r data/pipelines/requirements-dev.txt && python -m pytest tests/pipelines/test_pipeline.py"`. In Git Bash, prefix `MSYS_NO_PATHCONV=1` and use `$(pwd -W)` instead of `${PWD}`.
 
+## RFP intake (Milestone 9): `rfp_intake/`
+
+The LangGraph graph that analyses a request for proposal: PDF → Markdown, classifier, metadata, readability, orchestrator, one agent per department in parallel and synthesizer. It saves the result to PostgreSQL with the handoff for Part 2. Design in [`docs/rfp/design.md`](../../docs/rfp/design.md).
+
+- **Who runs it:** the queue worker (`task_queue.rfp_intake`), never the API. It is not a Prefect flow and shares nothing with the graph in `services/agent`. From the RAG it only uses the model client (`knowledge_index.llm_client`).
+- **Configuration:** `DATABASE_URL`, `LLM_BASE_URL`, `LLM_API_KEY`, `EMBEDDING_MODEL` and `GENERATION_MODEL`. After changing the code, `docker compose restart worker`.
+- **Maintenance:** `scripts/rfp_tickets.py` (list, show the trace, reprocess and recover).
+- **Tests:** `services\api\.venv\Scripts\python -m pytest tests/pipelines/test_rfp_agents.py tests/pipelines/test_rfp_graph.py tests/pipelines/test_rfp_runner.py -W error` (Windows; `services/api/.venv/bin/python …` on Linux/macOS): no network, model or external database.
+
 ## Sales knowledge base (Milestone 7, RAG): `knowledge_index.py`
 
 Indexes the four documents of [`docs/company-knowledge-base/`](../../docs/company-knowledge-base/) into Qdrant's `nexova_knowledge` collection. It is not a Prefect flow and does not run in the `nexova-pipeline` image (it is excluded in `data/.dockerignore`): it needs `openai` and `qdrant-client`, which only the `services/api` venv has. Design and decisions in [`docs/rag/analysis.md`](../../docs/rag/analysis.md) (§4 B, C and F).

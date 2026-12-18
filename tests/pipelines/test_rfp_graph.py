@@ -371,6 +371,9 @@ def test_the_graph_compiles_without_configuration_and_draws_every_node():
     drawn = rfp_graph.mermaid(compiled)
     for name in rfp_graph.NODE_NAMES:
         assert f"{name}({name})" in drawn
+    for document in ("design.md", "design.es.md"):  # el diagrama publicado es el del grafo real
+        published = (ROOT / "docs" / "rfp" / document).read_text(encoding="utf-8")
+        assert drawn.partition("---\ngraph TD;")[2].strip() in published, document
 
 
 def test_an_unreachable_node_does_not_compile():

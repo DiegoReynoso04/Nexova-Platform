@@ -15,6 +15,8 @@ Una sola aplicación FastAPI (`app/main.py`) con estos dominios:
 - **Parte I (§49–§53): reporte de desempeño de negocio** — `GET /reporting/weekly-office-program-performance`, `GET /reporting/pipeline-runs/latest` y `POST /reporting/pipeline-runs` (`services/reporting`); lee el esquema `reporting` que escribe el pipeline de `data/pipelines` y dispara corridas por la REST de Prefect.
 - **Parte J (§54–§58): cola de tareas asíncronas (DEV-55)** — `GET /telemetry/report` encola y responde `202`; `GET /tasks/{task_id}` da el estado y el resultado. Redis y el worker de `services/task_queue`.
 - **Parte K (§59–§62): base de conocimiento de ventas (Hito 7, RAG)** — `POST /knowledge/query`: una pregunta comercial y su respuesta generada con los documentos de `docs/company-knowledge-base/` (Qdrant y un proveedor compatible con OpenAI, desde `data/pipelines/knowledge_rag.py`).
+- **Parte L: agente LangGraph (Hito 8)** — `POST /agent/query`: la base de conocimiento de ventas y, desde su Parte 2, herramientas de solo lectura sobre el gestor de incidencias y el inventario.
+- **Parte M (§68–§71): recepción y enrutamiento de RFPs (Hito 9)** — `POST /rfp/tickets` (202), `GET /rfp/tickets` y `GET /rfp/tickets/{ticket_id}`; el análisis lo hace el worker de la Parte J con el grafo de `data/pipelines/rfp_intake/`.
 
 Este documento distingue **dos orígenes** de requisitos. Mezclarlos sería atribuir al cliente decisiones que no tomó.
 
@@ -1163,7 +1165,7 @@ Cualquier excepción del grafo (de `retrieve()`, de `generate_answer()` o inespe
 
 # Parte M — Recepción y enrutamiento de RFPs (Hito 9, Parte 1)
 
-Análisis y decisiones: [`docs/rfp/analysis.es.md`](../../docs/rfp/analysis.es.md); diseño: `docs/rfp/design.es.md`. La API guarda el PDF, crea el ticket, lo encola y lee: el grafo de agentes vive en [`data/pipelines/rfp_intake/`](../../data/pipelines/rfp_intake/) y lo ejecuta el worker de la cola (Parte J). Ninguna ruta espera al análisis ni importa `langgraph` (`tests/test_rfp_architecture.py`).
+Análisis y decisiones: [`docs/rfp/analysis.es.md`](../../docs/rfp/analysis.es.md); diseño: [`docs/rfp/design.es.md`](../../docs/rfp/design.es.md); contrato del paso a la Parte 2: [`docs/rfp/handoff-contract.es.md`](../../docs/rfp/handoff-contract.es.md). La API guarda el PDF, crea el ticket, lo encola y lee: el grafo de agentes vive en [`data/pipelines/rfp_intake/`](../../data/pipelines/rfp_intake/) y lo ejecuta el worker de la cola (Parte J). Ninguna ruta espera al análisis ni importa `langgraph` (`tests/test_rfp_architecture.py`).
 
 ## 68. Rutas
 

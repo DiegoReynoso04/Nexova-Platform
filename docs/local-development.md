@@ -56,7 +56,7 @@ El código del website, del backoffice, de `services/api/app` y de `packages/` s
 docker compose up -d worker            # levantar solo el worker (arranca redis si hace falta)
 docker compose logs -f worker          # «Connected to redis://:**@redis:6379/0», «ready» y una línea por tarea
 docker compose restart worker          # tras cambiar services/task_queue, services/telemetry o services/api/app
-docker compose stop worker             # detenerlo: espera a las tareas en curso (hasta 160 s); las de la cola esperan en Redis
+docker compose stop worker             # detenerlo: espera a las tareas en curso (hasta 310 s); las de la cola esperan en Redis
 docker compose exec worker celery -A task_queue.celery_app call task_queue.ping   # tarea de prueba
 ```
 
@@ -64,6 +64,7 @@ docker compose exec worker celery -A task_queue.celery_app call task_queue.ping 
 - **Cada línea del log del worker** lleva `task_id`, el intento (`attempt=2/4`), el estado (`started`, `success`, `retry`, `dead_letter`) y la duración. Los errores van redactados: nunca una URL, una contraseña ni la SQL.
 - **Ojo, la base:** el worker usa la misma `DATABASE_URL` que la API (la demo). Solo lee `telemetry_events` y, si una tarea falla del todo, escribe en `ops.task_dead_letters`, que no existe hasta migrarla (`python -m task_queue.migrate`, en la demo con `--allow-demo` y solo con confirmación). Mientras no exista, el fallo queda en el log (`status=dead_letter_not_stored`).
 - **Sin worker,** `/telemetry` se queda en «En cola» (deja de consultar a los 10 minutos); **sin Redis,** muestra «El servicio de cálculo no está disponible».
+- **RFPs (Hito 9):** el worker analiza también las solicitudes subidas en `/rfp`, con las cuatro variables `LLM_*`/`*_MODEL` del `.env`. Los PDF quedan en `data/raw/rfp/` (ignorada por git). Tras cambiar `data/pipelines/rfp_intake`, `docker compose restart worker`. Guía: [`docs/rfp/review.es.md`](./rfp/review.es.md).
 
 ## 4. Aplicaciones y puertos
 
@@ -102,6 +103,7 @@ docker compose run --rm -v ./scripts:/app/scripts:ro -v ./data/raw:/app/data/raw
 
 - **Usuarios, proveedores e incidencias (TinyDB):** `services/api/data/` del host, montada en el contenedor (`/app/api/data`). Se conservan al parar o reconstruir. Ignorada por git.
 - **Inventario (Hito 5):** en la base PostgreSQL de Supabase de `DATABASE_URL`. Las pruebas cambian el neto del seed; restaurarlo con `TRUNCATE` + `seed-inventory` solo cuando corresponda (ver [`services/api/README.md`](../services/api/README.md#inventario-hito-5)).
+- **RFPs (Hito 9):** tickets y análisis en la misma base PostgreSQL (tablas `rfp_*`); los PDF y su Markdown, en `data/raw/rfp/` del host.
 
 ## 7. El tracker, fuera de Docker
 

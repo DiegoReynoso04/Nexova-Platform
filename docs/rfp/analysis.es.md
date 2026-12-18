@@ -81,4 +81,12 @@ Borradores, evaluaciones, aprobaciones y arbitraje (Partes 2 y 3). Las columnas 
 
 ## 8. Cambios durante la implementación
 
-(Se rellena en las fases siguientes.)
+Todos del 2026-12-18.
+
+1. **Límites de la tarea: 240 s de aviso y 300 s de corte**, no los 120/150 s de la cola (§2, segundo supuesto). Una RFP tarda unos 20 s, pero el peor caso, con cada agente repitiendo una salida no válida y 20 s por llamada, no cabía. El worker espera hasta 310 s al pararse.
+2. **MarkItDown solo con su conversor de PDF.** Con todos activos, un PDF corrupto caía al de texto plano y sus bytes llegaban a los agentes como si fueran el documento.
+3. **El 429 manda sobre la cola:** la espera entre intentos es la mayor entre la de la cola y el `Retry-After` del proveedor.
+4. **Segundo testigo de propiedad:** además de `pipeline_run_id`, el mensaje de una tarea repetida sobre un ticket terminado se ignora sin error.
+5. **Las preguntas sobre el precio no son un servicio sin cubrir.** En la prueba real, el orquestador puso «cuánto costaría» de `nexova-request-2` en `unmapped_requests` y Ventas habría buscado un responsable que no falta. Se corrigió en su prompt, con un test.
+6. **La interfaz admite varios PDF a la vez**, uno tras otro: el rechazo de uno no impide los demás.
+7. **Los dos supuestos del §2, comprobados:** los agentes devolvieron JSON válido en todas las corridas reales y el análisis completo de las tres RFP de muestra, subidas a la vez, tardó 28 s.

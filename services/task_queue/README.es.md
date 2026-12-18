@@ -13,6 +13,7 @@ Cola de tareas asíncronas de Nexova (ticket DEV-55): Celery, con Redis como bro
 | `metadata.py` | `nexova:task:<id>` (propietario, tarea, hora) y `nexova:dedupe:…` en Redis. Los metadatos llevan un TTL de seguridad de 7 días mientras la tarea está en cola o en curso; al terminar, el worker lo baja a los 3600 s del resultado (A10) |
 | `names.py` | Los nombres de las tareas, compartidos por la API y el worker |
 | `reports.py` | `build_telemetry_report(engine, start, end)`: las 5 métricas de `services/telemetry/analysis.py` de `[start, end)`, en una transacción con `SET LOCAL statement_timeout` (`TASK_QUEUE_STATEMENT_TIMEOUT_MS`, 110 000 por defecto) |
+| `rfp.py` | La tarea de recepción de RFPs (Hito 9): ejecuta el grafo de `data/pipelines/rfp_intake` para un ticket, con límites propios (240/300 s), y al arrancar el worker recupera las corridas muertas |
 | `memory.py` | Dobles en memoria para los tests (`MemoryStore`, `EagerBackend`); no los usa producción |
 | `base.py` | `ReliableTask`: registra `started`; ante un error transitorio (`errors.RETRYABLE_EXCEPTIONS`: `OperationalError`, `InterfaceError` y `TimeoutError` de SQLAlchemy) reintenta con `retries.backoff_countdown`; si no, o tras `max_retries=3` (4 ejecuciones), registra `dead_letter`, guarda la fila y lanza `TaskFailedError` (redactada). `DeadLetterRequest` registra los límites duros de tiempo desde el proceso principal del worker |
 | `retries.py` | `base · 2^n + uniforme(0, base)`, con base 2 s: 2–4, 4–6 y 8–10 s. Nunca por debajo de `base · 2^n` (el jitter completo de Celery puede dar 0 s) |
@@ -33,7 +34,7 @@ docker compose up -d                       # redis, worker y flower arrancan con
 docker compose logs -f worker              # «Connected to redis://:**@redis:6379/0» y «ready»
 docker compose exec worker celery -A task_queue.celery_app call task_queue.ping   # imprime el id de la tarea
 docker compose restart worker              # tras cambiar este paquete (no recarga solo)
-docker compose stop worker                 # parada en caliente: espera a las tareas en curso (hasta 160 s)
+docker compose stop worker                 # parada en caliente: espera a las tareas en curso (hasta 310 s)
 ```
 
 Flower: `http://localhost:5555`, con el usuario y la contraseña de `FLOWER_BASIC_AUTH` (`.env` de la raíz). Redis y Flower solo escuchan en `127.0.0.1`.

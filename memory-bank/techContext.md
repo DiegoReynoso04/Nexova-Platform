@@ -494,6 +494,17 @@ Decisiones del usuario en `docs/telemetry/capture-analysis.md` y en el plan, §1
 - **El LLM solo enruta:** propone un JSON que se valida de forma determinista (ids literales en la pregunta, vocabulario de `nexova_shared`); las respuestas de las tools son plantillas. Un criterio que el gestor no tiene nunca recibe el total (`unsupported_filter`). Fallo del enrutador → `incidents` si la pregunta lleva una referencia y, si no, ruta de conocimiento. El prompt del enrutador se mantiene corto (832 tokens): con 1 259, la latencia se dobló y agotaba los 5 s; fallo de una tool → 200 con un texto fijo; el 503 queda para el RAG.
 - **Dependencias:** ninguna nueva.
 
+### Recepción y enrutamiento de RFPs (Hito 9, Parte 1; rama `feature/rfp-intake`)
+
+**Fuentes:** el master prompt del usuario del 2026-12-18 y el BRIEFING del Hito 9 (`contexts/`, ignorado por git). Análisis en [`docs/rfp/analysis.es.md`](../docs/rfp/analysis.es.md), diseño en [`docs/rfp/design.es.md`](../docs/rfp/design.es.md), contrato en SPECS Parte M. No se duplican aquí.
+
+- **Reparto:** la API guarda, encola y lee (`app/modules/rfp/`); el worker de DEV-55 ejecuta el grafo `data/pipelines/rfp_intake/` con la tarea `task_queue.rfp_intake` (límites propios de 240/300 s; `stop_grace_period` del worker, 310 s). Ni segundo API ni segunda cola. `services/agent` y el RAG no cambian; del RAG se usa solo el cliente del modelo.
+- **Datos:** PostgreSQL, cuatro tablas `rfp_*` creadas con `python -m app.modules.rfp.migrate` (ya aplicadas en la demo, autorizado por el encargo). PDF y Markdown en `data/raw/rfp/`, ignorada por git.
+- **Dependencias (autorizadas):** `markitdown[pdf]` y `py-readability-metrics` en `services/api`. `punkt_tab` de NLTK va en la imagen, fijado por commit y SHA-256; en el venv del host se instala a mano (`docs/rfp/review.es.md` §4).
+- **El worker recibe las cuatro variables del modelo** (lista blanca en Compose) y monta `data/raw/rfp` con escritura.
+- **El modelo propone y el código comprueba:** cifras y datos literales contra los fragmentos citados, moneda por sede, responsables del vocabulario compartido y departamentos cerrados a los tres del BRIEFING.
+- **`RetryableTaskError(retry_after=…)`** en `task_queue`: cualquier tarea puede pedir una espera mayor que la de la cola (el 429 del gateway pide 60 s).
+
 ### Docker (#infra-40)
 
 **Implementación (2026-10-22/25, rama `feature/docker-dev-env`; guía en [`docs/local-development.md`](../docs/local-development.md), revisión en [`docs/infra-40-review.md`](../docs/infra-40-review.md)):** decisiones técnicas permanentes, tomadas por el usuario (D1–D7 y posteriores) y pendientes de revisión por el tech lead.

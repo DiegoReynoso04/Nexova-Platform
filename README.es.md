@@ -16,6 +16,7 @@ Proyecto final del **bootcamp de AI Engineering de 4Geeks Academy**: un monorepo
 | Talent pipeline tracker | `uis/talent-pipeline-tracker` | Next.js, TypeScript, Tailwind CSS | Seguimiento del pipeline de selección para los consultores |
 | API | `services/api` | FastAPI, Pydantic, SQLModel, PostgreSQL (Supabase), TinyDB | Análisis de incidentes, directorio de proveedores, autenticación JWT, recuperación de contraseña por email, inventario y reporting |
 | Cola de tareas | `services/task_queue` | Celery, Redis, Flower | Saca de la API las operaciones pesadas (`202 Accepted` + sondeo), con reintentos y tabla de *dead letters* |
+| Recepción de RFPs | `data/pipelines/rfp_intake`, `services/api` → `/rfp` | LangGraph, MarkItDown, PostgreSQL | Clasifica los PDF de solicitudes de propuesta, los reparte entre los departamentos con agentes en paralelo y dice a Ventas qué pedir a quién |
 | Pipelines de datos | `data/pipelines`, `data/process` | Prefect, pandas | Pipeline semanal de desempeño del negocio (KPIs) |
 | Jobs nocturnos | `services/job_runner`, `scripts/nightly_export.py` | Python, PostgreSQL | Control de estado de los jobs y exportación nocturna de telemetría |
 | Telemetría | `docs/telemetry`, `services/telemetry` | Esquemas de eventos JSON, pandas | Plan de telemetría, esquemas de eventos validados y reporte técnico |

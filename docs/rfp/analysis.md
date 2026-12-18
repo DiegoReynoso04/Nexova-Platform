@@ -81,4 +81,12 @@ Drafts, evaluations, approvals and arbitration (Parts 2 and 3). The `rfp_departm
 
 ## 8. Changes during the implementation
 
-(Filled in during the following phases.)
+All dated 2026-12-18.
+
+1. **Task limits: 240 s soft and 300 s hard**, instead of the queue's 120/150 s (§2, second assumption). An RFP takes about 20 s, but the worst case, with every agent repeating an invalid output and 20 s per call, did not fit. The worker waits up to 310 s when stopping.
+2. **MarkItDown with its PDF converter only.** With all of them enabled, a corrupt PDF fell back to the plain-text one and its bytes reached the agents as if they were the document.
+3. **The 429 overrides the queue:** the wait between attempts is the greater of the queue's and the provider's `Retry-After`.
+4. **A second ownership check:** besides `pipeline_run_id`, a repeated task message for a finished ticket is ignored without an error.
+5. **Price questions are not an uncovered service.** In the real run, the orchestrator put `nexova-request-2`'s "how much it would cost" in `unmapped_requests`, and Sales would have looked for an owner that is not missing. Fixed in its prompt, with a test.
+6. **The interface accepts several PDFs at once**, one after another: rejecting one does not stop the others.
+7. **Both assumptions in §2, verified:** the agents returned valid JSON in every real run, and the full analysis of the three sample RFPs, uploaded at once, took 28 s.
