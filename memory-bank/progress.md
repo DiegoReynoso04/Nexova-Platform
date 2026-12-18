@@ -4,9 +4,15 @@ Estado vivo del proyecto. Cada entrada nueva se añade **arriba**, con fecha, y 
 
 ---
 
+## 2026-12-18 — Recepción y enrutamiento de RFPs, Parte 1 (Hito 9)
+
+**Estado: en curso en la rama `feature/rfp-intake` (desde `main` en `ebbe027`, el merge de la PR #45).** Modo desatendido (master prompt del usuario del 2026-12-18). **Ticket y BRIEFING:** `contexts/09-agentics-workflows/` (ignorado por git). Una fase por commit; sin push, PR ni merge.
+
+- **Fase 0 (análisis):** la Parte 2 del agente consta como integrada en `main` con la PR #45; `docs/rfp/analysis.md` (+ `.es.md`): lo comprobado en el código, las dependencias con wheels para Python 3.14, cómo se aplican las decisiones A–J, las respuestas a las cinco preguntas de diseño y los riesgos. Sin código.
+
 ## 2026-12-14 — Agente LangGraph, Parte 2 (Hito 8): herramientas fuera del RAG
 
-**Estado: fases 0–7 hechas en la rama `feature/langgraph-external-tools` (desde `main` en `dda7639`, el merge de la PR #44); pendientes, del usuario, el push y la PR.** Modo desatendido (master prompt del usuario del 2026-12-14). **Ticket:** `contexts/hito8/langgraph-parte2-ticket.md` (ignorado por git). Una fase por commit; sin push, PR ni merge.
+**Estado: hecha e integrada en `main` con la PR #45 (merge `ebbe027`).** Rama `feature/langgraph-external-tools` (desde `main` en `dda7639`, el merge de la PR #44), fases 0–7. Modo desatendido (master prompt del usuario del 2026-12-14). **Ticket:** `contexts/hito8/langgraph-parte2-ticket.md` (ignorado por git). Una fase por commit; sin push, PR ni merge.
 
 - **Fase 0 (análisis):** `docs/agent/tools-analysis.md` (+ `.es.md`): lo comprobado en el código (`IncidentRepository.find/get` en `app.state.incident_repository`, `inventory.service.list_assets/get_asset` sobre `app.state.inventory_engine`, y que `/agent/query`, `GET /api/incidents*` y `GET /inventory/products*` exigen el mismo Bearer para cualquier rol), cómo se aplican las decisiones A–K y los riesgos. Sin código.
 - **Fase 1 (contratos, lectores y timeout):** `services/agent/tools.py` (contratos TypedDict sin `description`, Protocols `IncidentReader`/`InventoryReader` solo con lecturas, `TOOL_TIMEOUT_SECONDS = 3` y `call_with_timeout` con un hilo daemon) y `services/api/app/modules/agent/readers.py` (`IncidentRepositoryReader` con `get`/`find` y filtros validados por `nexova_shared`; `InventoryServiceReader` con `get_asset`/`list_assets` dentro de `read_only_session`: `SET TRANSACTION READ ONLY`, `SET LOCAL statement_timeout = 3000`, `PRAGMA query_only` en SQLite y siempre `rollback`). Tests: `services/api/tests/test_agent_readers.py` (18; los 4 de PostgreSQL con `AGENT_READERS_TEST_DATABASE_URL` en un contenedor efímero `postgres:17-alpine` local: `transaction_read_only = on`, `statement_timeout = 3s`, `ReadOnlySqlTransaction` y `QueryCanceled`), `ReadOnlyToolsTests` en `test_agent_architecture.py` (ninguna escritura en `tools.py`, `nodes.py` ni `readers.py`) y `tests/pipelines/test_agent_tools.py` (9: el timeout real de 3 s). `test_inventory_database.py` admite `readers.py:read_only_session` como sitio que abre una sesión (la tool no pasa por `get_db`). Validación: `services/api` pytest «1032 passed» + el test ajustado (1 fallo antes del ajuste) y unittest «Ran 834 tests … OK (skipped=4)»; `tests/pipelines` agente + RAG «149 passed» (`-W error`). Commit `b40a496`.
