@@ -1,37 +1,76 @@
 {
   "case_id": "training_8_weeks",
-  "trace_version": 2,
-  "run_id": "2b958757-9b6b-4827-b9a0-bbf694ae64e2",
-  "created_at": "2026-12-14T18:29:12.466+00:00",
+  "trace_version": 3,
+  "run_id": "056eba8f-56c1-465e-a905-cee8434136c8",
+  "created_at": "2026-12-16T18:57:14.010+00:00",
   "question": "¿Cuánto cuesta un programa de formación de 8 semanas?",
   "question_length": 53,
   "generation_model": "madrid-spain/openrouter/openai/gpt-6-luna",
   "min_score": 0.25,
   "top_k": 5,
   "outcome": "answered",
-  "answer": "El programa de formación de 8 semanas cuesta desde 6.200 USD para grupos de hasta 15 personas. Si el grupo es más grande, requiere una cotización personalizada. Fuentes:\n- pricing-model › Modelo de Tarifas › Formación corporativa",
+  "answer": "Para grupos de hasta 15 personas, el programa de formación de 8 semanas cuesta desde 6.200 USD. Si el grupo es mayor, requiere una cotización personalizada.\n\nFuentes:\n- pricing-model › Modelo de Tarifas › Formación corporativa",
   "error": null,
-  "duration_ms": 3017.6,
+  "duration_ms": 5109.1,
+  "sources_used": [
+    "knowledge"
+  ],
+  "route": {
+    "sources": [
+      "knowledge"
+    ],
+    "incident_query": null,
+    "inventory_query": null,
+    "knowledge_question": null,
+    "unsupported_filters": [],
+    "router_fallback": false,
+    "fallback_reason": null,
+    "fallback_rule": null,
+    "discarded": []
+  },
   "path": [
     "receive_question",
+    "route_question",
     "retrieve",
     "generate"
   ],
   "nodes": [
     {
       "node": "receive_question",
-      "started_at": "2026-12-14T18:29:12.470+00:00",
+      "started_at": "2026-12-16T18:57:14.013+00:00",
       "duration_ms": 0.0,
-      "route": "retrieve",
+      "route": "route_question",
       "result": {
         "question_length": 53
       },
       "error": null
     },
     {
+      "node": "route_question",
+      "started_at": "2026-12-16T18:57:14.013+00:00",
+      "duration_ms": 3272.1,
+      "route": "retrieve",
+      "result": {
+        "route": {
+          "sources": [
+            "knowledge"
+          ],
+          "incident_query": null,
+          "inventory_query": null,
+          "knowledge_question": null,
+          "unsupported_filters": [],
+          "router_fallback": false,
+          "fallback_reason": null,
+          "fallback_rule": null,
+          "discarded": []
+        }
+      },
+      "error": null
+    },
+    {
       "node": "retrieve",
-      "started_at": "2026-12-14T18:29:12.470+00:00",
-      "duration_ms": 2063.7,
+      "started_at": "2026-12-16T18:57:17.286+00:00",
+      "duration_ms": 1066.3,
       "route": "generate",
       "result": {
         "chunks": 3,
@@ -57,12 +96,12 @@
     },
     {
       "node": "generate",
-      "started_at": "2026-12-14T18:29:14.535+00:00",
-      "duration_ms": 947.0,
+      "started_at": "2026-12-16T18:57:18.354+00:00",
+      "duration_ms": 762.7,
       "route": "__end__",
       "result": {
-        "answer_length": 229,
-        "answer": "El programa de formación de 8 semanas cuesta desde 6.200 USD para grupos de hasta 15 personas. Si el grupo es más grande, requiere una cotización personalizada. Fuentes:\n- pricing-model › Modelo de Tarifas › Formación corporativa",
+        "answer_length": 226,
+        "answer": "Para grupos de hasta 15 personas, el programa de formación de 8 semanas cuesta desde 6.200 USD. Si el grupo es mayor, requiere una cotización personalizada.\n\nFuentes:\n- pricing-model › Modelo de Tarifas › Formación corporativa",
         "outcome": "answered"
       },
       "error": null
@@ -70,7 +109,7 @@
   ],
   "checkpoints": [
     {
-      "checkpoint_id": "1f1f7ec4-277b-6f4f-bfff-8e3bbf4e7e2b",
+      "checkpoint_id": "1f1f9828-1927-6547-bfff-d71e604bbb7a",
       "step": -1,
       "source": "input",
       "written_by": null,
@@ -79,7 +118,7 @@
       ]
     },
     {
-      "checkpoint_id": "1f1f7ec4-277f-6451-8000-9334c6e6c194",
+      "checkpoint_id": "1f1f9828-1929-63e3-8000-76cdcf075681",
       "step": 0,
       "source": "loop",
       "written_by": "__start__",
@@ -88,17 +127,26 @@
       ]
     },
     {
-      "checkpoint_id": "1f1f7ec4-2781-612d-8001-9a3d61646bcc",
+      "checkpoint_id": "1f1f9828-192b-67e6-8001-b77167c396f3",
       "step": 1,
       "source": "loop",
       "written_by": "receive_question",
+      "next": [
+        "route_question"
+      ]
+    },
+    {
+      "checkpoint_id": "1f1f9828-3861-65be-8002-25c7a84e2401",
+      "step": 2,
+      "source": "loop",
+      "written_by": "route_question",
       "next": [
         "retrieve"
       ]
     },
     {
-      "checkpoint_id": "1f1f7ec4-3b31-6355-8002-62e561956ad5",
-      "step": 2,
+      "checkpoint_id": "1f1f9828-428f-60be-8003-4eec28f913f1",
+      "step": 3,
       "source": "loop",
       "written_by": "retrieve",
       "next": [
@@ -106,8 +154,8 @@
       ]
     },
     {
-      "checkpoint_id": "1f1f7ec4-443a-68e1-8003-8ab48fa6412b",
-      "step": 3,
+      "checkpoint_id": "1f1f9828-49d8-61ca-8004-477998b57355",
+      "step": 4,
       "source": "loop",
       "written_by": "generate",
       "next": []

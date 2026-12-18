@@ -1,0 +1,175 @@
+{
+  "case_id": "inventory_stock_hub",
+  "trace_version": 3,
+  "run_id": "40620952-f1e4-430f-a9dc-17d154837b8f",
+  "created_at": "2026-12-16T18:59:08.754+00:00",
+  "question": "¿Tenemos stock de hubs USB-C?",
+  "question_length": 29,
+  "generation_model": "madrid-spain/openrouter/openai/gpt-6-luna",
+  "min_score": 0.25,
+  "top_k": 5,
+  "outcome": "answered",
+  "answer": "Del producto «Hub USB-C» (SKU NXV-PER-002, oficina Miami) hay 4 unidades en stock ahora mismo.\n\nFuentes: inventario",
+  "error": null,
+  "duration_ms": 4125.2,
+  "sources_used": [
+    "inventory"
+  ],
+  "route": {
+    "sources": [
+      "inventory"
+    ],
+    "incident_query": null,
+    "inventory_query": {
+      "product_id": null,
+      "product": "hub USB-C",
+      "limit": 5
+    },
+    "knowledge_question": null,
+    "unsupported_filters": [],
+    "router_fallback": false,
+    "fallback_reason": null,
+    "fallback_rule": null,
+    "discarded": []
+  },
+  "path": [
+    "receive_question",
+    "route_question",
+    "lookup_inventory",
+    "compose_tool_answer"
+  ],
+  "nodes": [
+    {
+      "node": "receive_question",
+      "started_at": "2026-12-16T18:59:08.756+00:00",
+      "duration_ms": 0.0,
+      "route": "route_question",
+      "result": {
+        "question_length": 29
+      },
+      "error": null
+    },
+    {
+      "node": "route_question",
+      "started_at": "2026-12-16T18:59:08.756+00:00",
+      "duration_ms": 3256.0,
+      "route": "lookup_inventory",
+      "result": {
+        "route": {
+          "sources": [
+            "inventory"
+          ],
+          "incident_query": null,
+          "inventory_query": {
+            "product_id": null,
+            "product": "hub USB-C",
+            "limit": 5
+          },
+          "knowledge_question": null,
+          "unsupported_filters": [],
+          "router_fallback": false,
+          "fallback_reason": null,
+          "fallback_rule": null,
+          "discarded": []
+        }
+      },
+      "error": null
+    },
+    {
+      "node": "lookup_inventory",
+      "started_at": "2026-12-16T18:59:12.013+00:00",
+      "duration_ms": 863.1,
+      "route": "compose_tool_answer",
+      "result": {
+        "tool": {
+          "tool": "inventory",
+          "input": {
+            "product_id": null,
+            "product": "hub USB-C",
+            "limit": 5
+          },
+          "output": {
+            "found": true,
+            "total": 1,
+            "products": [
+              {
+                "id": 4,
+                "sku": "NXV-PER-002",
+                "current_stock": 4
+              }
+            ]
+          },
+          "cause": null,
+          "error_class": null
+        }
+      },
+      "error": null
+    },
+    {
+      "node": "compose_tool_answer",
+      "started_at": "2026-12-16T18:59:12.877+00:00",
+      "duration_ms": 0.0,
+      "route": "__end__",
+      "result": {
+        "answer_length": 115,
+        "answer": "Del producto «Hub USB-C» (SKU NXV-PER-002, oficina Miami) hay 4 unidades en stock ahora mismo.\n\nFuentes: inventario",
+        "outcome": "answered"
+      },
+      "error": null
+    }
+  ],
+  "checkpoints": [
+    {
+      "checkpoint_id": "1f1f982c-5f6d-6d19-bfff-8b241fb55aec",
+      "step": -1,
+      "source": "input",
+      "written_by": null,
+      "next": [
+        "__start__"
+      ]
+    },
+    {
+      "checkpoint_id": "1f1f982c-5f6f-6bbc-8000-5a8f78748cb1",
+      "step": 0,
+      "source": "loop",
+      "written_by": "__start__",
+      "next": [
+        "receive_question"
+      ]
+    },
+    {
+      "checkpoint_id": "1f1f982c-5f71-6691-8001-4d98c83f0949",
+      "step": 1,
+      "source": "loop",
+      "written_by": "receive_question",
+      "next": [
+        "route_question"
+      ]
+    },
+    {
+      "checkpoint_id": "1f1f982c-7e80-66ff-8002-88d5d967f48a",
+      "step": 2,
+      "source": "loop",
+      "written_by": "route_question",
+      "next": [
+        "lookup_inventory"
+      ]
+    },
+    {
+      "checkpoint_id": "1f1f982c-86bd-6682-8003-e1d8ac4a9e91",
+      "step": 3,
+      "source": "loop",
+      "written_by": "lookup_inventory",
+      "next": [
+        "compose_tool_answer"
+      ]
+    },
+    {
+      "checkpoint_id": "1f1f982c-86bf-6a9a-8004-6f3e907f80a4",
+      "step": 4,
+      "source": "loop",
+      "written_by": "compose_tool_answer",
+      "next": []
+    }
+  ]
+}

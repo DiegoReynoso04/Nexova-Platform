@@ -14,8 +14,8 @@ Esta carpeta tiene también `test_sales_forecast.py` (modelo de predicción de v
 `test_sales_forecast_evaluation.py` (su evaluación técnica), que corren con el entorno de la raíz
 (`uv run python -m pytest tests/pipelines/test_sales_forecast.py`), y `test_rag.py` (RAG del
 Hito 7), que corre con el venv de `services/api`, el único con `openai` y `qdrant-client`
-(`services/api/.venv/Scripts/python -m pytest tests/pipelines/test_rag.py`), y `test_agent_graph.py`
-y `test_agent_evals.py` (agente LangGraph del Hito 8), que también corren con el venv de `services/api`,
+(`services/api/.venv/Scripts/python -m pytest tests/pipelines/test_rag.py`), y `test_agent_graph.py`,
+`test_agent_tools.py` y `test_agent_evals.py` (agente LangGraph del Hito 8, Partes 1 y 2), que también corren con el venv de `services/api`,
 el único con `langgraph`. El paquete `agent` vive en `services/agent/`, así que `services/` se añade al
 final de `sys.path` (detrás del código de `data/`). Cada
 entorno tiene solo las dependencias de su archivo, así que aquí no se recoge el archivo cuyo entorno
@@ -55,6 +55,7 @@ _NOT_COLLECTED = {
     "test_sales_forecast_evaluation.py": (HAS_FORECAST_ENV, "sin pandas/numpy/scikit-learn; usa `uv run` desde la raiz"),
     "test_rag.py": (HAS_RAG_ENV, "sin openai/qdrant-client; usa el venv de services/api"),
     "test_agent_graph.py": (HAS_AGENT_ENV, "sin langgraph; usa el venv de services/api"),
+    "test_agent_tools.py": (HAS_AGENT_ENV, "sin langgraph; usa el venv de services/api"),
     "test_agent_evals.py": (HAS_AGENT_ENV, "sin langgraph; usa el venv de services/api"),
 }
 collect_ignore = [name for name, (available, _) in _NOT_COLLECTED.items() if not available]

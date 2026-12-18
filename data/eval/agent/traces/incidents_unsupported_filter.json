@@ -1,0 +1,167 @@
+{
+  "case_id": "incidents_unsupported_filter",
+  "trace_version": 3,
+  "run_id": "2718c305-e7fc-4b91-a969-3c4a7917ea2f",
+  "created_at": "2026-12-16T18:58:42.174+00:00",
+  "question": "¿Cuántas incidencias hay en la sucursal de Madrid?",
+  "question_length": 50,
+  "generation_model": "madrid-spain/openrouter/openai/gpt-6-luna",
+  "min_score": 0.25,
+  "top_k": 5,
+  "outcome": "tool_fallback",
+  "answer": "El gestor de incidencias no tiene la sucursal «Madrid». Las sucursales son: Central — Sede Valencia, Valencia — Operaciones, Miami Office y Remoto (empleado sin sede fija).\n\nFuentes: ninguna",
+  "error": null,
+  "duration_ms": 3008.2,
+  "sources_used": [
+    "incidents"
+  ],
+  "route": {
+    "sources": [
+      "incidents"
+    ],
+    "incident_query": null,
+    "inventory_query": null,
+    "knowledge_question": null,
+    "unsupported_filters": [
+      {
+        "filter": "branch",
+        "value": "Madrid"
+      }
+    ],
+    "router_fallback": false,
+    "fallback_reason": null,
+    "fallback_rule": null,
+    "discarded": [
+      "branch fuera del vocabulario: madrid"
+    ]
+  },
+  "path": [
+    "receive_question",
+    "route_question",
+    "lookup_incidents",
+    "tool_fallback"
+  ],
+  "nodes": [
+    {
+      "node": "receive_question",
+      "started_at": "2026-12-16T18:58:42.175+00:00",
+      "duration_ms": 0.0,
+      "route": "route_question",
+      "result": {
+        "question_length": 50
+      },
+      "error": null
+    },
+    {
+      "node": "route_question",
+      "started_at": "2026-12-16T18:58:42.176+00:00",
+      "duration_ms": 3000.6,
+      "route": "lookup_incidents",
+      "result": {
+        "route": {
+          "sources": [
+            "incidents"
+          ],
+          "incident_query": null,
+          "inventory_query": null,
+          "knowledge_question": null,
+          "unsupported_filters": [
+            {
+              "filter": "branch",
+              "value": "Madrid"
+            }
+          ],
+          "router_fallback": false,
+          "fallback_reason": null,
+          "fallback_rule": null,
+          "discarded": [
+            "branch fuera del vocabulario: madrid"
+          ]
+        }
+      },
+      "error": null
+    },
+    {
+      "node": "lookup_incidents",
+      "started_at": "2026-12-16T18:58:45.177+00:00",
+      "duration_ms": 0.0,
+      "route": "tool_fallback",
+      "result": {
+        "tool": {
+          "tool": "incidents",
+          "input": null,
+          "output": null,
+          "cause": "unsupported_filter",
+          "error_class": null
+        }
+      },
+      "error": null
+    },
+    {
+      "node": "tool_fallback",
+      "started_at": "2026-12-16T18:58:45.179+00:00",
+      "duration_ms": 0.0,
+      "route": "__end__",
+      "result": {
+        "answer_length": 190,
+        "answer": "El gestor de incidencias no tiene la sucursal «Madrid». Las sucursales son: Central — Sede Valencia, Valencia — Operaciones, Miami Office y Remoto (empleado sin sede fija).\n\nFuentes: ninguna",
+        "outcome": "tool_fallback"
+      },
+      "error": null
+    }
+  ],
+  "checkpoints": [
+    {
+      "checkpoint_id": "1f1f982b-61f0-6b92-bfff-6a247336ee2a",
+      "step": -1,
+      "source": "input",
+      "written_by": null,
+      "next": [
+        "__start__"
+      ]
+    },
+    {
+      "checkpoint_id": "1f1f982b-61f2-671a-8000-0574e420a40d",
+      "step": 0,
+      "source": "loop",
+      "written_by": "__start__",
+      "next": [
+        "receive_question"
+      ]
+    },
+    {
+      "checkpoint_id": "1f1f982b-61f4-603f-8001-6437539832c4",
+      "step": 1,
+      "source": "loop",
+      "written_by": "receive_question",
+      "next": [
+        "route_question"
+      ]
+    },
+    {
+      "checkpoint_id": "1f1f982b-7e93-68b4-8002-ea1ec133d187",
+      "step": 2,
+      "source": "loop",
+      "written_by": "route_question",
+      "next": [
+        "lookup_incidents"
+      ]
+    },
+    {
+      "checkpoint_id": "1f1f982b-7e96-6c38-8003-35e8211994c7",
+      "step": 3,
+      "source": "loop",
+      "written_by": "lookup_incidents",
+      "next": [
+        "tool_fallback"
+      ]
+    },
+    {
+      "checkpoint_id": "1f1f982b-7e98-6384-8004-69fad123b8ff",
+      "step": 4,
+      "source": "loop",
+      "written_by": "tool_fallback",
+      "next": []
+    }
+  ]
+}

@@ -1,0 +1,280 @@
+{
+  "case_id": "mixed_incident_and_guarantee",
+  "trace_version": 3,
+  "run_id": "d79d2894-5bce-447c-a9c9-1b3d437fb27c",
+  "created_at": "2026-12-16T18:58:26.640+00:00",
+  "question": "¿En qué estado está la incidencia 5fcb8779-cbd7-44e6-a01a-4d67c0e62db5 y qué garantía ofrecéis si el candidato no funciona?",
+  "question_length": 123,
+  "generation_model": "madrid-spain/openrouter/openai/gpt-6-luna",
+  "min_score": 0.25,
+  "top_k": 5,
+  "outcome": "answered",
+  "answer": "La incidencia 5fcb8779-cbd7-44e6-a01a-4d67c0e62db5 («Synthetic ticket 028») está en estado «in_progress».\n- Categoría: technical_failure\n- Origen: customer\n- Sucursal: Central — Sede Valencia\n- Creada: 2026-08-28 00:00 UTC\n- Última actualización: 2026-10-27 23:22 UTC\n\nSi el candidato deja el cargo antes de 6 meses por causas atribuibles al proceso de selección, ofrecemos un reemplazo gratuito. Es la garantía contractual prevista; no cubre otros supuestos según la información disponible.\n\nFuentes:\n- gestor de incidencias\n- pricing-model › Modelo de Tarifas › Headhunting ejecutivo",
+  "error": null,
+  "duration_ms": 5916.7,
+  "sources_used": [
+    "incidents",
+    "knowledge"
+  ],
+  "route": {
+    "sources": [
+      "incidents",
+      "knowledge"
+    ],
+    "incident_query": {
+      "incident_id": "5fcb8779-cbd7-44e6-a01a-4d67c0e62db5",
+      "id_prefix": null,
+      "status": null,
+      "category": null,
+      "origin": null,
+      "branch": null,
+      "limit": 5
+    },
+    "inventory_query": null,
+    "knowledge_question": "¿Qué garantía ofrecéis si el candidato no funciona?",
+    "unsupported_filters": [],
+    "router_fallback": false,
+    "fallback_reason": null,
+    "fallback_rule": null,
+    "discarded": []
+  },
+  "path": [
+    "receive_question",
+    "route_question",
+    "lookup_incidents",
+    "compose_tool_answer",
+    "retrieve",
+    "generate",
+    "combine_answers"
+  ],
+  "nodes": [
+    {
+      "node": "receive_question",
+      "started_at": "2026-12-16T18:58:26.641+00:00",
+      "duration_ms": 0.0,
+      "route": "route_question",
+      "result": {
+        "question_length": 123
+      },
+      "error": null
+    },
+    {
+      "node": "route_question",
+      "started_at": "2026-12-16T18:58:26.641+00:00",
+      "duration_ms": 3784.5,
+      "route": "lookup_incidents",
+      "result": {
+        "route": {
+          "sources": [
+            "incidents",
+            "knowledge"
+          ],
+          "incident_query": {
+            "incident_id": "5fcb8779-cbd7-44e6-a01a-4d67c0e62db5",
+            "id_prefix": null,
+            "status": null,
+            "category": null,
+            "origin": null,
+            "branch": null,
+            "limit": 5
+          },
+          "inventory_query": null,
+          "knowledge_question": "¿Qué garantía ofrecéis si el candidato no funciona?",
+          "unsupported_filters": [],
+          "router_fallback": false,
+          "fallback_reason": null,
+          "fallback_rule": null,
+          "discarded": []
+        }
+      },
+      "error": null
+    },
+    {
+      "node": "lookup_incidents",
+      "started_at": "2026-12-16T18:58:30.426+00:00",
+      "duration_ms": 1.2,
+      "route": "compose_tool_answer",
+      "result": {
+        "tool": {
+          "tool": "incidents",
+          "input": {
+            "incident_id": "5fcb8779-cbd7-44e6-a01a-4d67c0e62db5",
+            "id_prefix": null,
+            "status": null,
+            "category": null,
+            "origin": null,
+            "branch": null,
+            "limit": 5
+          },
+          "output": {
+            "found": true,
+            "total": 1,
+            "incidents": [
+              {
+                "id": "5fcb8779-cbd7-44e6-a01a-4d67c0e62db5",
+                "status": "in_progress"
+              }
+            ]
+          },
+          "cause": null,
+          "error_class": null
+        }
+      },
+      "error": null
+    },
+    {
+      "node": "compose_tool_answer",
+      "started_at": "2026-12-16T18:58:30.428+00:00",
+      "duration_ms": 0.0,
+      "route": "retrieve",
+      "result": {
+        "answer_length": 299,
+        "answer": "La incidencia 5fcb8779-cbd7-44e6-a01a-4d67c0e62db5 («Synthetic ticket 028») está en estado «in_progress».\n- Categoría: technical_failure\n- Origen: customer\n- Sucursal: Central — Sede Valencia\n- Creada: 2026-08-28 00:00 UTC\n- Última actualización: 2026-10-27 23:22 UTC\n\nFuentes: gestor de incidencias",
+        "outcome": "answered"
+      },
+      "error": null
+    },
+    {
+      "node": "retrieve",
+      "started_at": "2026-12-16T18:58:30.429+00:00",
+      "duration_ms": 347.8,
+      "route": "generate",
+      "result": {
+        "chunks": 5,
+        "sources": [
+          {
+            "source_document": "objection-handling",
+            "section": "Manejo de Objeciones Comunes de Prospectos › ¿Qué pasa si no estoy conforme con la terna presentada?",
+            "score": 0.4321
+          },
+          {
+            "source_document": "hiring-process-sla",
+            "section": "SLA del Proceso de Contratación › Si a las 4 semanas de una búsqueda ejecutiva no hay al menos un candidato calificado presentado",
+            "score": 0.4255
+          },
+          {
+            "source_document": "pricing-model",
+            "section": "Modelo de Tarifas › Headhunting ejecutivo",
+            "score": 0.3644
+          },
+          {
+            "source_document": "hiring-process-sla",
+            "section": "SLA del Proceso de Contratación › Nexova no garantiza tiempos de entrega para búsquedas con requisitos de ubicación geográfica muy restrictivos",
+            "score": 0.3439
+          },
+          {
+            "source_document": "objection-handling",
+            "section": "Manejo de Objeciones Comunes de Prospectos › ¿Puedo pagar todo al final, cuando el candidato empiece a trabajar?",
+            "score": 0.3402
+          }
+        ]
+      },
+      "error": null
+    },
+    {
+      "node": "generate",
+      "started_at": "2026-12-16T18:58:30.778+00:00",
+      "duration_ms": 1775.6,
+      "route": "combine_answers",
+      "result": {
+        "answer_length": 292,
+        "answer": "Si el candidato deja el cargo antes de 6 meses por causas atribuibles al proceso de selección, ofrecemos un reemplazo gratuito. Es la garantía contractual prevista; no cubre otros supuestos según la información disponible.\n\nFuentes:\n- pricing-model › Modelo de Tarifas › Headhunting ejecutivo",
+        "outcome": "answered"
+      },
+      "error": null
+    },
+    {
+      "node": "combine_answers",
+      "started_at": "2026-12-16T18:58:32.554+00:00",
+      "duration_ms": 0.0,
+      "route": "__end__",
+      "result": {
+        "answer_length": 585,
+        "answer": "La incidencia 5fcb8779-cbd7-44e6-a01a-4d67c0e62db5 («Synthetic ticket 028») está en estado «in_progress».\n- Categoría: technical_failure\n- Origen: customer\n- Sucursal: Central — Sede Valencia\n- Creada: 2026-08-28 00:00 UTC\n- Última actualización: 2026-10-27 23:22 UTC\n\nSi el candidato deja el cargo antes de 6 meses por causas atribuibles al proceso de selección, ofrecemos un reemplazo gratuito. Es la garantía contractual prevista; no cubre otros supuestos según la información disponible.\n\nFuentes:\n- gestor de incidencias\n- pricing-model › Modelo de Tarifas › Headhunting ejecutivo",
+        "outcome": "answered"
+      },
+      "error": null
+    }
+  ],
+  "checkpoints": [
+    {
+      "checkpoint_id": "1f1f982a-cdca-6fcb-bfff-03a0f6324ceb",
+      "step": -1,
+      "source": "input",
+      "written_by": null,
+      "next": [
+        "__start__"
+      ]
+    },
+    {
+      "checkpoint_id": "1f1f982a-cdcc-6afa-8000-3091b9b0aa90",
+      "step": 0,
+      "source": "loop",
+      "written_by": "__start__",
+      "next": [
+        "receive_question"
+      ]
+    },
+    {
+      "checkpoint_id": "1f1f982a-cdce-63b5-8001-9aa6b728ee45",
+      "step": 1,
+      "source": "loop",
+      "written_by": "receive_question",
+      "next": [
+        "route_question"
+      ]
+    },
+    {
+      "checkpoint_id": "1f1f982a-f1e6-6d4d-8002-2172355b21ab",
+      "step": 2,
+      "source": "loop",
+      "written_by": "route_question",
+      "next": [
+        "lookup_incidents"
+      ]
+    },
+    {
+      "checkpoint_id": "1f1f982a-f1ea-6f28-8003-656850c6c163",
+      "step": 3,
+      "source": "loop",
+      "written_by": "lookup_incidents",
+      "next": [
+        "compose_tool_answer"
+      ]
+    },
+    {
+      "checkpoint_id": "1f1f982a-f1ed-6218-8004-9de4b8bca323",
+      "step": 4,
+      "source": "loop",
+      "written_by": "compose_tool_answer",
+      "next": [
+        "retrieve"
+      ]
+    },
+    {
+      "checkpoint_id": "1f1f982a-f53f-6d2f-8005-6ea364be42a1",
+      "step": 5,
+      "source": "loop",
+      "written_by": "retrieve",
+      "next": [
+        "generate"
+      ]
+    },
+    {
+      "checkpoint_id": "1f1f982b-0630-691d-8006-dc578defc6ca",
+      "step": 6,
+      "source": "loop",
+      "written_by": "generate",
+      "next": [
+        "combine_answers"
+      ]
+    },
+    {
+      "checkpoint_id": "1f1f982b-0631-6851-8007-fe0a80c693f6",
+      "step": 7,
+      "source": "loop",
+      "written_by": "combine_answers",
+      "next": []
+    }
+  ]
+}

@@ -1,4 +1,4 @@
-"""Tests unitarios del grafo del agente (Hito 8, Parte 1), sin red: el RAG es un doble.
+"""Tests unitarios del grafo del agente (Hito 8, Partes 1 y 2), sin red: el RAG y el enrutador son dobles.
 
 Corre con el venv de `services/api`, el único con `langgraph`:
 
@@ -9,6 +9,10 @@ Cubre las rutas (respuesta, sin información, pregunta inválida), que los nodos
 que compilar no necesita la configuración del RAG, que LangSmith no recibe nada, el historial de
 checkpoints de una corrida, y el runner: trace en disco (también el de un fallo), liberación del
 hilo, retención y la CLI de consulta.
+
+Parte 2: el enrutador (`route_question`) va entre `receive_question` y `retrieve`; aquí es un doble que
+siempre elige la base de conocimiento (`KNOWLEDGE_ROUTE`), así que estos tests comprueban que el camino
+de la Parte 1 se mantiene con ese nodo en medio. Las rutas a las tools, en `test_agent_tools.py`.
 """
 
 import json
@@ -27,12 +31,18 @@ import pytest
 
 from agent import cli, no_langsmith, nodes
 from agent.graph import (
+    COMBINE_ANSWERS,
+    COMPOSE_TOOL_ANSWER,
     GENERATE,
     INVALID_QUESTION,
+    LOOKUP_INCIDENTS,
+    LOOKUP_INVENTORY,
     NO_INFORMATION,
     NODE_NAMES,
     RECEIVE_QUESTION,
     RETRIEVE,
+    ROUTE_QUESTION,
+    TOOL_FALLBACK,
     GraphStructureError,
     build_graph,
     compile_graph,
@@ -84,8 +94,14 @@ class FakeRag:
         raise AssertionError("ningún nodo debe llamar a query()")
 
 
+def KNOWLEDGE_ROUTE(question: str) -> str:  # noqa: N802 (un doble del modelo del enrutador)
+    """El enrutador doble: siempre la base de conocimiento, como un modelo que no ve ninguna tool."""
+    return '{"sources": ["knowledge"], "incidents": null, "inventory": null, "knowledge_question": null}'
+
+
 def run(rag: FakeRag, question: object) -> dict:
-    return compile_graph(build_graph(lambda: rag)).invoke({"run_id": "run-test", "question": question})
+    return compile_graph(build_graph(lambda: rag, route_model=KNOWLEDGE_ROUTE)).invoke(
+        {"run_id": "run-test", "question": question})
 
 
 # --- Rutas -------------------------------------------------------------------------------------
@@ -161,7 +177,7 @@ def test_a_failure_in_a_step_propagates_unchanged(failing_step: str) -> None:
 
 def test_routing_functions_read_the_state() -> None:
     assert nodes.route_after_question({"run_id": "r", "question": "", "error": "question_empty"}) == INVALID_QUESTION
-    assert nodes.route_after_question({"run_id": "r", "question": "q", "error": None}) == RETRIEVE
+    assert nodes.route_after_question({"run_id": "r", "question": "q", "error": None}) == ROUTE_QUESTION
     assert nodes.route_after_retrieve({"run_id": "r", "question": "q", "chunks": []}) == NO_INFORMATION
     assert nodes.route_after_retrieve({"run_id": "r", "question": "q", "chunks": [PRICING_CHUNK]}) == GENERATE  # type: ignore[list-item]
 
@@ -176,17 +192,31 @@ def test_the_default_loader_is_the_real_knowledge_rag_module() -> None:
 
 
 def test_the_compiled_graph_has_these_nodes_and_these_edges() -> None:
-    drawn = compile_graph(build_graph(lambda: FakeRag())).get_graph()
+    drawn = compile_graph(build_graph(lambda: FakeRag(), route_model=KNOWLEDGE_ROUTE)).get_graph()
     assert set(drawn.nodes) == {START, END, *NODE_NAMES}
     edges = {(edge.source, edge.target, edge.conditional) for edge in drawn.edges}
     assert edges == {
         (START, RECEIVE_QUESTION, False),
-        (RECEIVE_QUESTION, RETRIEVE, True),
+        (RECEIVE_QUESTION, ROUTE_QUESTION, True),
         (RECEIVE_QUESTION, INVALID_QUESTION, True),
+        (ROUTE_QUESTION, LOOKUP_INCIDENTS, True),
+        (ROUTE_QUESTION, LOOKUP_INVENTORY, True),
+        (ROUTE_QUESTION, RETRIEVE, True),
+        (LOOKUP_INCIDENTS, COMPOSE_TOOL_ANSWER, True),
+        (LOOKUP_INCIDENTS, TOOL_FALLBACK, True),
+        (LOOKUP_INVENTORY, COMPOSE_TOOL_ANSWER, True),
+        (LOOKUP_INVENTORY, TOOL_FALLBACK, True),
+        (COMPOSE_TOOL_ANSWER, RETRIEVE, True),
+        (COMPOSE_TOOL_ANSWER, END, True),
+        (TOOL_FALLBACK, RETRIEVE, True),
+        (TOOL_FALLBACK, END, True),
         (RETRIEVE, GENERATE, True),
         (RETRIEVE, NO_INFORMATION, True),
-        (GENERATE, END, False),
-        (NO_INFORMATION, END, False),
+        (GENERATE, COMBINE_ANSWERS, True),
+        (GENERATE, END, True),
+        (NO_INFORMATION, COMBINE_ANSWERS, True),
+        (NO_INFORMATION, END, True),
+        (COMBINE_ANSWERS, END, False),
         (INVALID_QUESTION, END, False),
     }
 
@@ -280,14 +310,15 @@ def _run_python(code: str, env: dict[str, str] | None = None) -> subprocess.Comp
 
 
 def test_compiling_needs_no_rag_configuration_and_does_not_import_knowledge_rag() -> None:
-    """Con `RAG_TOP_K` inválida, importar `knowledge_rag` fallaría: compilar no lo importa; correr, sí."""
+    """Con `RAG_TOP_K` inválida, importar `knowledge_rag` fallaría: compilar no lo importa (ni
+    `knowledge_index`, que usa el enrutador); correr, sí."""
     env = {key: value for key, value in os.environ.items()
            if key not in ("LLM_BASE_URL", "LLM_API_KEY", "EMBEDDING_MODEL", "GENERATION_MODEL", "QDRANT_URL")}
     env["RAG_TOP_K"] = "no-es-un-numero"
     code = (
         "from agent.graph import compile_graph\n"
         "graph = compile_graph()\n"
-        "print('COMPILED', 'knowledge_rag' in sys.modules)\n"
+        "print('COMPILED', 'knowledge_rag' in sys.modules, 'knowledge_index' in sys.modules)\n"
         "try:\n"
         "    graph.invoke({'run_id': 'r', 'question': '¿Cuánto cuesta?'})\n"
         "except Exception as error:\n"
@@ -295,7 +326,8 @@ def test_compiling_needs_no_rag_configuration_and_does_not_import_knowledge_rag(
     )
     result = _run_python(code, env)
     assert result.returncode == 0, result.stderr
-    assert result.stdout.split() == ["COMPILED", "False", "RUN", "KnowledgeConfigError"]
+    # Sin la configuración del LLM, el enrutador vuelve a la ruta de conocimiento y el RAG falla al importarse.
+    assert result.stdout.split() == ["COMPILED", "False", "False", "RUN", "KnowledgeConfigError"]
 
 
 # --- LangSmith: nada sale del proceso ----------------------------------------------------------
@@ -356,7 +388,8 @@ def test_langsmith_receives_nothing_even_when_the_environment_switches_it_on(fak
         "class Rag:\n"
         "    def retrieve(self, query): return [{'source_document': 'd', 'section': 's', 'chunk_index': 0, 'score': 0.9, 'text': 't'}]\n"
         "    def generate_answer(self, question, context): return 'respuesta'\n"
-        "print(compile_graph(build_graph(lambda: Rag())).invoke({'run_id': 'r', 'question': 'hola'})['outcome'])\n",
+        "route = lambda question: '{\"sources\": [\"knowledge\"]}'\n"
+        "print(compile_graph(build_graph(lambda: Rag(), route_model=route)).invoke({'run_id': 'r', 'question': 'hola'})['outcome'])\n",
         _langsmith_env(endpoint),
     )
     assert agent.returncode == 0, agent.stderr
@@ -369,7 +402,7 @@ def test_langsmith_receives_nothing_even_when_the_environment_switches_it_on(fak
 
 
 def _history(rag: FakeRag, question: str) -> list:
-    graph = compile_graph(build_graph(lambda: rag), checkpointer=InMemorySaver())
+    graph = compile_graph(build_graph(lambda: rag, route_model=KNOWLEDGE_ROUTE), checkpointer=InMemorySaver())
     config = {"configurable": {"thread_id": "thread-test"}}
     graph.invoke({"run_id": "thread-test", "question": question}, config)
     return list(reversed(list(graph.get_state_history(config))))  # del más antiguo al más reciente
@@ -379,18 +412,19 @@ def test_checkpoint_history_has_one_entry_per_transition_of_an_answered_run() ->
     history = _history(FakeRag([PRICING_CHUNK]), "¿Cuánto cuesta?")
 
     assert [snapshot.next for snapshot in history] == [
-        ("__start__",), (RECEIVE_QUESTION,), (RETRIEVE,), (GENERATE,), ()]
-    assert [snapshot.metadata["step"] for snapshot in history] == [-1, 0, 1, 2, 3]
-    assert "chunks" not in history[2].values and len(history[3].values["chunks"]) == 1
-    assert "answer" not in history[3].values and history[4].values["answer"] == ANSWER
-    assert history[4].values["outcome"] == "answered"
+        ("__start__",), (RECEIVE_QUESTION,), (ROUTE_QUESTION,), (RETRIEVE,), (GENERATE,), ()]
+    assert [snapshot.metadata["step"] for snapshot in history] == [-1, 0, 1, 2, 3, 4]
+    assert history[3].values["route"]["sources"] == ["knowledge"]
+    assert "chunks" not in history[3].values and len(history[4].values["chunks"]) == 1
+    assert "answer" not in history[4].values and history[5].values["answer"] == ANSWER
+    assert history[5].values["outcome"] == "answered"
 
 
 def test_checkpoint_history_of_a_run_without_context_ends_in_no_information() -> None:
     history = _history(FakeRag([]), "¿Qué tiempo hará mañana en Valencia?")
 
     assert [snapshot.next for snapshot in history] == [
-        ("__start__",), (RECEIVE_QUESTION,), (RETRIEVE,), (NO_INFORMATION,), ()]
+        ("__start__",), (RECEIVE_QUESTION,), (ROUTE_QUESTION,), (RETRIEVE,), (NO_INFORMATION,), ()]
 
 
 # --- Runner y trace ----------------------------------------------------------------------------
@@ -399,7 +433,8 @@ RAG_SETTINGS = {"generation_model": "modelo-ficticio", "min_score": 0.25, "top_k
 
 
 def _runner(rag: FakeRag, directory: Path, max_traces: int = 500) -> AgentRunner:
-    return build_runner(directory, load_rag=lambda: rag, max_traces=max_traces, settings=lambda: RAG_SETTINGS)
+    return build_runner(directory, load_rag=lambda: rag, route_model=KNOWLEDGE_ROUTE, max_traces=max_traces,
+                        settings=lambda: RAG_SETTINGS)
 
 
 def _threads(runner: AgentRunner) -> set[str]:
@@ -421,15 +456,18 @@ def test_an_answered_run_leaves_a_trace_and_releases_its_thread(tmp_path: Path) 
     assert trace["question"] == "¿Cuánto cuesta un programa de formación de 8 semanas?"
     assert (trace["generation_model"], trace["min_score"], trace["top_k"]) == ("modelo-ficticio", 0.25, 5)
     assert (trace["outcome"], trace["answer"], trace["error"]) == ("answered", ANSWER, None)
-    assert trace["path"] == [RECEIVE_QUESTION, RETRIEVE, GENERATE]
-    assert [node["route"] for node in trace["nodes"]] == [RETRIEVE, GENERATE, "__end__"]
+    assert trace["path"] == [RECEIVE_QUESTION, ROUTE_QUESTION, RETRIEVE, GENERATE]
+    assert [node["route"] for node in trace["nodes"]] == [ROUTE_QUESTION, RETRIEVE, GENERATE, "__end__"]
     assert all(node["error"] is None and node["duration_ms"] >= 0 and node["started_at"] for node in trace["nodes"])
-    retrieve = trace["nodes"][1]["result"]
+    retrieve = trace["nodes"][2]["result"]
     assert retrieve == {"chunks": 1, "sources": [
         {"source_document": "pricing-model", "section": "Modelo de Tarifas › Formación corporativa", "score": 0.71}]}
-    assert trace["nodes"][2]["result"] == {"answer_length": len(ANSWER), "answer": ANSWER, "outcome": "answered"}
+    assert trace["nodes"][3]["result"] == {"answer_length": len(ANSWER), "answer": ANSWER, "outcome": "answered"}
     assert PRICING_CHUNK["text"] not in json.dumps(trace, ensure_ascii=False)
-    assert trace["trace_version"] == TRACE_VERSION == 2
+    assert trace["trace_version"] == TRACE_VERSION == 3
+    assert trace["sources_used"] == ["knowledge"]
+    assert trace["route"]["sources"] == ["knowledge"] and trace["route"]["router_fallback"] is False
+    assert trace["nodes"][1]["result"] == {"route": trace["route"]}
 
 
 def _transitions(trace: dict) -> list[tuple]:
@@ -446,9 +484,10 @@ def test_the_trace_keeps_one_checkpoint_per_transition_read_before_the_thread_is
     assert _transitions(trace) == [
         (-1, "input", None, ["__start__"]),
         (0, "loop", "__start__", [RECEIVE_QUESTION]),
-        (1, "loop", RECEIVE_QUESTION, [RETRIEVE]),
-        (2, "loop", RETRIEVE, [GENERATE]),
-        (3, "loop", GENERATE, []),
+        (1, "loop", RECEIVE_QUESTION, [ROUTE_QUESTION]),
+        (2, "loop", ROUTE_QUESTION, [RETRIEVE]),
+        (3, "loop", RETRIEVE, [GENERATE]),
+        (4, "loop", GENERATE, []),
     ]
     ids = [checkpoint["checkpoint_id"] for checkpoint in trace["checkpoints"]]
     assert len(set(ids)) == len(ids) and ids == sorted(ids)  # ids de langgraph: crecen con el tiempo
@@ -485,18 +524,19 @@ def test_a_failed_node_is_in_the_trace_with_its_class_and_no_answer(tmp_path: Pa
     trace = json.loads((tmp_path / f"{run_id}.json").read_text(encoding="utf-8"))
     assert (trace["outcome"], trace["answer"]) == ("failed", None)
     assert trace["error"] == {"node": RETRIEVE, "class": "ConnectionError"}
-    assert trace["path"] == [RECEIVE_QUESTION, RETRIEVE]
-    assert trace["nodes"][1]["error"] == "ConnectionError" and trace["nodes"][1]["result"] is None
-    assert trace["nodes"][1]["route"] is None
+    assert trace["path"] == [RECEIVE_QUESTION, ROUTE_QUESTION, RETRIEVE]
+    assert trace["nodes"][2]["error"] == "ConnectionError" and trace["nodes"][2]["result"] is None
+    assert trace["nodes"][2]["route"] is None
     assert "simulado" not in json.dumps(trace, ensure_ascii=False)  # nunca el mensaje de la excepción
     # El último checkpoint es el anterior al nodo que falló: `retrieve` no llegó a escribir el suyo.
     assert [entry[2:] for entry in _transitions(trace)] == [
-        (None, ["__start__"]), ("__start__", [RECEIVE_QUESTION]), (RECEIVE_QUESTION, [RETRIEVE]),
+        (None, ["__start__"]), ("__start__", [RECEIVE_QUESTION]), (RECEIVE_QUESTION, [ROUTE_QUESTION]),
+        (ROUTE_QUESTION, [RETRIEVE]),
     ]
 
 
 def test_without_a_checkpointer_the_trace_says_so(tmp_path: Path) -> None:
-    graph = compile_graph(build_graph(lambda: FakeRag([PRICING_CHUNK]), wrap=trace_node))
+    graph = compile_graph(build_graph(lambda: FakeRag([PRICING_CHUNK]), route_model=KNOWLEDGE_ROUTE, wrap=trace_node))
     result = AgentRunner(graph, TraceStore(tmp_path), lambda: RAG_SETTINGS).run("¿Cuánto cuesta?")
     trace = json.loads((tmp_path / f"{result.run_id}.json").read_text(encoding="utf-8"))
     assert result.answer == ANSWER and trace["checkpoints"] is None
@@ -536,7 +576,7 @@ def test_a_trace_that_cannot_be_written_does_not_lose_the_answer(tmp_path: Path)
 
 
 def test_without_a_recorder_the_traced_graph_still_runs() -> None:
-    graph = compile_graph(build_graph(lambda: FakeRag([PRICING_CHUNK]), wrap=trace_node))
+    graph = compile_graph(build_graph(lambda: FakeRag([PRICING_CHUNK]), route_model=KNOWLEDGE_ROUTE, wrap=trace_node))
     assert graph.invoke({"run_id": "r", "question": "¿Cuánto cuesta?"})["outcome"] == "answered"
 
 
@@ -559,7 +599,8 @@ def test_version_1_traces_are_still_read(tmp_path: Path, capsys: pytest.CaptureF
     assert cli.main(["--traces-dir", str(tmp_path), "show", old["run_id"]]) == 0
     assert json.loads(capsys.readouterr().out) == old
     assert cli.main(["--traces-dir", str(tmp_path), "list"]) == 0
-    assert old["run_id"] in capsys.readouterr().out
+    line = capsys.readouterr().out
+    assert old["run_id"] in line and " knowledge " in line  # sin `sources_used`: deducidas del `path`
 
 
 def test_an_unknown_trace_version_is_refused_by_show_and_skipped_by_list(

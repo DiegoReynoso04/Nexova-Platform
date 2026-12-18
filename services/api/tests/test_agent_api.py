@@ -14,15 +14,21 @@ import tempfile
 import unittest
 import uuid
 from pathlib import Path
+from unittest import mock
 
 import httpx
 from agent.runner import AgentRunner, RunResult, build_runner
 from agent.state import NO_INFORMATION_ANSWER
 from agent.state import QUESTION_MAX_LENGTH as AGENT_QUESTION_MAX_LENGTH
 from langgraph.checkpoint.memory import InMemorySaver
+from sqlmodel import Session
 
 from app.core.config import DEFAULT_AGENT_TRACES_DIR, Settings
 from app.modules.agent import router as agent_router_module
+from app.modules.agent import service as agent_service_module
+from app.modules.agent.readers import IncidentRepositoryReader, InventoryServiceReader
+from app.modules.inventory.database import init_db
+from app.modules.inventory.models import Asset, AssetEntry
 from app.modules.knowledge.schemas import QUESTION_MAX_LENGTH
 
 from .support import capture_logs, make_client
@@ -54,6 +60,11 @@ class FakeRag:
         return ANSWER
 
 
+def knowledge_route(question: str) -> str:
+    """Doble del modelo del enrutador (Parte 2): siempre la base de conocimiento."""
+    return '{"sources": ["knowledge"], "incidents": null, "inventory": null, "knowledge_question": null}'
+
+
 class AgentCase(unittest.TestCase):
     def setUp(self) -> None:
         self.client = make_client()
@@ -62,7 +73,7 @@ class AgentCase(unittest.TestCase):
         self.addCleanup(traces.cleanup)
         self.traces = Path(traces.name)
         self.rag = FakeRag()
-        self.runner = build_runner(self.traces, load_rag=lambda: self.rag,
+        self.runner = build_runner(self.traces, load_rag=lambda: self.rag, route_model=knowledge_route,
                                    settings=lambda: {"generation_model": "modelo-ficticio", "min_score": 0.25, "top_k": 5})
         self.client.app.state.agent_runner = self.runner  # type: ignore[attr-defined]
 
@@ -88,7 +99,7 @@ class AnswerTests(AgentCase):
     def test_the_run_leaves_its_trace_and_no_checkpoint(self) -> None:
         run_id = self.ask({"question": "  ¿Cuánto cuesta?  "}).json()["run_id"]
         trace = self.trace(run_id)
-        self.assertEqual(trace["path"], ["receive_question", "retrieve", "generate"])
+        self.assertEqual(trace["path"], ["receive_question", "route_question", "retrieve", "generate"])
         self.assertEqual(trace["question"], "¿Cuánto cuesta?")
         self.assertEqual(trace["answer"], ANSWER)
         saver = self.runner.graph.checkpointer
@@ -223,6 +234,107 @@ class StartupTests(unittest.TestCase):
     def test_the_default_traces_directory_is_git_ignored_data(self) -> None:
         self.assertEqual(DEFAULT_AGENT_TRACES_DIR.parent.name, "data")
         self.assertEqual(DEFAULT_AGENT_TRACES_DIR.parent.parent.name, "api")
+
+
+class ToolWiringTests(unittest.TestCase):
+    """Parte 2: las tools leen el gestor de incidencias y el inventario de la propia app, en proceso."""
+
+    def setUp(self) -> None:
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        self.directory = Path(directory.name)
+        self.settings = Settings(incidents_db_path=self.directory / "incidents.json",
+                                 agent_traces_dir=self.directory / "traces")
+
+    def test_create_app_hands_the_tools_its_own_repository_and_engine(self) -> None:
+        with mock.patch.object(agent_service_module, "build_runner", wraps=build_runner) as spy:
+            client = make_client(self.settings)
+        self.addCleanup(client.auth_dir.cleanup)  # type: ignore[attr-defined]
+        self.addCleanup(client.app.state.inventory_engine.dispose)  # type: ignore[attr-defined]
+        options = spy.call_args.kwargs
+        state = client.app.state  # type: ignore[attr-defined]
+        self.assertIsInstance(options["incidents"], IncidentRepositoryReader)
+        self.assertIsInstance(options["inventory"], InventoryServiceReader)
+        self.assertIs(options["incidents"]._repository, state.incident_repository)
+        self.assertIs(options["inventory"]._engine, state.inventory_engine)
+
+    def _client_routing_to(self, payload: dict) -> httpx.Client:
+        client = make_client(self.settings)
+        self.addCleanup(client.auth_dir.cleanup)  # type: ignore[attr-defined]
+        self.addCleanup(client.app.state.inventory_engine.dispose)  # type: ignore[attr-defined]
+        state = client.app.state  # type: ignore[attr-defined]
+        state.agent_runner = agent_service_module.build_agent_runner(
+            self.settings, state.incident_repository, state.inventory_engine, route_model=lambda _: json.dumps(payload))
+        return client
+
+    def test_the_status_comes_from_the_incident_the_api_itself_serves(self) -> None:
+        client = self._client_routing_to({"sources": ["knowledge"]})
+        created = client.post("/api/incidents", json={"title": "Synthetic incident", "description": "Synthetic description",
+                                                      "category": "technical_failure", "origin": "internal", "branch": "central"})
+        self.assertEqual(created.status_code, 201, created.text)
+        incident_id = created.json()["id"]
+        state = client.app.state  # type: ignore[attr-defined]
+        state.agent_runner = agent_service_module.build_agent_runner(
+            self.settings, state.incident_repository, state.inventory_engine,
+            route_model=lambda _: json.dumps({"sources": ["incidents"], "incidents": {"incident_id": incident_id}}))
+        before = (self.directory / "incidents.json").read_bytes()
+        response = client.post(URL, json={"question": f"¿En qué estado está la incidencia {incident_id}?"})
+        self.assertEqual(response.status_code, 200, response.text)
+        self.assertIn(f"La incidencia {incident_id}", response.json()["answer"])
+        self.assertIn("estado «open»", response.json()["answer"])
+        self.assertTrue(response.json()["answer"].endswith("Fuentes: gestor de incidencias"))
+        self.assertNotIn("Synthetic description", response.text)
+        self.assertEqual((self.directory / "incidents.json").read_bytes(), before)  # la tool no escribe
+
+    def test_an_unknown_incident_is_a_200_with_an_honest_answer(self) -> None:
+        missing = str(uuid.uuid4())
+        client = self._client_routing_to({"sources": ["incidents"], "incidents": {"incident_id": missing}})
+        response = client.post(URL, json={"question": f"¿Y la incidencia {missing}?"})
+        self.assertEqual(response.status_code, 200, response.text)
+        self.assertTrue(response.json()["answer"].startswith("No encuentro ninguna incidencia con ese identificador"))
+
+    def test_a_failing_incident_manager_is_a_200_with_the_fallback_not_a_503(self) -> None:
+        client = self._client_routing_to({"sources": ["incidents"], "incidents": {"incident_id": str(uuid.uuid4())}})
+        state = client.app.state  # type: ignore[attr-defined]
+        with mock.patch.object(state.incident_repository, "get", side_effect=OSError("disco")):
+            response = client.post(URL, json={"question": f"¿Y la incidencia {uuid.uuid4()}?"})
+        # El modelo propone un id que no está en la pregunta: se descarta → no_reference, sin leer.
+        self.assertEqual(response.status_code, 200, response.text)
+        incident_id = str(uuid.uuid4())
+        state.agent_runner = agent_service_module.build_agent_runner(
+            self.settings, state.incident_repository, state.inventory_engine,
+            route_model=lambda _: json.dumps({"sources": ["incidents"], "incidents": {"incident_id": incident_id}}))
+        with mock.patch.object(state.incident_repository, "get", side_effect=OSError("disco")):
+            response = client.post(URL, json={"question": f"¿Y la incidencia {incident_id}?"})
+        self.assertEqual(response.status_code, 200, response.text)
+        self.assertTrue(response.json()["answer"].startswith("No he podido confirmar el estado de esa incidencia"))
+        trace = json.loads((self.directory / "traces" / f"{response.json()['run_id']}.json").read_text(encoding="utf-8"))
+        tool = trace["nodes"][2]["result"]["tool"]
+        self.assertEqual((trace["outcome"], tool["cause"], tool["error_class"]), ("tool_fallback", "unavailable", "OSError"))
+
+    def test_without_inventory_tables_the_stock_is_unavailable_never_invented(self) -> None:
+        client = self._client_routing_to({"sources": ["inventory"], "inventory": {"product": "hub usb-c"}})
+        response = client.post(URL, json={"question": "¿Tenemos stock de hubs USB-C?"})
+        self.assertEqual(response.status_code, 200, response.text)
+        self.assertTrue(response.json()["answer"].startswith("No he podido confirmar el stock"), response.text)
+        self.assertNotIn("unidades", response.text)
+
+    def test_the_stock_comes_from_the_inventory_engine_of_the_app(self) -> None:
+        client = self._client_routing_to({"sources": ["inventory"], "inventory": {"product": "hub usb-c"}})
+        engine = client.app.state.inventory_engine  # type: ignore[attr-defined]
+        init_db(engine)
+        with Session(engine) as session:  # datos de prueba en la base SQLite en memoria de este cliente
+            hub = Asset(name="Hub USB-C de prueba", sku="TEST-PER-001", category="peripherals", office="Miami")
+            session.add(hub)
+            session.flush()
+            session.add(AssetEntry(asset_id=hub.id, quantity=4, supplier="Proveedor ficticio", office="Miami",
+                                   user_uuid=str(uuid.uuid4())))
+            session.commit()
+        response = client.post(URL, json={"question": "¿Tenemos stock de hubs USB-C?"})
+        self.assertEqual(response.status_code, 200, response.text)
+        self.assertIn("Del producto «Hub USB-C de prueba» (SKU TEST-PER-001, oficina Miami) hay 4 unidades en stock",
+                      response.json()["answer"])
+        self.assertTrue(response.json()["answer"].endswith("Fuentes: inventario"))
 
 
 class EventLoopTests(unittest.TestCase):

@@ -8,9 +8,11 @@ Con Docker (la carpeta de traces de la API, `/app/api/data/agent_traces`, montad
     docker compose exec api python -m agent.cli run "¿Cuánto cuesta un programa de formación de 8 semanas?"
 
 La carpeta es `--traces-dir`, o `AGENT_TRACES_DIR`, o `data/agent_traces` relativa al directorio actual
-(en la imagen, `/app/api`). `show` imprime el JSON tal cual; `list`, una línea por trace (sin la
-pregunta ni la respuesta); `run` ejecuta el grafo real (Qdrant y gateway), guarda el trace e imprime
-`run_id` y respuesta. Salida: 0 bien, 1 trace inexistente o corrida fallida, 2 uso incorrecto.
+(en la imagen, `/app/api`). `show` imprime el JSON tal cual; `list`, una línea por trace con las
+fuentes usadas en orden (sin la pregunta ni la respuesta); `run` ejecuta el grafo real (enrutador,
+Qdrant y gateway), guarda el trace e imprime `run_id` y respuesta. `run` no tiene los lectores de la
+API: una pregunta que el enrutador mande a una tool responde con el fallback `unavailable` (las tools,
+por `POST /agent/query`). Salida: 0 bien, 1 trace inexistente o corrida fallida, 2 uso incorrecto.
 """
 
 import argparse
@@ -38,7 +40,7 @@ def main(argv: list[str] | None = None) -> int:
     run.add_argument("question")
     args = parser.parse_args(argv)
 
-    from agent.tracing import TraceStore, TraceVersionError  # noqa: PLC0415 (la ayuda de la CLI no carga langgraph)
+    from agent.tracing import TraceStore, TraceVersionError, sources_of  # noqa: PLC0415 (la ayuda de la CLI no carga langgraph)
 
     store = TraceStore(traces_dir(args.traces_dir))
     if args.command == "show":
@@ -57,8 +59,9 @@ def main(argv: list[str] | None = None) -> int:
         return 0
     if args.command == "list":
         for trace in store.latest(args.limit):
+            sources = ",".join(sources_of(trace)) or "-"
             print(f"{trace['run_id']}  {trace['created_at']}  {trace['outcome']:<16} {trace['duration_ms']:>9} ms  "
-                  f"{' → '.join(trace['path'])}")
+                  f"{sources:<20} {' → '.join(trace['path'])}")
         return 0
 
     from agent.runner import build_runner, run_id_of  # noqa: PLC0415

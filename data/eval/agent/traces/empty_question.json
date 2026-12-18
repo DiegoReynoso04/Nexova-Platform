@@ -1,8 +1,8 @@
 {
   "case_id": "empty_question",
-  "trace_version": 2,
-  "run_id": "59713c9e-bde5-45d3-8fe6-81a37deab992",
-  "created_at": "2026-12-14T18:29:27.432+00:00",
+  "trace_version": 3,
+  "run_id": "026ac66f-9d95-4cef-b5a0-54c39fa59246",
+  "created_at": "2026-12-16T18:57:39.105+00:00",
   "question": "",
   "question_length": 0,
   "generation_model": "madrid-spain/openrouter/openai/gpt-6-luna",
@@ -12,6 +12,8 @@
   "answer": null,
   "error": null,
   "duration_ms": 3.0,
+  "sources_used": [],
+  "route": null,
   "path": [
     "receive_question",
     "invalid_question"
@@ -19,7 +21,7 @@
   "nodes": [
     {
       "node": "receive_question",
-      "started_at": "2026-12-14T18:29:27.434+00:00",
+      "started_at": "2026-12-16T18:57:39.107+00:00",
       "duration_ms": 0.0,
       "route": "invalid_question",
       "result": {
@@ -30,7 +32,7 @@
     },
     {
       "node": "invalid_question",
-      "started_at": "2026-12-14T18:29:27.434+00:00",
+      "started_at": "2026-12-16T18:57:39.107+00:00",
       "duration_ms": 0.0,
       "route": "__end__",
       "result": {
@@ -44,7 +46,7 @@
   ],
   "checkpoints": [
     {
-      "checkpoint_id": "1f1f7ec4-b633-6b8c-bfff-142d2fd2326c",
+      "checkpoint_id": "1f1f9829-0877-6fdc-bfff-e173b442c7ad",
       "step": -1,
       "source": "input",
       "written_by": null,
@@ -53,7 +55,7 @@
       ]
     },
     {
-      "checkpoint_id": "1f1f7ec4-b635-62d4-8000-b6c2093f9ad4",
+      "checkpoint_id": "1f1f9829-0879-68a9-8000-600e5df27406",
       "step": 0,
       "source": "loop",
       "written_by": "__start__",
@@ -62,7 +64,7 @@
       ]
     },
     {
-      "checkpoint_id": "1f1f7ec4-b636-6bbf-8001-3b3ed2f692f1",
+      "checkpoint_id": "1f1f9829-087b-605b-8001-a2342a98c6a3",
       "step": 1,
       "source": "loop",
       "written_by": "receive_question",
@@ -71,7 +73,7 @@
       ]
     },
     {
-      "checkpoint_id": "1f1f7ec4-b638-6007-8002-002b0c213e4c",
+      "checkpoint_id": "1f1f9829-087c-629e-8002-a16ff1130dbd",
       "step": 2,
       "source": "loop",
       "written_by": "invalid_question",

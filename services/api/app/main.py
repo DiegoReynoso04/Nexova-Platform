@@ -93,9 +93,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.task_queue = build_task_queue(settings)
     # RAG (Hito 7): `knowledge_rag.query`, importado en la primera consulta (los tests la sustituyen).
     app.state.knowledge_query = rag_query
-    # Agente LangGraph (Hito 8, Parte 1): grafo compilado una vez, con su InMemorySaver y la carpeta
-    # de traces. No importa knowledge_rag: la API arranca sin la configuración del RAG.
-    app.state.agent_runner = build_agent_runner(settings)
+    # Agente LangGraph (Hito 8): grafo compilado una vez, con su InMemorySaver y la carpeta de traces.
+    # No importa knowledge_rag: la API arranca sin la configuración del RAG. Parte 2: sus tools leen,
+    # en proceso y solo con lecturas, el mismo gestor de incidencias y el mismo motor del inventario.
+    app.state.agent_runner = build_agent_runner(settings, app.state.incident_repository, app.state.inventory_engine)
 
     install_error_handlers(app)
     # Rutas existentes con datos sensibles: todas exigen un JWT válido (AUTH-01).

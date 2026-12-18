@@ -21,9 +21,10 @@ from typing import Any
 from langgraph.checkpoint.memory import InMemorySaver
 from langgraph.graph.state import CompiledStateGraph
 
-from agent import nodes
+from agent import nodes, router
 from agent.graph import build_graph, compile_graph
 from agent.state import Outcome, QuestionError
+from agent.tools import TOOL_TIMEOUT_SECONDS, IncidentReader, InventoryReader
 from agent.tracing import (
     DEFAULT_MAX_TRACES,
     TRACE_KEY,
@@ -99,9 +100,19 @@ class AgentRunner:
 
 
 def build_runner(traces_dir: Path | None, *, load_rag: nodes.RagLoader = nodes.load_knowledge_rag,
+                 route_model: router.RouteModel = router.llm_route_model,
+                 incidents: IncidentReader | None = None, inventory: InventoryReader | None = None,
+                 tool_timeout: float = TOOL_TIMEOUT_SECONDS,
                  max_traces: int = DEFAULT_MAX_TRACES,
                  settings: Callable[[], Mapping[str, Any]] = rag_settings) -> AgentRunner:
-    """El grafo del agente compilado con un `InMemorySaver` y el trace de cada nodo. No importa el RAG."""
-    graph = compile_graph(build_graph(load_rag, wrap=trace_node), checkpointer=InMemorySaver())
+    """El grafo del agente compilado con un `InMemorySaver` y el trace de cada nodo. No importa el RAG.
+
+    `incidents` e `inventory` son los lectores de las tools (la API pasa los de
+    `app/modules/agent/readers.py`); sin ellos, esas tools responden `unavailable`."""
+    graph = compile_graph(
+        build_graph(load_rag, route_model=route_model, incidents=incidents, inventory=inventory,
+                    tool_timeout=tool_timeout, wrap=trace_node),
+        checkpointer=InMemorySaver(),
+    )
     store = TraceStore(traces_dir, max_traces) if traces_dir is not None else None
     return AgentRunner(graph, store, settings)

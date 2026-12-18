@@ -1,8 +1,8 @@
 {
   "case_id": "out_of_domain_weather",
-  "trace_version": 2,
-  "run_id": "b38b90b9-482f-4530-bd36-c11d116ba13b",
-  "created_at": "2026-12-14T18:29:25.100+00:00",
+  "trace_version": 3,
+  "run_id": "c3fd8046-5b7e-4602-8a3c-31136893f505",
+  "created_at": "2026-12-16T18:57:33.406+00:00",
   "question": "¿Qué tiempo hará mañana en Valencia?",
   "question_length": 36,
   "generation_model": "madrid-spain/openrouter/openai/gpt-6-luna",
@@ -11,27 +11,66 @@
   "outcome": "no_information",
   "answer": "La base de conocimiento no tiene información suficiente para responder a esta pregunta.\n\nFuentes: ninguna",
   "error": null,
-  "duration_ms": 327.9,
+  "duration_ms": 3691.0,
+  "sources_used": [
+    "knowledge"
+  ],
+  "route": {
+    "sources": [
+      "knowledge"
+    ],
+    "incident_query": null,
+    "inventory_query": null,
+    "knowledge_question": null,
+    "unsupported_filters": [],
+    "router_fallback": false,
+    "fallback_reason": null,
+    "fallback_rule": null,
+    "discarded": []
+  },
   "path": [
     "receive_question",
+    "route_question",
     "retrieve",
     "no_information"
   ],
   "nodes": [
     {
       "node": "receive_question",
-      "started_at": "2026-12-14T18:29:25.101+00:00",
+      "started_at": "2026-12-16T18:57:33.407+00:00",
       "duration_ms": 0.0,
-      "route": "retrieve",
+      "route": "route_question",
       "result": {
         "question_length": 36
       },
       "error": null
     },
     {
+      "node": "route_question",
+      "started_at": "2026-12-16T18:57:33.407+00:00",
+      "duration_ms": 3159.4,
+      "route": "retrieve",
+      "result": {
+        "route": {
+          "sources": [
+            "knowledge"
+          ],
+          "incident_query": null,
+          "inventory_query": null,
+          "knowledge_question": null,
+          "unsupported_filters": [],
+          "router_fallback": false,
+          "fallback_reason": null,
+          "fallback_rule": null,
+          "discarded": []
+        }
+      },
+      "error": null
+    },
+    {
       "node": "retrieve",
-      "started_at": "2026-12-14T18:29:25.101+00:00",
-      "duration_ms": 323.8,
+      "started_at": "2026-12-16T18:57:36.568+00:00",
+      "duration_ms": 526.8,
       "route": "no_information",
       "result": {
         "chunks": 0,
@@ -41,7 +80,7 @@
     },
     {
       "node": "no_information",
-      "started_at": "2026-12-14T18:29:25.426+00:00",
+      "started_at": "2026-12-16T18:57:37.095+00:00",
       "duration_ms": 0.0,
       "route": "__end__",
       "result": {
@@ -54,7 +93,7 @@
   ],
   "checkpoints": [
     {
-      "checkpoint_id": "1f1f7ec4-9ff3-6ecb-bfff-65028c16a22c",
+      "checkpoint_id": "1f1f9828-d21d-6611-bfff-7fb01bf3943b",
       "step": -1,
       "source": "input",
       "written_by": null,
@@ -63,7 +102,7 @@
       ]
     },
     {
-      "checkpoint_id": "1f1f7ec4-9ff5-67e8-8000-a7d5fb7b5f69",
+      "checkpoint_id": "1f1f9828-d21e-6e5e-8000-d557355f21ce",
       "step": 0,
       "source": "loop",
       "written_by": "__start__",
@@ -72,17 +111,26 @@
       ]
     },
     {
-      "checkpoint_id": "1f1f7ec4-9ff6-6d6b-8001-4285ce86fc7f",
+      "checkpoint_id": "1f1f9828-d220-6431-8001-bcf94a3666a0",
       "step": 1,
       "source": "loop",
       "written_by": "receive_question",
+      "next": [
+        "route_question"
+      ]
+    },
+    {
+      "checkpoint_id": "1f1f9828-f042-6f49-8002-cee7066cd258",
+      "step": 2,
+      "source": "loop",
+      "written_by": "route_question",
       "next": [
         "retrieve"
       ]
     },
     {
-      "checkpoint_id": "1f1f7ec4-a30e-6a8c-8002-7f29be057a5c",
-      "step": 2,
+      "checkpoint_id": "1f1f9828-f54b-62d9-8003-38c06dbb7aed",
+      "step": 3,
       "source": "loop",
       "written_by": "retrieve",
       "next": [
@@ -90,8 +138,8 @@
       ]
     },
     {
-      "checkpoint_id": "1f1f7ec4-a310-6e5b-8003-a734a3f12f3b",
-      "step": 3,
+      "checkpoint_id": "1f1f9828-f54d-612b-8004-e7a50b916fa8",
+      "step": 4,
       "source": "loop",
       "written_by": "no_information",
       "next": []
