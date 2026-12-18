@@ -29,6 +29,9 @@ data/eval/business_performance/
 data/raw/telemetry_*.csv
 data/raw/telemetry_*.csv.part
 
+# RFPs subidas por Ventas (Hito 9) y su Markdown: documentos de clientes, nunca en git
+data/raw/rfp/
+
 # Bases TinyDB locales de services/api: proveedores (suppliers.json) y
 # usuarios/perfiles con hashes de contraseña (auth.json)
 services/api/data/
