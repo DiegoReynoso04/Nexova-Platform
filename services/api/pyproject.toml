@@ -29,6 +29,11 @@ dependencies = [
     # AUTH-01 (autorizadas por el ticket): hash bcrypt con libpass (fork
     # mantenido de passlib; se importa como `passlib`) y firma JWT con python-jose.
     "libpass[bcrypt]>=1.9.3,<1.10",
+    # Hito 9, recepción de RFPs (autorizadas por el usuario): PDF → Markdown y métricas de
+    # legibilidad del pipeline data/pipelines/rfp_intake. Solo se importan en el worker. Los
+    # datos de NLTK que usa la segunda (punkt_tab) van en la imagen (services/Dockerfile).
+    "markitdown[pdf]>=0.1.10,<0.2",
+    "py-readability-metrics>=1.4.5,<1.5",
     # Hito 7, RAG (autorizada por el usuario): SDK del proveedor de 4Geeks, compatible con
     # la API de OpenAI, para embeddings y generación (data/pipelines/knowledge_*.py).
     "openai>=3.66,<3.67",
@@ -83,7 +88,7 @@ flower = [
 ]
 
 [tool.setuptools]
-packages = ["app", "app.auth", "app.core", "app.modules", "app.modules.agent", "app.modules.incident_manager", "app.modules.incidents", "app.modules.inventory", "app.modules.knowledge", "app.modules.tasks", "app.routes"]
+packages = ["app", "app.auth", "app.core", "app.modules", "app.modules.agent", "app.modules.incident_manager", "app.modules.incidents", "app.modules.inventory", "app.modules.knowledge", "app.modules.rfp", "app.modules.tasks", "app.routes"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

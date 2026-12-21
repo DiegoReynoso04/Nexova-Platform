@@ -13,6 +13,7 @@ Asynchronous task queue for Nexova (ticket DEV-55): Celery, with Redis as both b
 | `metadata.py` | `nexova:task:<id>` (owner, task, time) and `nexova:dedupe:…` in Redis. Metadata keep a 7-day safety TTL while queued or running; when the task ends, the worker lowers it to the result's 3600 s (A10) |
 | `names.py` | Task names shared by the API and the worker |
 | `reports.py` | `build_telemetry_report(engine, start, end)`: the 5 metrics of `services/telemetry/analysis.py` for `[start, end)`, in a transaction with `SET LOCAL statement_timeout` (`TASK_QUEUE_STATEMENT_TIMEOUT_MS`, default 110 000) |
+| `rfp.py` | The RFP intake task (Milestone 9): runs the graph in `data/pipelines/rfp_intake` for one ticket, with its own limits (240/300 s), and recovers dead runs when the worker starts |
 | `memory.py` | In-memory doubles for tests (`MemoryStore`, `EagerBackend`); not used in production |
 | `base.py` | `ReliableTask`: logs `started`; on a transient error (`errors.RETRYABLE_EXCEPTIONS`: SQLAlchemy `OperationalError`, `InterfaceError`, `TimeoutError`) retries with `retries.backoff_countdown`; otherwise, or after `max_retries=3` (4 executions), logs `dead_letter`, records the row and raises `TaskFailedError` (redacted). `DeadLetterRequest` records hard time limits from the worker's main process |
 | `retries.py` | `base · 2^n + uniform(0, base)`, base 2 s: 2–4, 4–6 and 8–10 s. Never below `base · 2^n` (Celery's own full jitter can return 0 s) |
@@ -33,7 +34,7 @@ docker compose up -d                       # redis, worker and flower start with
 docker compose logs -f worker              # "Connected to redis://:**@redis:6379/0" and "ready"
 docker compose exec worker celery -A task_queue.celery_app call task_queue.ping   # prints a task id
 docker compose restart worker              # after changing this package (no auto-reload)
-docker compose stop worker                 # warm shutdown: waits for running tasks (up to 160 s)
+docker compose stop worker                 # warm shutdown: waits for running tasks (up to 310 s)
 ```
 
 Flower: `http://localhost:5555`, with the user and password of `FLOWER_BASIC_AUTH` (root `.env`). Redis and Flower listen only on `127.0.0.1`.

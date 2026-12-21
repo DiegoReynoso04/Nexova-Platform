@@ -39,6 +39,7 @@ PRINT_ALLOWED = {
     "modules/inventory/seed.py",
     "modules/inventory/migrate.py",
     "modules/telemetry/migrate.py",
+    "modules/rfp/migrate.py",
 }
 # "@" es la regla de email del núcleo de incidentes y no debe reimplementarse
 # en la API. Única excepción: la validación del email de login de AUTH-01, que

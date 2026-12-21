@@ -486,13 +486,24 @@ Decisiones del usuario en `docs/telemetry/capture-analysis.md` y en el plan, §1
 - **Dependencia (autorizada por el usuario):** `langgraph>=1.3,<1.4` en `services/api` (`uv add --no-sync`): `langgraph` 1.3.2, `langgraph-checkpoint` 4.3.2, `langchain-core` 1.9.4 y `langsmith` 0.16.12 como transitivas. `langchain-core` exige `certifi>=2026.10.19`, así que `certifi` sube de 2026.7.22 a 2026.11.20. `httpx` sigue en 0.28.1. Venv del host actualizado con `uv pip install --python .venv --require-hashes -r requirements.txt`. La imagen crece ≈ 41 MB (601 MB).
 - **langgraph 1.3.2, comprobado:** compilar valida aristas a nodos inexistentes y la falta de entrada, pero **no** un nodo sin conexión ni un estado mal tipado (`int`, `dict` o un TypedDict incompleto compilan; se validan en `agent.graph.compile_graph`); el `config` de la corrida llega a un nodo que declara el parámetro `config`; los metadatos de los checkpoints no copian el `configurable`; `InMemorySaver.delete_thread` existe; la metadata de un checkpoint solo trae `source`, `step` y `parents` (sin `writes`: el nodo que lo escribió es el `next` del checkpoint anterior). El trace del agente guarda `checkpoints` desde la versión 2 (leídos con `get_state_history` antes de borrar el hilo); la vigente es la 3 (Parte 2) y las anteriores se siguen leyendo. Importar `langgraph.graph` tarda ≈ 2 s en caliente (28,7 s la primera vez en Windows, compilando bytecode).
 
-**Parte 2 — herramientas fuera del RAG (rama `feature/langgraph-external-tools`; decisiones en [`docs/agent/tools-analysis.es.md`](../docs/agent/tools-analysis.es.md), diseño en `agent-design.es.md` §10, contrato en SPECS Parte L §67):**
+**Parte 2 — herramientas fuera del RAG (rama `feature/langgraph-external-tools`; integrada en `main` con la PR #45, merge `ebbe027`; decisiones en [`docs/agent/tools-analysis.es.md`](../docs/agent/tools-analysis.es.md), diseño en `agent-design.es.md` §10, contrato en SPECS Parte L §67):**
 
 - **Transporte en proceso, sin token:** `create_app` pasa a las tools lectores (`app/modules/agent/readers.py`) sobre `app.state.incident_repository` y `app.state.inventory_engine`. `services/agent` sigue sin importar `app`: solo conoce los Protocols `IncidentReader`/`InventoryReader`. `/agent/query` exige el mismo Bearer, de cualquier rol, que `GET /api/incidents` y `GET /inventory/products`.
 - **Solo lectura:** `ReadOnlyToolsTests` prohíbe métodos de escritura en el código de las tools; la sesión del inventario es `READ ONLY` con `statement_timeout` de 3000 ms y siempre hace `rollback`. `readers.py:read_only_session` es el único sitio, además de los ya listados en `test_inventory_database.py`, que abre una sesión.
 - **Límites explícitos:** 3 s por tool (hilo daemon, no `ThreadPoolExecutor`, cuyos hilos se esperan al salir) y 5 s para el enrutador.
 - **El LLM solo enruta:** propone un JSON que se valida de forma determinista (ids literales en la pregunta, vocabulario de `nexova_shared`); las respuestas de las tools son plantillas. Un criterio que el gestor no tiene nunca recibe el total (`unsupported_filter`). Fallo del enrutador → `incidents` si la pregunta lleva una referencia y, si no, ruta de conocimiento. El prompt del enrutador se mantiene corto (832 tokens): con 1 259, la latencia se dobló y agotaba los 5 s; fallo de una tool → 200 con un texto fijo; el 503 queda para el RAG.
 - **Dependencias:** ninguna nueva.
+
+### Recepción y enrutamiento de RFPs (Hito 9, Parte 1; rama `feature/rfp-intake`)
+
+**Fuentes:** el master prompt del usuario del 2026-12-18 y el BRIEFING del Hito 9 (`contexts/`, ignorado por git). Análisis en [`docs/rfp/analysis.es.md`](../docs/rfp/analysis.es.md), diseño en [`docs/rfp/design.es.md`](../docs/rfp/design.es.md), contrato en SPECS Parte M. No se duplican aquí.
+
+- **Reparto:** la API guarda, encola y lee (`app/modules/rfp/`); el worker de DEV-55 ejecuta el grafo `data/pipelines/rfp_intake/` con la tarea `task_queue.rfp_intake` (límites propios de 240/300 s; `stop_grace_period` del worker, 310 s). Ni segundo API ni segunda cola. `services/agent` y el RAG no cambian; del RAG se usa solo el cliente del modelo.
+- **Datos:** PostgreSQL, cuatro tablas `rfp_*` creadas con `python -m app.modules.rfp.migrate` (ya aplicadas en la demo, autorizado por el encargo). PDF y Markdown en `data/raw/rfp/`, ignorada por git.
+- **Dependencias (autorizadas):** `markitdown[pdf]` y `py-readability-metrics` en `services/api`. `punkt_tab` de NLTK va en la imagen, fijado por commit y SHA-256; en el venv del host se instala a mano (`docs/rfp/review.es.md` §4).
+- **El worker recibe las cuatro variables del modelo** (lista blanca en Compose) y monta `data/raw/rfp` con escritura.
+- **El modelo propone y el código comprueba:** cifras y datos literales contra los fragmentos citados, moneda por sede, responsables del vocabulario compartido y departamentos cerrados a los tres del BRIEFING.
+- **`RetryableTaskError(retry_after=…)`** en `task_queue`: cualquier tarea puede pedir una espera mayor que la de la cola (el 429 del gateway pide 60 s).
 
 ### Docker (#infra-40)
 

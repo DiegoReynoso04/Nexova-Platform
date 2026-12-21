@@ -16,6 +16,7 @@ Capstone project of the **AI Engineering bootcamp at 4Geeks Academy**: a monorep
 | Talent pipeline tracker | `uis/talent-pipeline-tracker` | Next.js, TypeScript, Tailwind CSS | Recruiting pipeline tracker for the selection consultants |
 | API | `services/api` | FastAPI, Pydantic, SQLModel, PostgreSQL (Supabase), TinyDB | Incident analysis, supplier directory, JWT authentication, password reset by email, inventory and reporting |
 | Task queue | `services/task_queue` | Celery, Redis, Flower | Moves heavy operations out of the API (`202 Accepted` + polling), with retries and a dead-letter table |
+| RFP intake | `data/pipelines/rfp_intake`, `services/api` → `/rfp` | LangGraph, MarkItDown, PostgreSQL | Classifies incoming RFP PDFs, routes them to the right departments with parallel agents and tells Sales what to ask of whom |
 | Data pipelines | `data/pipelines`, `data/process` | Prefect, pandas | Weekly business-performance pipeline (KPIs) |
 | Nightly jobs | `services/job_runner`, `scripts/nightly_export.py` | Python, PostgreSQL | Job state control and nightly telemetry export |
 | Telemetry | `docs/telemetry`, `services/telemetry` | JSON event schemas, pandas | Telemetry plan, validated event schemas and technical report |

@@ -21,6 +21,9 @@ eval
 pipelines/knowledge_*.py
 process/knowledge_*.py
 
+# Recepción de RFPs (Hito 9): corre en el worker, con la imagen de services/api.
+pipelines/rfp_intake
+
 # Artefactos de tests y cobertura.
 **/.coverage
 **/.coverage.*

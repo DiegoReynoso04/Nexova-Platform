@@ -77,6 +77,15 @@ La suite `unittest` de `data/pipelines` se ejecuta con el Python del entorno (en
 
 Tras un merge que cambie `data/pipelines` o `data/process`, hay que **reconstruir la imagen** `nexova-pipeline` (el worker monta el código del host, pero la imagen lleva una copia que usan los `docker run` de arriba y el arranque sin montajes): `docker compose --profile pipelines build`, que solo construye la imagen y **no arranca nada**. **Arrancar el perfil `pipelines` contra la demo es una decisión aparte** (con `up` arrancaría Prefect y el worker con el cron activo): ese perfil sigue apagado a propósito, y solo se arranca con la confirmación del usuario.
 
+## Recepción de RFPs (Hito 9): `rfp_intake/`
+
+El grafo LangGraph que analiza una solicitud de propuesta: PDF → Markdown, clasificador, metadatos, legibilidad, orquestador, un agente por departamento en paralelo y sintetizador. Guarda el resultado en PostgreSQL con el handoff de la Parte 2. Diseño en [`docs/rfp/design.es.md`](../../docs/rfp/design.es.md).
+
+- **Quién lo ejecuta:** el worker de la cola (`task_queue.rfp_intake`), nunca la API. No es un flow de Prefect ni comparte nada con el grafo de `services/agent`. Del RAG usa solo el cliente del modelo (`knowledge_index.llm_client`).
+- **Configuración:** `DATABASE_URL`, `LLM_BASE_URL`, `LLM_API_KEY`, `EMBEDDING_MODEL` y `GENERATION_MODEL`. Tras cambiar el código, `docker compose restart worker`.
+- **Mantenimiento:** `scripts/rfp_tickets.py` (listar, ver el trace, reprocesar y recuperar).
+- **Tests:** `services\api\.venv\Scripts\python -m pytest tests/pipelines/test_rfp_agents.py tests/pipelines/test_rfp_graph.py tests/pipelines/test_rfp_runner.py -W error` (Windows; `services/api/.venv/bin/python …` en Linux/macOS): sin red, modelo ni base externa.
+
 ## Base de conocimiento de ventas (Hito 7, RAG): `knowledge_index.py`
 
 Indexa los cuatro documentos de [`docs/company-knowledge-base/`](../../docs/company-knowledge-base/) en la colección `nexova_knowledge` de Qdrant. No es un flow de Prefect ni corre en la imagen `nexova-pipeline` (está excluido en `data/.dockerignore`): necesita `openai` y `qdrant-client`, que solo tiene el venv de `services/api`. Diseño y decisiones en [`docs/rag/analysis.md`](../../docs/rag/analysis.md) (§4 B, C y F).

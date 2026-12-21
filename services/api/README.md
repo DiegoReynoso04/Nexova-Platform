@@ -58,6 +58,9 @@ Columna *Auth*: 🔓 pública · 🔒 JWT válido · 👤 propio usuario o admin
 | `POST` | `/telemetry/events` | 🔓 | Colector de telemetría: valida cada evento por separado, guarda los válidos en `telemetry_events` con un solo insert y responde `200 {"received", "stored", "rejected"}` (`SPECS.md` Parte H) |
 | `GET` | `/telemetry/report` | 🔒 | Métricas técnicas de la telemetría (Pandas), con `start_date` y `end_date` opcionales; 7 días por defecto. **Asíncrono desde DEV-55:** encola la tarea y responde `202 {"task_id"}` con `Location`; el reporte llega por `/tasks/{task_id}` (`SPECS.md` §48 y Parte J) |
 | `GET` | `/tasks/{task_id}` | 🔒 | Estado (`pending`, `started`, `success`, `failure`) y resultado de una tarea de la cola; solo el propietario o un admin, 404 si no (`SPECS.md` Parte J) |
+| `POST` | `/rfp/tickets` | 🔒 | Recepción de RFPs: guarda el PDF (`multipart/form-data`, campo `file`), crea el ticket y encola su análisis; **202** `{"ticket_id", "status"}` (`SPECS.md` Parte M) |
+| `GET` | `/rfp/tickets` | 🔒 | Tickets, del más reciente al más antiguo, con su estado (`?limit=`, 50 por defecto) |
+| `GET` | `/rfp/tickets/{ticket_id}` | 🔒 | El análisis de una RFP: metadatos, aspectos clave y responsable por departamento, preguntas abiertas y resumen |
 
 Sin token válido → **401**; token válido sobre un recurso ajeno o una acción de admin → **403** (`SPECS.md` §21). Ninguna respuesta incluye `password` ni `hashed_password`.
 
@@ -138,6 +141,7 @@ Variables de entorno (la API **no** carga archivos `.env` por sí sola, no usa `
 | `PASSWORD_RESET_TOKEN_EXPIRE_MINUTES` | `30` | Vigencia del enlace, entre 15 y 60 minutos |
 | `REDIS_URL` | — (opcional) | Redis de la cola de tareas (DEV-55, [`services/task_queue`](../task_queue/README.es.md)): la API encola en él y lee el estado de las tareas. Con Docker, `redis://:${REDIS_PASSWORD}@redis:6379/0` (en el `.env` de la raíz). Lleva la contraseña: nunca en el código ni en git. Sin ella, `GET /telemetry/report` y `GET /tasks/{id}` responden 503 `task_queue_unavailable` |
 | `REQUEST_TIMING_LOG` | `true` | Middleware de timing: una línea por petición en el log (`api.timing`) con método, path, status y ms, sin query string ni `GET /health`. `false` lo apaga. Ver `SPECS.md` §44 |
+| `RFP_UPLOAD_DIR` | `data/raw/rfp` de la raíz | Carpeta de los PDF de RFPs y su Markdown (ignorada por git). Con Docker, la misma carpeta montada en `api` y en `worker` |
 | `MAX_UPLOAD_BYTES` | `1048576` (1 MiB) | Límite técnico del **body HTTP completo** (CSV + cabeceras y delimitadores multipart), **no del CSV**: el CSV máximo es algo menor. Decisión de la API, no requisito del cliente. Detalle en `SPECS.md` §3.1 |
 
 Con Docker no hace falta definir las rutas TinyDB: por defecto apuntan a `/app/api/data/`, que es `services/api/data/` del host montada. Tras cambiar el `.env`: `docker compose up -d api`.
@@ -408,6 +412,7 @@ La suite del núcleo (Fase 1) no necesita el venv: `python -m unittest discover 
 | `test_inventory_orders.py` | Órdenes: casos del evaluador (salida > stock → 400 literal sin escribir; `allocation` sin `assigned_to` → 422 en ese campo; stock neto), oficina, 404, `user_uuid` del token, límites de cantidad, salida igual al stock, `/orders` (forma, orden y desempate, mismo número de consultas), `FOR UPDATE`, 401 |
 | `test_inventory_seed.py` | `seed-inventory`: 6/4/3 y luego 0, activos existentes con órdenes, datos que rompen el stock (nada escrito), códigos de salida 1 y 2 (también en subproceso), y `GET /inventory/products` exacto tras el seed |
 | `test_storage.py` | 503 `storage_unavailable` en los tres almacenes: JSON inválido, no UTF-8, otra forma, ruta que no se puede abrir y fallo de escritura. Incluye el login con `auth.json` corrupto. Comprueba que ni el cuerpo ni el log llevan la ruta ni el contenido y que el error no arrastra la excepción original. Regresión del ámbito: el 422 de proveedores, el 400 del gestor (también la transición lanzada dentro de la operación), el 409 y un `ValidationError` de Pydantic dentro de la operación (500, no 503) |
+| `test_rfp_tables.py`, `test_rfp_api.py`, `test_rfp_architecture.py` | Recepción de RFPs: tablas, `CHECK` y migración (solo añade); subida, errores, limpieza si falla la cola o la base, listado y detalle; la API no importa el grafo ni lo ejecuta, y hay una sola aplicación HTTP |
 
 Los tests reutilizan el fixture sintético del núcleo (`example.invalid`). Como las rutas de incidentes y proveedores exigen JWT, `tests/support.py` crea para cada cliente una base de usuarios temporal y un token válido (la clave JWT de test se genera al importar; no hay ninguna fija). Los tests de AUTH-01 hashean con bcrypt real, por eso la suite tarda alrededor de un minuto. El núcleo tiene su propia suite (ver su README).
 
@@ -452,6 +457,13 @@ app/
 │   ├── service.py           # stock calculado, órdenes con FOR UPDATE, listado sin N+1
 │   ├── router.py            # APIRouter(prefix="/inventory"): 6 endpoints
 │   └── seed.py              # seed-inventory (en Docker: `python -m app.modules.inventory.seed`)
+├── modules/rfp/             # Recepción de RFPs, Hito 9 (SPECS Parte M): guarda, encola y lee; el grafo está en data/pipelines/rfp_intake
+│   ├── router.py            # 3 endpoints /rfp/tickets
+│   ├── service.py, files.py # alta del ticket, listado y detalle; validación y guardado del PDF
+│   ├── models.py            # 4 tablas rfp_* (SQLModel); las usa también el worker
+│   ├── handoff.py           # contrato versionado con la Parte 2
+│   ├── schemas.py           # respuestas
+│   └── migrate.py           # python -m app.modules.rfp.migrate [--dry-run] [--allow-demo]
 └── modules/incidents/
     ├── router.py            # 2 endpoints: request → servicio → respuesta
     ├── schemas.py           # contrato JSON (traducción de AnalysisResult, sin cálculo)

@@ -16,6 +16,19 @@ from enum import StrEnum
 from sqlalchemy.exc import InterfaceError, OperationalError, SQLAlchemyError
 from sqlalchemy.exc import TimeoutError as PoolTimeoutError
 
+class RetryableTaskError(Exception):
+    """Un fallo que la propia tarea sabe transitorio y que no es de la base (p. ej. un 429 del modelo).
+
+    `message` tiene que ser seguro: llega al log, a la DLQ y a Flower. `retry_after` son los
+    segundos que pide el proveedor: la cuenta atrás nunca es menor.
+    """
+
+    def __init__(self, error_class: str, message: str, *, retry_after: float | None = None) -> None:
+        super().__init__(message)
+        self.error_class = error_class
+        self.retry_after = retry_after
+
+
 RETRYABLE_EXCEPTIONS: tuple[type[BaseException], ...] = (OperationalError, InterfaceError, PoolTimeoutError)
 
 
@@ -38,7 +51,7 @@ def root_error(error: BaseException) -> BaseException:
 
 
 def is_retryable(error: BaseException) -> bool:
-    return isinstance(root_error(error), RETRYABLE_EXCEPTIONS)
+    return isinstance(error, RetryableTaskError) or isinstance(root_error(error), RETRYABLE_EXCEPTIONS)
 
 
 class DeadLetterReason(StrEnum):

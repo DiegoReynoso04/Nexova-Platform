@@ -24,6 +24,9 @@ DEFAULT_INCIDENTS_DB_PATH = SERVICE_ROOT / "data" / "incidents.json"
 # Agente LangGraph (Hito 8): un JSON por corrida de `POST /agent/query` (services/agent/tracing.py).
 # En services/api/data/ (ignorada por git; en Docker, montada en /app/api/data). Tope de 500 archivos.
 DEFAULT_AGENT_TRACES_DIR = SERVICE_ROOT / "data" / "agent_traces"
+# Recepción de RFPs (Hito 9): los PDF subidos, en data/raw/rfp de la raíz (ignorada por git; en
+# Docker, montada en /data/raw/rfp). El worker lee la misma carpeta.
+DEFAULT_RFP_UPLOAD_DIR = SERVICE_ROOT.parents[1] / "data" / "raw" / "rfp"
 # HS256 necesita una clave de al menos 256 bits; se exige en caracteres.
 MIN_JWT_SECRET_LENGTH = 32
 # Tope TÉCNICO de ACCESS_TOKEN_EXPIRE_MINUTES (1 año), no una política de sesión:
@@ -113,6 +116,8 @@ class Settings:
     redis_url: str = field(default="", repr=False)
     # Agente LangGraph (Hito 8, Parte 1): carpeta de traces (AGENT_TRACES_DIR, opcional).
     agent_traces_dir: Path = DEFAULT_AGENT_TRACES_DIR
+    # Recepción de RFPs (Hito 9): carpeta de los PDF subidos (RFP_UPLOAD_DIR, opcional).
+    rfp_upload_dir: Path = DEFAULT_RFP_UPLOAD_DIR
 
     def __post_init__(self) -> None:
         if "*" in self.cors_allowed_origins:
@@ -195,6 +200,7 @@ class Settings:
         auth_db_path = environ.get("AUTH_DB_PATH", "").strip()
         incidents_db_path = environ.get("INCIDENTS_DB_PATH", "").strip()
         agent_traces_dir = environ.get("AGENT_TRACES_DIR", "").strip()
+        rfp_upload_dir = environ.get("RFP_UPLOAD_DIR", "").strip()
         expire_minutes = environ.get("ACCESS_TOKEN_EXPIRE_MINUTES", "").strip()
         reset_minutes = environ.get("PASSWORD_RESET_TOKEN_EXPIRE_MINUTES", "").strip()
         database_url = environ.get("DATABASE_URL", "").strip()
@@ -258,4 +264,5 @@ class Settings:
             pipeline_prefect_api_url=environ.get("PIPELINE_PREFECT_API_URL", "").strip(),
             redis_url=environ.get("REDIS_URL", "").strip(),
             agent_traces_dir=Path(agent_traces_dir) if agent_traces_dir else DEFAULT_AGENT_TRACES_DIR,
+            rfp_upload_dir=Path(rfp_upload_dir) if rfp_upload_dir else DEFAULT_RFP_UPLOAD_DIR,
         )

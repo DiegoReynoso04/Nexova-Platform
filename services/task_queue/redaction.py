@@ -26,7 +26,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from .config import ERROR_MESSAGE_MAX_CHARS
 from .errors import root_error
 
-QUEUE_SECRET_VARIABLES = ("REDIS_URL", "REDIS_PASSWORD", "FLOWER_BASIC_AUTH")
+QUEUE_SECRET_VARIABLES = ("REDIS_URL", "REDIS_PASSWORD", "FLOWER_BASIC_AUTH", "LLM_API_KEY", "LLM_BASE_URL")
 REDACTED_LOGGERS = ("celery.app.trace", "celery.worker.request", "task_queue")
 _MIN_SECRET_LENGTH = 4
 

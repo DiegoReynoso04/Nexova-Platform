@@ -87,6 +87,21 @@ import {
 } from '@/types/inventory';
 
 import type { KnowledgeAnswer } from '@/types/knowledge';
+import {
+  CLIENT_HQS,
+  DEPARTMENT_IDS,
+  FAILURE_CAUSES,
+  PIPELINE_STATES,
+  RFP_CURRENCIES,
+  TICKET_STATUSES,
+  type RfpAnalysisSummary,
+  type RfpDepartmentSection,
+  type RfpDocument,
+  type RfpMetadata,
+  type RfpRun,
+  type RfpTicketDetail,
+  type RfpTicketSummary,
+} from '@/types/rfp';
 
 const COST_VARIANCE_DIRECTIONS = ['increase', 'decrease'] as const;
 import {
@@ -876,4 +891,163 @@ export function normalizeKnowledgeAnswer(input: unknown): KnowledgeAnswer {
   const answer = readString(value, 'answer', 'response');
   if (answer.trim() === '') throw new UnexpectedResponseError('response.answer', 'non-empty string', 'empty string');
   return { answer };
+}
+
+// ---------------------------------------------------------------------------
+// Recepción de RFPs (services/api/SPECS.md Parte M)
+// ---------------------------------------------------------------------------
+
+function readNullableOneOf<T extends string>(source: JsonObject, key: string, path: string, values: readonly T[]): T | null {
+  return source[key] === null ? null : readOneOf(source, key, path, values);
+}
+
+function readNullableObject<T>(source: JsonObject, key: string, path: string, parse: (value: JsonObject, valuePath: string) => T): T | null {
+  return source[key] === null ? null : parse(readObject(source, key, path), `${path}.${key}`);
+}
+
+function readStrings(source: JsonObject, key: string, path: string): string[] {
+  const value = source[key];
+  const arrayPath = `${path}.${key}`;
+  if (!Array.isArray(value)) throw new UnexpectedResponseError(arrayPath, 'array', describeType(value));
+  return value.map((item, index) => {
+    if (typeof item !== 'string') throw new UnexpectedResponseError(`${arrayPath}[${index}]`, 'string', describeType(item));
+    return item;
+  });
+}
+
+function readListOf<T extends string>(source: JsonObject, key: string, path: string, values: readonly T[]): T[] {
+  return readStrings(source, key, path).map((item, index) => {
+    if (!isOneOf(values, item)) throw new UnexpectedResponseError(`${path}.${key}[${index}]`, 'known value', 'another value');
+    return item;
+  });
+}
+
+function parseRfpSummary(value: JsonObject, path: string): RfpTicketSummary {
+  const pipeline = readObject(value, 'pipeline', path);
+  const pipelinePath = `${path}.pipeline`;
+  return {
+    ticket_id: readString(value, 'ticket_id', path),
+    original_filename: readString(value, 'original_filename', path),
+    status: readOneOf(value, 'status', path, TICKET_STATUSES),
+    pipeline: {
+      state: readNullableOneOf(pipeline, 'state', pipelinePath, PIPELINE_STATES),
+      attempts: readInteger(pipeline, 'attempts', pipelinePath),
+      error_cause: readNullableOneOf(pipeline, 'error_cause', pipelinePath, FAILURE_CAUSES),
+      error_at: readNullableString(pipeline, 'error_at', pipelinePath),
+    },
+    client_name: readNullableString(value, 'client_name', path),
+    departments: readListOf(value, 'departments', path, DEPARTMENT_IDS),
+    created_at: readString(value, 'created_at', path),
+    updated_at: readString(value, 'updated_at', path),
+  };
+}
+
+function parseRfpDocument(value: JsonObject, path: string): RfpDocument {
+  return {
+    markdown_chars: readInteger(value, 'markdown_chars', path),
+    markdown_words: readInteger(value, 'markdown_words', path),
+    markdown_tokens_estimated: readInteger(value, 'markdown_tokens_estimated', path),
+    readability: readNullableObject(value, 'readability', path, (metrics, metricsPath) => ({
+      flesch_kincaid_grade: readFiniteNumber(metrics, 'flesch_kincaid_grade', metricsPath),
+      gunning_fog: readFiniteNumber(metrics, 'gunning_fog', metricsPath),
+      flesch_reading_ease: readFiniteNumber(metrics, 'flesch_reading_ease', metricsPath),
+    })),
+    readability_note: readNullableString(value, 'readability_note', path),
+  };
+}
+
+function parseRfpMetadata(value: JsonObject, path: string): RfpMetadata {
+  return {
+    client_name: readNullableString(value, 'client_name', path),
+    client_hq: readNullableOneOf(value, 'client_hq', path, CLIENT_HQS),
+    currency: readNullableOneOf(value, 'currency', path, RFP_CURRENCIES),
+    services_requested: readStrings(value, 'services_requested', path),
+    scope: readStrings(value, 'scope', path),
+    deadline: readNullableString(value, 'deadline', path),
+    budget_range: readNullableString(value, 'budget_range', path),
+  };
+}
+
+function parseRfpSection(row: JsonObject, path: string): RfpDepartmentSection {
+  return {
+    department_id: readOneOf(row, 'department_id', path, DEPARTMENT_IDS),
+    name: readString(row, 'name', path),
+    owner: readString(row, 'owner', path),
+    key_aspects: readRows(row, 'key_aspects', path, (item, itemPath) => ({
+      aspect: readString(item, 'aspect', itemPath),
+      label: readString(item, 'label', itemPath),
+      value: readString(item, 'value', itemPath),
+      source_ids: readStrings(item, 'source_ids', itemPath),
+    })),
+    open_questions: readStrings(row, 'open_questions', path),
+    source_excerpts: readRows(row, 'source_excerpts', path, (item, itemPath) => ({
+      id: readString(item, 'id', itemPath),
+      preview: readString(item, 'preview', itemPath),
+    })),
+  };
+}
+
+function parseRfpAnalysis(value: JsonObject, path: string): RfpAnalysisSummary {
+  return {
+    overview: readString(value, 'overview', path),
+    workstreams: readRows(value, 'workstreams', path, (item, itemPath) => ({
+      department_id: readOneOf(item, 'department_id', itemPath, DEPARTMENT_IDS),
+      name: readString(item, 'name', itemPath),
+      owner: readString(item, 'owner', itemPath),
+      request: readString(item, 'request', itemPath),
+      asks: readStrings(item, 'asks', itemPath),
+    })),
+    open_questions: readStrings(value, 'open_questions', path),
+    conflicts: readRows(value, 'conflicts', path, (item, itemPath) => ({
+      topic: readString(item, 'topic', itemPath),
+      description: readString(item, 'description', itemPath),
+      values: readRows(item, 'values', itemPath, (side, sidePath) => ({
+        source: readString(side, 'source', sidePath),
+        value: readString(side, 'value', sidePath),
+      })),
+    })),
+    unmapped_requests: readRows(value, 'unmapped_requests', path, (item, itemPath) => ({
+      request: readString(item, 'request', itemPath),
+      reason: readString(item, 'reason', itemPath),
+    })),
+  };
+}
+
+/** De la última corrida, solo cuánto tardó y cuánto trabajo fue: los nombres de los pasos son detalle interno. */
+function parseRfpRun(value: JsonObject, path: string): RfpRun {
+  const duration = Date.parse(readString(value, 'finished_at', path)) - Date.parse(readString(value, 'started_at', path));
+  if (Number.isNaN(duration)) throw new UnexpectedResponseError(`${path}.finished_at`, 'date', 'string');
+  return {
+    attempt: readInteger(value, 'attempt', path),
+    duration_ms: Math.max(0, duration),
+    steps: readRows(value, 'nodes', path, (node, nodePath) => readString(node, 'name', nodePath)).length,
+    llm_calls: readInteger(value, 'llm_calls', path),
+  };
+}
+
+export function normalizeRfpTicketList(input: unknown): RfpTicketSummary[] {
+  return readRows({ tickets: input }, 'tickets', 'response', parseRfpSummary);
+}
+
+/** Del 202 de la subida solo interesa el id del ticket. */
+export function normalizeRfpAccepted(input: unknown): string {
+  return readString(expectObject(input, 'response'), 'ticket_id', 'response');
+}
+
+export function normalizeRfpTicket(input: unknown): RfpTicketDetail {
+  const value = expectObject(input, 'response');
+  return {
+    ...parseRfpSummary(value, 'response'),
+    rfp_id: readNullableString(value, 'rfp_id', 'response'),
+    classification: readNullableObject(value, 'classification', 'response', (item, path) => ({
+      is_rfp: readBoolean(item, 'is_rfp', path),
+      confidence: readFiniteNumber(item, 'confidence', path),
+      reason: readString(item, 'reason', path),
+    })),
+    document: readNullableObject(value, 'document', 'response', parseRfpDocument),
+    metadata: readNullableObject(value, 'metadata', 'response', parseRfpMetadata),
+    department_sections: readRows(value, 'department_sections', 'response', parseRfpSection),
+    summary: readNullableObject(value, 'summary', 'response', parseRfpAnalysis),
+    last_run: readNullableObject(value, 'last_run', 'response', parseRfpRun),
+  };
 }
