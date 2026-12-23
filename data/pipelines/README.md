@@ -72,3 +72,11 @@ Recall@3 with and without the threshold, calibration of `RAG_MIN_SCORE` with in-
 Full instructions (in Spanish) in [README.es.md](./README.es.md).
 
 > _Spanish version: [README.es.md](./README.es.md)._
+
+## RFP responses (Milestone 9, Part 2): `rfp_response/`
+
+The graph that writes each department's section from the `rfp_intake` handoff, evaluates it with three evaluators in parallel and corrects it up to three times. Design in [`docs/rfp/response-design.md`](../../docs/rfp/response-design.md); review in [`docs/rfp/response-review.md`](../../docs/rfp/response-review.md).
+
+- **Who runs it:** the worker (`task_queue.rfp_response`), by itself, when the analysis ends. From the RAG it uses `knowledge_rag.retrieve()`, and goes on without it if it fails.
+- **Maintenance:** `scripts/rfp_tickets.py respond <ticket_id>` starts it on a ticket already analysed or failed; `show` prints its trace and iterations.
+- **Tests:** `services\api\.venv\Scripts\python -m pytest tests/pipelines/test_rfp_evaluators.py tests/pipelines/test_rfp_generators.py tests/pipelines/test_rfp_response_graph.py tests/pipelines/test_rfp_response_runner.py -W error` (Windows).

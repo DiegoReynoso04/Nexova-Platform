@@ -61,6 +61,7 @@ Columna *Auth*: 🔓 pública · 🔒 JWT válido · 👤 propio usuario o admin
 | `POST` | `/rfp/tickets` | 🔒 | Recepción de RFPs: guarda el PDF (`multipart/form-data`, campo `file`), crea el ticket y encola su análisis; **202** `{"ticket_id", "status"}` (`SPECS.md` Parte M) |
 | `GET` | `/rfp/tickets` | 🔒 | Tickets, del más reciente al más antiguo, con su estado (`?limit=`, 50 por defecto) |
 | `GET` | `/rfp/tickets/{ticket_id}` | 🔒 | El análisis de una RFP: metadatos, aspectos clave y responsable por departamento, preguntas abiertas y resumen |
+| `GET` | `/rfp/tickets/{ticket_id}/iterations` | 🔒 | Cada borrador de la respuesta con su evaluación (`SPECS.md` Parte N) |
 
 Sin token válido → **401**; token válido sobre un recurso ajeno o una acción de admin → **403** (`SPECS.md` §21). Ninguna respuesta incluye `password` ni `hashed_password`.
 
@@ -412,7 +413,7 @@ La suite del núcleo (Fase 1) no necesita el venv: `python -m unittest discover 
 | `test_inventory_orders.py` | Órdenes: casos del evaluador (salida > stock → 400 literal sin escribir; `allocation` sin `assigned_to` → 422 en ese campo; stock neto), oficina, 404, `user_uuid` del token, límites de cantidad, salida igual al stock, `/orders` (forma, orden y desempate, mismo número de consultas), `FOR UPDATE`, 401 |
 | `test_inventory_seed.py` | `seed-inventory`: 6/4/3 y luego 0, activos existentes con órdenes, datos que rompen el stock (nada escrito), códigos de salida 1 y 2 (también en subproceso), y `GET /inventory/products` exacto tras el seed |
 | `test_storage.py` | 503 `storage_unavailable` en los tres almacenes: JSON inválido, no UTF-8, otra forma, ruta que no se puede abrir y fallo de escritura. Incluye el login con `auth.json` corrupto. Comprueba que ni el cuerpo ni el log llevan la ruta ni el contenido y que el error no arrastra la excepción original. Regresión del ámbito: el 422 de proveedores, el 400 del gestor (también la transición lanzada dentro de la operación), el 409 y un `ValidationError` de Pydantic dentro de la operación (500, no 503) |
-| `test_rfp_tables.py`, `test_rfp_api.py`, `test_rfp_architecture.py` | Recepción de RFPs: tablas, `CHECK` y migración (solo añade); subida, errores, limpieza si falla la cola o la base, listado y detalle; la API no importa el grafo ni lo ejecuta, y hay una sola aplicación HTTP |
+| `test_rfp_tables.py`, `test_rfp_api.py`, `test_rfp_architecture.py` | Recepción de RFPs: tablas, `CHECK` y migración (solo añade, salvo el `CHECK` de `status`); subida, errores, limpieza si falla la cola o la base, listado y detalle; la API no importa el grafo ni lo ejecuta, y hay una sola aplicación HTTP |
 
 Los tests reutilizan el fixture sintético del núcleo (`example.invalid`). Como las rutas de incidentes y proveedores exigen JWT, `tests/support.py` crea para cada cliente una base de usuarios temporal y un token válido (la clave JWT de test se genera al importar; no hay ninguna fija). Los tests de AUTH-01 hashean con bcrypt real, por eso la suite tarda alrededor de un minuto. El núcleo tiene su propia suite (ver su README).
 
@@ -458,9 +459,11 @@ app/
 │   ├── router.py            # APIRouter(prefix="/inventory"): 6 endpoints
 │   └── seed.py              # seed-inventory (en Docker: `python -m app.modules.inventory.seed`)
 ├── modules/rfp/             # Recepción de RFPs, Hito 9 (SPECS Parte M): guarda, encola y lee; el grafo está en data/pipelines/rfp_intake
-│   ├── router.py            # 3 endpoints /rfp/tickets
+│   ├── router.py            # 4 endpoints /rfp/tickets
 │   ├── service.py, files.py # alta del ticket, listado y detalle; validación y guardado del PDF
-│   ├── models.py            # 4 tablas rfp_* (SQLModel); las usa también el worker
+│   ├── models.py            # 5 tablas rfp_* (SQLModel); las usa también el worker
+│   ├── evaluation.py        # EvaluationResult (SPECS Parte N)
+│   ├── response_handoff.py  # contrato del paso a la Parte 3
 │   ├── handoff.py           # contrato versionado con la Parte 2
 │   ├── schemas.py           # respuestas
 │   └── migrate.py           # python -m app.modules.rfp.migrate [--dry-run] [--allow-demo]

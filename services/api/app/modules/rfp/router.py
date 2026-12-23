@@ -1,7 +1,8 @@
-"""Recepción de RFPs (SPECS Parte M). Bearer, cualquier rol (lo pone `main.py`).
+"""Tickets de RFP (SPECS Partes M y N). Bearer, cualquier rol (lo pone `main.py`).
 
 `POST` valida el PDF, lo guarda, crea el ticket y lo encola: 202 sin esperar al análisis,
-que corre en el worker (`services/task_queue`). `GET` solo lee.
+que corre en el worker (`services/task_queue`). La respuesta (borradores y evaluación) la lanza el
+propio análisis al terminar: no tiene ruta. `GET` solo lee.
 """
 
 from typing import Annotated
@@ -15,8 +16,8 @@ from app.auth.models import UserInDB
 from app.modules.inventory.database import get_db
 from app.modules.tasks.dependencies import task_queue_client
 
-from .schemas import RfpTicketAccepted, RfpTicketDetail, RfpTicketSummary
-from .service import create_ticket, get_ticket, list_tickets, receive_pdf
+from .schemas import RfpSectionIterationRead, RfpTicketAccepted, RfpTicketDetail, RfpTicketSummary
+from .service import create_ticket, get_ticket, list_iterations, list_tickets, receive_pdf
 
 router = APIRouter(prefix="/rfp", tags=["rfp"])
 
@@ -71,3 +72,13 @@ def list_rfp_tickets(
 def read_rfp_ticket(ticket_id: UUID, response: Response, session: SessionDep) -> RfpTicketDetail:
     response.headers["Cache-Control"] = NO_STORE
     return get_ticket(session, ticket_id)
+
+
+@router.get(
+    "/tickets/{ticket_id}/iterations",
+    response_model=list[RfpSectionIterationRead],
+    responses={404: {"description": "No existe (`rfp_ticket_not_found`)."}},
+)
+def list_rfp_ticket_iterations(ticket_id: UUID, response: Response, session: SessionDep) -> list[RfpSectionIterationRead]:
+    response.headers["Cache-Control"] = NO_STORE
+    return list_iterations(session, ticket_id)

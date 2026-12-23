@@ -9,7 +9,7 @@
 # trigger.py: el disparo manual, de librería estándar. Nunca Prefect ni el ETL.
 # Y knowledge_index.py y knowledge_rag.py (Hito 7, RAG): embed() y la consulta;
 # la API nunca indexa y no recibe data/process (docs/rag/analysis.md §4 C).
-# Y rfp_intake/ (Hito 9): el grafo de recepción de RFPs, que ejecuta el worker; la API solo
+# Y rfp_intake/ y rfp_response/ (Hito 9): los grafos de RFPs, que ejecuta el worker; la API solo
 # lo encola (docs/rfp/analysis.es.md).
 #
 # Sin secretos: ni ENV ni ARG con claves. La configuración llega en tiempo de
@@ -32,6 +32,7 @@ COPY --from=packages incident-analyzer/incident_analyzer /packages/incident-anal
 COPY --from=pipelines business_performance/__init__.py business_performance/trigger.py /pipelines/business_performance/
 COPY --from=pipelines knowledge_index.py knowledge_rag.py /pipelines/
 COPY --from=pipelines rfp_intake /pipelines/rfp_intake
+COPY --from=pipelines rfp_response /pipelines/rfp_response
 RUN find /packages /pipelines \( -name __pycache__ -o -name "*.pyc" \) -prune -exec rm -rf {} +
 
 # Datos de NLTK para py-readability-metrics (Hito 9): el separador de frases en inglés,

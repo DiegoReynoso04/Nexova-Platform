@@ -24,6 +24,7 @@ function summary(overrides = {}) {
     pipeline: { state: 'queued', attempts: 0, error_cause: null, error_at: null },
     client_name: null,
     departments: [],
+    handoff_p3_status: null,
     created_at: '2031-05-01T10:00:00Z',
     updated_at: '2031-05-01T10:00:00Z',
     ...overrides,
@@ -40,6 +41,7 @@ const PENDING_DETAIL = {
   summary: null,
   handoff_status: null,
   last_run: null,
+  last_response_run: null,
 };
 
 const COMPLETE_DETAIL = {
@@ -73,6 +75,7 @@ const COMPLETE_DETAIL = {
       key_aspects: [{ aspect: 'roles', label: 'Roles a cubrir', value: '7 jefes de almacén', source_ids: ['F2'] }],
       open_questions: ['¿Qué plazo?'],
       source_excerpts: [{ id: 'F2', start: 10, end: 60, preview: 'Selección de 7 jefes de almacén' }],
+      draft: null,
     },
   ],
   summary: {
@@ -110,6 +113,28 @@ describe('normalizadores', () => {
     assert.deepEqual(detail.department_sections[0].source_excerpts, [{ id: 'F2', preview: 'Selección de 7 jefes de almacén' }]);
     assert.deepEqual(detail.summary, COMPLETE_DETAIL.summary);
     assert.equal('handoff_status' in detail, false);
+  });
+
+  test('un borrador con su evaluación, y uno que se está escribiendo', () => {
+    const [section] = COMPLETE_DETAIL.department_sections;
+    const evaluation = {
+      department_id: 'seleccion',
+      readability: { pass: false, score: null, details: 'El texto es demasiado corto.' },
+      relevance: { pass: true, missing_aspects: [] },
+      compliance: { pass: false, rule_ids: ['guarantee-90-days'], violations: ['Falta la garantía.'], checked_rule_ids: ['guarantee-90-days'] },
+      overall_pass: false,
+      feedback_for_generator: '- Falta la garantía.',
+    };
+    const draft = { section_status: 'needs_human_review', iteration: 3, max_iterations: 3, content: '<b>Hola</b>', evaluation, updated_at: null };
+    const read = (value) => normalizeRfpTicket({ ...COMPLETE_DETAIL, department_sections: [{ ...section, draft: value }] }).department_sections[0].draft;
+    const parsed = read(draft);
+    assert.equal(parsed.content, '<b>Hola</b>');
+    assert.deepEqual(parsed.evaluation.compliance, { pass: false, rule_ids: ['guarantee-90-days'], violations: ['Falta la garantía.'] });
+    assert.equal('feedback_for_generator' in parsed.evaluation, false);
+    assert.equal(read({ ...draft, section_status: 'generating', iteration: 1, content: null, evaluation: null }).content, null);
+    for (const wrong of [{ ...draft, section_status: LEAK }, { ...draft, evaluation: { ...evaluation, compliance: LEAK } }]) {
+      assert.throws(() => read(wrong), (error) => error instanceof UnexpectedResponseError && !error.message.includes(LEAK));
+    }
   });
 
   test('rechaza lo que no cumple el contrato, sin repetir valores', () => {

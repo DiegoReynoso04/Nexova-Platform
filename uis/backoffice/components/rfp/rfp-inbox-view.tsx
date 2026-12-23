@@ -1,7 +1,7 @@
 'use client';
 
-// /rfp: subir solicitudes de propuesta y ver cómo va su análisis. Solo interactúa a través de
-// `hooks/use-rfp-inbox.ts`; la lista se actualiza sola mientras haya alguna en análisis.
+// /rfp: subir solicitudes de propuesta y ver cómo van su análisis y su respuesta. Solo interactúa a través de
+// `hooks/use-rfp-inbox.ts`; la lista se actualiza sola mientras haya alguna en proceso.
 
 import { LoadingSpinner } from '@/components/ui/loading-spinner';
 import { useRfpInbox } from '@/hooks/use-rfp-inbox';

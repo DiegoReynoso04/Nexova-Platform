@@ -141,7 +141,7 @@ erDiagram
     }
 ```
 
-El PDF y su Markdown están en `data/raw/rfp/<ticket_id>.pdf` y `.md`, fuera de git. El contrato con la Parte 2 está en [`handoff-contract.es.md`](./handoff-contract.es.md).
+El PDF y su Markdown están en `data/raw/rfp/<ticket_id>.pdf` y `.md`, fuera de git. El contrato con la Parte 2 está en [`handoff-contract.es.md`](./handoff-contract.es.md), y su diseño, en [`response-design.es.md`](./response-design.es.md).
 
 ## 4. Dos estados, no uno
 
@@ -159,7 +159,7 @@ stateDiagram-v2
     }
 ```
 
-- **`status`** es lo que entiende Ventas, con los tres valores de la Parte 1.
+- **`status`** es lo que entiende Ventas, con los tres valores de la Parte 1; la Parte 2 lo continúa en la misma columna.
 - **`pipeline_state`** dice cómo va el trabajo. Un fallo técnico deja `analizando` + `failed`: no se disfraza de descarte ni se pierde.
 - **Reintentos:** 429, timeouts, errores del proveedor y de la base, hasta cuatro intentos en total. Con un 429 se espera lo que pide el proveedor (60 s).
 - **Corridas que se pisan:** cada una escribe solo si `pipeline_run_id` sigue siendo el suyo. Un mensaje repetido sobre un ticket terminado no hace nada.

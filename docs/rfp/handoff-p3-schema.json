@@ -1,0 +1,289 @@
+{
+  "$defs": {
+    "ClientHq": {
+      "description": "Sede del cliente (BRIEFING §2.3 y §5). `Miami` cubre cualquier sede en EE. UU.",
+      "enum": [
+        "España",
+        "Miami"
+      ],
+      "title": "ClientHq",
+      "type": "string"
+    },
+    "ComplianceResult": {
+      "additionalProperties": false,
+      "properties": {
+        "pass": {
+          "title": "Pass",
+          "type": "boolean"
+        },
+        "rule_ids": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Rule Ids",
+          "type": "array"
+        },
+        "violations": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Violations",
+          "type": "array"
+        },
+        "checked_rule_ids": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Checked Rule Ids",
+          "type": "array"
+        }
+      },
+      "required": [
+        "pass",
+        "rule_ids",
+        "violations",
+        "checked_rule_ids"
+      ],
+      "title": "ComplianceResult",
+      "type": "object"
+    },
+    "Currency": {
+      "enum": [
+        "EUR",
+        "USD"
+      ],
+      "title": "Currency",
+      "type": "string"
+    },
+    "DepartmentId": {
+      "enum": [
+        "seleccion",
+        "capacitacion",
+        "soporte"
+      ],
+      "title": "DepartmentId",
+      "type": "string"
+    },
+    "EvaluationResult": {
+      "additionalProperties": false,
+      "properties": {
+        "department_id": {
+          "$ref": "#/$defs/DepartmentId"
+        },
+        "readability": {
+          "$ref": "#/$defs/ReadabilityResult"
+        },
+        "relevance": {
+          "$ref": "#/$defs/RelevanceResult"
+        },
+        "compliance": {
+          "$ref": "#/$defs/ComplianceResult"
+        },
+        "overall_pass": {
+          "title": "Overall Pass",
+          "type": "boolean"
+        },
+        "feedback_for_generator": {
+          "title": "Feedback For Generator",
+          "type": "string"
+        }
+      },
+      "required": [
+        "department_id",
+        "readability",
+        "relevance",
+        "compliance",
+        "overall_pass",
+        "feedback_for_generator"
+      ],
+      "title": "EvaluationResult",
+      "type": "object"
+    },
+    "ReadabilityResult": {
+      "additionalProperties": false,
+      "properties": {
+        "pass": {
+          "title": "Pass",
+          "type": "boolean"
+        },
+        "score": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Score"
+        },
+        "details": {
+          "title": "Details",
+          "type": "string"
+        }
+      },
+      "required": [
+        "pass",
+        "score",
+        "details"
+      ],
+      "title": "ReadabilityResult",
+      "type": "object"
+    },
+    "RelevanceResult": {
+      "additionalProperties": false,
+      "properties": {
+        "pass": {
+          "title": "Pass",
+          "type": "boolean"
+        },
+        "missing_aspects": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Missing Aspects",
+          "type": "array"
+        }
+      },
+      "required": [
+        "pass",
+        "missing_aspects"
+      ],
+      "title": "RelevanceResult",
+      "type": "object"
+    },
+    "ResponseSection": {
+      "additionalProperties": false,
+      "description": "La sección de un departamento, aprobada por los evaluadores o pendiente de una persona.",
+      "properties": {
+        "department_id": {
+          "$ref": "#/$defs/DepartmentId"
+        },
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "owner": {
+          "title": "Owner",
+          "type": "string"
+        },
+        "section_status": {
+          "enum": [
+            "passed",
+            "needs_human_review"
+          ],
+          "title": "Section Status",
+          "type": "string"
+        },
+        "iterations": {
+          "title": "Iterations",
+          "type": "integer"
+        },
+        "draft_content": {
+          "title": "Draft Content",
+          "type": "string"
+        },
+        "evaluation": {
+          "$ref": "#/$defs/EvaluationResult"
+        },
+        "sources": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Sources",
+          "type": "array"
+        }
+      },
+      "required": [
+        "department_id",
+        "name",
+        "owner",
+        "section_status",
+        "iterations",
+        "draft_content",
+        "evaluation",
+        "sources"
+      ],
+      "title": "ResponseSection",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "contract_version": {
+      "const": "1.0",
+      "default": "1.0",
+      "title": "Contract Version",
+      "type": "string"
+    },
+    "ticket_id": {
+      "format": "uuid",
+      "title": "Ticket Id",
+      "type": "string"
+    },
+    "rfp_id": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Rfp Id"
+    },
+    "client_name": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Client Name"
+    },
+    "client_hq": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/ClientHq"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "currency": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Currency"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "needs_human_review": {
+      "title": "Needs Human Review",
+      "type": "boolean"
+    },
+    "departments": {
+      "items": {
+        "$ref": "#/$defs/ResponseSection"
+      },
+      "title": "Departments",
+      "type": "array"
+    }
+  },
+  "required": [
+    "ticket_id",
+    "rfp_id",
+    "client_name",
+    "client_hq",
+    "currency",
+    "needs_human_review",
+    "departments"
+  ],
+  "title": "ResponseHandoff",
+  "type": "object"
+}

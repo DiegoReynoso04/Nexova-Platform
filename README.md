@@ -17,6 +17,7 @@ Capstone project of the **AI Engineering bootcamp at 4Geeks Academy**: a monorep
 | API | `services/api` | FastAPI, Pydantic, SQLModel, PostgreSQL (Supabase), TinyDB | Incident analysis, supplier directory, JWT authentication, password reset by email, inventory and reporting |
 | Task queue | `services/task_queue` | Celery, Redis, Flower | Moves heavy operations out of the API (`202 Accepted` + polling), with retries and a dead-letter table |
 | RFP intake | `data/pipelines/rfp_intake`, `services/api` → `/rfp` | LangGraph, MarkItDown, PostgreSQL | Classifies incoming RFP PDFs, routes them to the right departments with parallel agents and tells Sales what to ask of whom |
+| RFP responses | `data/pipelines/rfp_response`, `services/api` → `/rfp` | LangGraph, Qdrant, PostgreSQL | Writes each department's draft section, evaluates it (readability, relevance, compliance) and corrects it; what does not converge goes to a person |
 | Data pipelines | `data/pipelines`, `data/process` | Prefect, pandas | Weekly business-performance pipeline (KPIs) |
 | Nightly jobs | `services/job_runner`, `scripts/nightly_export.py` | Python, PostgreSQL | Job state control and nightly telemetry export |
 | Telemetry | `docs/telemetry`, `services/telemetry` | JSON event schemas, pandas | Telemetry plan, validated event schemas and technical report |

@@ -1,7 +1,7 @@
 'use client';
 
-// /rfp/[ticketId]: el análisis de una solicitud. Solo interactúa a través de `hooks/use-rfp-ticket.ts`,
-// que la actualiza sola mientras el análisis no ha terminado. Todo lo que viene del documento o del
+// /rfp/[ticketId]: el análisis de una solicitud y los borradores de su respuesta. Solo interactúa a través de `hooks/use-rfp-ticket.ts`,
+// que la actualiza sola mientras quede trabajo por hacer. Todo lo que viene del documento o del
 // asistente se pinta como texto, nunca como HTML.
 
 import Link from 'next/link';
@@ -14,16 +14,22 @@ import { RFP_PATH } from '@/lib/rfp-routes';
 import type { RfpAnalysisSummary, RfpTicketDetail } from '@/types/rfp';
 
 import { DepartmentCard, DocumentCard, MetadataCard, Section, TextList } from './detail-parts';
+import { ResponseDrafts } from './response-drafts';
 import { RfpError } from './rfp-error';
 import { StatusBadge } from './status-badge';
 
 function Progress({ ticket }: { ticket: RfpTicketDetail }) {
-  if (ticket.status !== 'analizando') return null;
+  if (ticket.pipeline.state === null) return null;
+  const analysing = ticket.status === 'analizando';
   if (ticket.pipeline.state === 'failed') {
     return (
-      <Alert variant="error" title="No se ha podido completar el análisis">
+      <Alert variant="error" title={analysing ? 'No se ha podido completar el análisis' : 'No se ha podido completar la respuesta'}>
         <p>{failureCopy(ticket.pipeline.error_cause)}</p>
-        <p>La solicitud no está descartada: queda pendiente de que el equipo técnico la vuelva a analizar.</p>
+        <p>
+          {analysing
+            ? 'La solicitud no está descartada: queda pendiente de que el equipo técnico la vuelva a analizar.'
+            : 'El análisis y los borradores ya evaluados se conservan: queda pendiente de que el equipo técnico la retome.'}
+        </p>
       </Alert>
     );
   }
@@ -31,7 +37,7 @@ function Progress({ ticket }: { ticket: RfpTicketDetail }) {
     <p role="status" className="flex items-center gap-3 rounded-lg border border-dashed border-border bg-surface p-4 text-sm text-ink">
       <LoadingSpinner size="sm" />
       {ticket.pipeline.error_cause === null
-        ? 'Analizando la solicitud. Esta página se actualiza sola.'
+        ? `${analysing ? 'Analizando la solicitud' : 'Preparando los borradores de la respuesta'}. Esta página se actualiza sola.`
         : 'El último intento falló y se va a repetir solo en un momento.'}
     </p>
   );
@@ -71,7 +77,7 @@ function TicketDetail({ ticket }: { ticket: RfpTicketDetail }) {
       <header className="flex flex-col gap-2">
         <div className="flex flex-wrap items-center gap-3">
           <h1 className="break-words text-lg font-semibold text-ink">{ticket.metadata?.client_name ?? ticket.original_filename}</h1>
-          <StatusBadge status={ticket.status} pipeline={ticket.pipeline} />
+          <StatusBadge ticket={ticket} />
         </div>
         <p className="break-words text-sm text-ink-muted">
           {ticket.metadata?.client_name != null && `${ticket.original_filename} · `}Recibida el <time dateTime={ticket.created_at}>{formatDateTime(ticket.created_at)}</time>
@@ -87,6 +93,8 @@ function TicketDetail({ ticket }: { ticket: RfpTicketDetail }) {
       )}
 
       {summary !== null && <p className="max-w-prose break-words text-sm leading-relaxed text-ink">{summary.overview}</p>}
+
+      <ResponseDrafts sections={ticket.department_sections} run={ticket.last_response_run} />
 
       {summary !== null && ticket.department_sections.length > 0 && (
         <Section id="rfp-departments" title="Qué pedir a quién">

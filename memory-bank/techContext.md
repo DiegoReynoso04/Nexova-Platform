@@ -494,7 +494,7 @@ Decisiones del usuario en `docs/telemetry/capture-analysis.md` y en el plan, §1
 - **El LLM solo enruta:** propone un JSON que se valida de forma determinista (ids literales en la pregunta, vocabulario de `nexova_shared`); las respuestas de las tools son plantillas. Un criterio que el gestor no tiene nunca recibe el total (`unsupported_filter`). Fallo del enrutador → `incidents` si la pregunta lleva una referencia y, si no, ruta de conocimiento. El prompt del enrutador se mantiene corto (832 tokens): con 1 259, la latencia se dobló y agotaba los 5 s; fallo de una tool → 200 con un texto fijo; el 503 queda para el RAG.
 - **Dependencias:** ninguna nueva.
 
-### Recepción y enrutamiento de RFPs (Hito 9, Parte 1; rama `feature/rfp-intake`)
+### Recepción y enrutamiento de RFPs (Hito 9, Parte 1; en `main` con la PR #46)
 
 **Fuentes:** el master prompt del usuario del 2026-12-18 y el BRIEFING del Hito 9 (`contexts/`, ignorado por git). Análisis en [`docs/rfp/analysis.es.md`](../docs/rfp/analysis.es.md), diseño en [`docs/rfp/design.es.md`](../docs/rfp/design.es.md), contrato en SPECS Parte M. No se duplican aquí.
 
@@ -504,6 +504,16 @@ Decisiones del usuario en `docs/telemetry/capture-analysis.md` y en el plan, §1
 - **El worker recibe las cuatro variables del modelo** (lista blanca en Compose) y monta `data/raw/rfp` con escritura.
 - **El modelo propone y el código comprueba:** cifras y datos literales contra los fragmentos citados, moneda por sede, responsables del vocabulario compartido y departamentos cerrados a los tres del BRIEFING.
 - **`RetryableTaskError(retry_after=…)`** en `task_queue`: cualquier tarea puede pedir una espera mayor que la de la cola (el 429 del gateway pide 60 s).
+
+### Generación y evaluación de respuestas a RFP (Hito 9, Parte 2; rama `feature/rfp-response-generation`)
+
+**Fuentes:** el master prompt del usuario del 2026-12-23 y el BRIEFING del Hito 9 (`contexts/`, ignorado por git). Análisis en [`docs/rfp/response-analysis.es.md`](../docs/rfp/response-analysis.es.md), diseño en [`docs/rfp/response-design.es.md`](../docs/rfp/response-design.es.md), contrato en SPECS Parte N. No se duplican aquí.
+
+- **`rfp_tickets.status` es la única fuente del estado de negocio** en las Partes 1 y 2 (desde el 2026-12-23; antes, la rama usaba una columna `response_status`, ya borrada). Un estado nuevo en `TicketStatus` hace que `migrate.py` amplíe el `CHECK`; la Parte 3 puede seguir igual. En la demo, cambiar una restricción existente necesita la autorización del usuario.
+- **`migrate.py` de `rfp` añade columnas además de tablas**, cada una con su `CHECK` en el mismo `ADD COLUMN`. La única restricción existente que toca es la de `status`.
+- **Un subgrafo por departamento, llamado desde un nodo que captura su fallo:** así un departamento no bloquea a otro. El progreso está en `rfp_section_iterations`, no en un checkpointer.
+- **El análisis deja el ticket en `queued` para la respuesta en su misma transacción** y después publica el mensaje; si no puede, el ticket queda `failed`, a la vista. Los tickets anteriores a la Parte 2 (`pipeline_state` nulo) solo entran con el script.
+- **El worker tiene ahora `QDRANT_URL`** (la consulta a la base de conocimiento es opcional), pero no `RAG_TOP_K` ni `RAG_MIN_SCORE`.
 
 ### Docker (#infra-40)
 

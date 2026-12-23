@@ -141,7 +141,7 @@ erDiagram
     }
 ```
 
-The PDF and its Markdown are in `data/raw/rfp/<ticket_id>.pdf` and `.md`, outside git. The contract with Part 2 is in [`handoff-contract.md`](./handoff-contract.md).
+The PDF and its Markdown are in `data/raw/rfp/<ticket_id>.pdf` and `.md`, outside git. The contract with Part 2 is in [`handoff-contract.md`](./handoff-contract.md), and its design in [`response-design.md`](./response-design.md).
 
 ## 4. Two states, not one
 
@@ -159,7 +159,7 @@ stateDiagram-v2
     }
 ```
 
-- **`status`** is what Sales understands, with Part 1's three values.
+- **`status`** is what Sales understands, with Part 1's three values; Part 2 continues it in the same column.
 - **`pipeline_state`** says how the work is going. A technical failure leaves `analizando` + `failed`: it is neither disguised as a discard nor lost.
 - **Retries:** 429, timeouts, provider and database errors, up to four attempts in total. After a 429 it waits as long as the provider asks (60 s).
 - **Overlapping runs:** each one writes only if `pipeline_run_id` is still its own. A repeated message for a finished ticket does nothing.

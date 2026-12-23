@@ -73,12 +73,13 @@ La «interfaz mínima de consulta» del BRIEFING del Hito 7 ([`docs/training-rag
 - Respuesta en texto plano con su lista «Fuentes:»; errores como errores, con «Reintentar» y un texto distinto para «espera un minuto» (límite de frecuencia) y «avisa al equipo técnico» (configuración).
 - Cualquier usuario con sesión; sin telemetría propia ni librerías nuevas. Prueba manual: [`docs/rag/review.es.md`](../../docs/rag/review.es.md) §7.
 
-### `/rfp` — recepción de RFPs (Hito 9, Parte 1)
+### `/rfp` — recepción y respuesta de RFPs (Hito 9, Partes 1 y 2)
 
-Subida de solicitudes de propuesta en PDF y resultado de su análisis, por `/rfp/tickets` (contrato en [`services/api/SPECS.md`](../../services/api/SPECS.md) Parte M). Reglas en [`CLAUDE.md`](./CLAUDE.md) («Recepción de RFPs»).
+Subida de solicitudes de propuesta en PDF y resultado de su análisis, por `/rfp/tickets` (contrato en [`services/api/SPECS.md`](../../services/api/SPECS.md) Partes M y N). Reglas en [`CLAUDE.md`](./CLAUDE.md) («Recepción de RFPs»).
 
 - Uno o varios PDF (≈ 1 MB como máximo cada uno). La lista muestra el estado de cada solicitud y se actualiza sola hasta que todas terminan.
 - El detalle (`/rfp/[ticketId]`) muestra qué pedir a cada departamento y a quién, con los datos de la RFP, su fragmento de origen y las preguntas abiertas; los datos del cliente, la moneda y la legibilidad.
+- Encima, los borradores de la respuesta por departamento: estado, iteración («2 de 3»), texto y evaluación. El que agota sus iteraciones se marca «Borrador provisional: necesita revisión humana», con el motivo. Prueba manual: [`docs/rfp/response-review.es.md`](../../docs/rfp/response-review.es.md).
 - Una solicitud descartada muestra el motivo; una cuyo análisis ha fallado, el error en lenguaje corriente y que queda pendiente de reproceso.
 - Cualquier usuario con sesión; sin telemetría propia ni librerías nuevas. Prueba manual: [`docs/rfp/review.es.md`](../../docs/rfp/review.es.md).
 

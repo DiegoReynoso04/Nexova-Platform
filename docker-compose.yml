@@ -208,6 +208,9 @@ services:
       LLM_API_KEY: ${LLM_API_KEY:-}
       EMBEDDING_MODEL: ${EMBEDDING_MODEL:-}
       GENERATION_MODEL: ${GENERATION_MODEL:-}
+      # Los generadores de la respuesta a RFPs consultan la base de conocimiento (Hito 7). Si falta o no
+      # responde, escriben sin ella.
+      QDRANT_URL: ${QDRANT_URL:-}
       TZ: UTC
     command: [celery, -A, task_queue.celery_app, worker, --loglevel=INFO, "--hostname=worker@%h"]
     volumes:
@@ -217,19 +220,21 @@ services:
       - ./services/job_runner:/app/api/job_runner:ro
       - ./services/telemetry:/app/api/telemetry:ro
       - ./services/api/app:/app/api/app:ro
-      # Pipeline de RFPs (Hito 9): el grafo, el cliente del modelo del RAG y el vocabulario
-      # compartido. data/raw/rfp, con escritura: lee el PDF y guarda el Markdown.
+      # Pipelines de RFPs (Hito 9): los dos grafos, el cliente del modelo y la recuperación del RAG,
+      # y el vocabulario compartido. data/raw/rfp, con escritura: lee el PDF y guarda el Markdown.
       - ./data/pipelines/rfp_intake:/pipelines/rfp_intake:ro
+      - ./data/pipelines/rfp_response:/pipelines/rfp_response:ro
       - ./data/pipelines/knowledge_index.py:/pipelines/knowledge_index.py:ro
+      - ./data/pipelines/knowledge_rag.py:/pipelines/knowledge_rag.py:ro
       - ./packages/shared/nexova_shared:/packages/shared/nexova_shared:ro
       - ./data/raw/rfp:/data/raw/rfp
       # Listar, ver y reprocesar tickets: docker compose exec worker python /scripts/rfp_tickets.py
       - ./scripts/rfp_tickets.py:/scripts/rfp_tickets.py:ro
     init: true
     restart: unless-stopped
-    # Mayor que el límite duro más largo (300 s, el de las RFPs): la parada en caliente deja
+    # Mayor que el límite duro más largo (420 s, el de la respuesta a una RFP): la parada en caliente deja
     # terminar la tarea en curso. Sin tareas en curso, el worker para al momento.
-    stop_grace_period: 310s
+    stop_grace_period: 430s
     healthcheck:
       test: ["CMD-SHELL", "celery -A task_queue.celery_app inspect ping --destination \"worker@$$HOSTNAME\" --timeout 5 | grep -q pong"]
       interval: 30s

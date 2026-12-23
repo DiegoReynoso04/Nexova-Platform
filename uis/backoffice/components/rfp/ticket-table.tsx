@@ -43,7 +43,7 @@ export function TicketTable({ tickets }: { tickets: readonly RfpTicketSummary[] 
                 )}
               </td>
               <td className={CELL}>
-                <StatusBadge status={ticket.status} pipeline={ticket.pipeline} />
+                <StatusBadge ticket={ticket} />
               </td>
               <td className={`${CELL} text-ink-muted`}>
                 {ticket.departments.length === 0 ? '—' : ticket.departments.map((id) => DEPARTMENT_NAMES[id]).join(', ')}

@@ -92,7 +92,9 @@ import {
   DEPARTMENT_IDS,
   FAILURE_CAUSES,
   PIPELINE_STATES,
+  RESPONSE_HANDOFF_STATUSES,
   RFP_CURRENCIES,
+  SECTION_STATUSES,
   TICKET_STATUSES,
   type RfpAnalysisSummary,
   type RfpDepartmentSection,
@@ -101,6 +103,8 @@ import {
   type RfpRun,
   type RfpTicketDetail,
   type RfpTicketSummary,
+  type SectionDraft,
+  type SectionEvaluation,
 } from '@/types/rfp';
 
 const COST_VARIANCE_DIRECTIONS = ['increase', 'decrease'] as const;
@@ -937,6 +941,7 @@ function parseRfpSummary(value: JsonObject, path: string): RfpTicketSummary {
     },
     client_name: readNullableString(value, 'client_name', path),
     departments: readListOf(value, 'departments', path, DEPARTMENT_IDS),
+    handoff_p3_status: readNullableOneOf(value, 'handoff_p3_status', path, RESPONSE_HANDOFF_STATUSES),
     created_at: readString(value, 'created_at', path),
     updated_at: readString(value, 'updated_at', path),
   };
@@ -968,6 +973,39 @@ function parseRfpMetadata(value: JsonObject, path: string): RfpMetadata {
   };
 }
 
+function parseSectionEvaluation(value: JsonObject, path: string): SectionEvaluation {
+  const readability = readObject(value, 'readability', path);
+  const relevance = readObject(value, 'relevance', path);
+  const compliance = readObject(value, 'compliance', path);
+  return {
+    readability: {
+      pass: readBoolean(readability, 'pass', `${path}.readability`),
+      score: readability.score === null ? null : readFiniteNumber(readability, 'score', `${path}.readability`),
+      details: readString(readability, 'details', `${path}.readability`),
+    },
+    relevance: {
+      pass: readBoolean(relevance, 'pass', `${path}.relevance`),
+      missing_aspects: readStrings(relevance, 'missing_aspects', `${path}.relevance`),
+    },
+    compliance: {
+      pass: readBoolean(compliance, 'pass', `${path}.compliance`),
+      rule_ids: readStrings(compliance, 'rule_ids', `${path}.compliance`),
+      violations: readStrings(compliance, 'violations', `${path}.compliance`),
+    },
+    overall_pass: readBoolean(value, 'overall_pass', path),
+  };
+}
+
+function parseSectionDraft(value: JsonObject, path: string): SectionDraft {
+  return {
+    section_status: readOneOf(value, 'section_status', path, SECTION_STATUSES),
+    iteration: readInteger(value, 'iteration', path),
+    max_iterations: readInteger(value, 'max_iterations', path),
+    content: readNullableString(value, 'content', path),
+    evaluation: readNullableObject(value, 'evaluation', path, parseSectionEvaluation),
+  };
+}
+
 function parseRfpSection(row: JsonObject, path: string): RfpDepartmentSection {
   return {
     department_id: readOneOf(row, 'department_id', path, DEPARTMENT_IDS),
@@ -984,6 +1022,7 @@ function parseRfpSection(row: JsonObject, path: string): RfpDepartmentSection {
       id: readString(item, 'id', itemPath),
       preview: readString(item, 'preview', itemPath),
     })),
+    draft: readNullableObject(row, 'draft', path, parseSectionDraft),
   };
 }
 
@@ -1049,5 +1088,6 @@ export function normalizeRfpTicket(input: unknown): RfpTicketDetail {
     department_sections: readRows(value, 'department_sections', 'response', parseRfpSection),
     summary: readNullableObject(value, 'summary', 'response', parseRfpAnalysis),
     last_run: readNullableObject(value, 'last_run', 'response', parseRfpRun),
+    last_response_run: readNullableObject(value, 'last_response_run', 'response', parseRfpRun),
   };
 }

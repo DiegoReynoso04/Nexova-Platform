@@ -120,3 +120,11 @@ Indexa los cuatro documentos de [`docs/company-knowledge-base/`](../../docs/comp
 ### Evaluación: `knowledge_eval.py`
 
 Recall@3 con y sin umbral, calibración de `RAG_MIN_SCORE` con preguntas del dominio, cercanas al dominio y fuera de dominio, y comprobaciones de comportamiento de `query()` (descuento → aprobación, sin información, faithfulness heurística) por modelo de generación. Subcomandos `retrieval`, `behaviour` y `compare`; comandos, archivos y cuándo repetirlo en [`data/eval/README.es.md`](../eval/README.es.md). Como los otros `knowledge_*.py`, no entra en la imagen `nexova-pipeline` (`data/.dockerignore`) ni en la de la API (que solo copia `knowledge_index.py` y `knowledge_rag.py`).
+
+## Respuestas a RFP (Hito 9, Parte 2): `rfp_response/`
+
+El grafo que escribe la sección de cada departamento a partir del handoff de `rfp_intake`, la evalúa con tres evaluadores en paralelo y la corrige hasta tres veces. Diseño en [`docs/rfp/response-design.es.md`](../../docs/rfp/response-design.es.md); revisión en [`docs/rfp/response-review.es.md`](../../docs/rfp/response-review.es.md).
+
+- **Quién lo ejecuta:** el worker (`task_queue.rfp_response`), solo, al terminar el análisis. Del RAG usa `knowledge_rag.retrieve()`, y sigue sin él si falla.
+- **Mantenimiento:** `scripts/rfp_tickets.py respond <ticket_id>` lo lanza sobre un ticket ya analizado o fallido; `show` enseña su trace y sus iteraciones.
+- **Tests:** `services\api\.venv\Scripts\python -m pytest tests/pipelines/test_rfp_evaluators.py tests/pipelines/test_rfp_generators.py tests/pipelines/test_rfp_response_graph.py tests/pipelines/test_rfp_response_runner.py -W error` (Windows).

@@ -121,7 +121,9 @@ class TicketStore:
                 ticket.rfp_id = payload.rfp_id
                 ticket.handoff_status = HandoffStatus.PENDING
                 ticket.handoff_payload = payload.model_dump(mode="json")
-            ticket.pipeline_state = None
+            # Con algún departamento, el ticket queda ya en cola para la Parte 2 (`rfp_response`): en la misma
+            # transacción, para que nadie lo vea parado entre un pipeline y el otro. El mensaje lo publica la tarea.
+            ticket.pipeline_state = PipelineState.QUEUED if payload is not None and payload.departments else None
             ticket.last_error_class = ticket.last_error_cause = ticket.last_error_at = None
             ticket.updated_at = utc_now()
             session.add(ticket)
@@ -164,7 +166,7 @@ class TicketStore:
             if ticket is None:
                 raise NotReprocessableError("no existe ningún ticket con ese id")
             if ticket.status != TicketStatus.ANALIZANDO:
-                raise NotReprocessableError(f"el ticket ya está en «{ticket.status}», que es un estado final")
+                raise NotReprocessableError(f"el ticket ya está en «{ticket.status}»: su análisis terminó")
             if ticket.pipeline_state == PipelineState.RUNNING and not _is_stale(ticket):
                 raise NotReprocessableError("el ticket se está analizando ahora mismo")
             ticket.pipeline_state = PipelineState.QUEUED

@@ -23,7 +23,7 @@ from task_queue.names import RFP_INTAKE_TASK
 
 from app.core.config import Settings
 from app.modules.rfp.files import clean_filename
-from app.modules.rfp.models import RFP_TABLES, RfpDepartmentSection, RfpMetadata, RfpPipelineRun, RfpTicket
+from app.modules.rfp.models import RFP_TABLES, RfpDepartmentSection, RfpMetadata, RfpPipelineRun, RfpSectionIteration, RfpTicket
 
 from .support import authorize, capture_logs, make_client
 from .task_queue_support import install_task_queue
@@ -271,6 +271,64 @@ class ReadTests(RfpApiTestCase):
         self.assertNotIn("InternalClass", response.text)
         [item] = self.client.get(URL).json()
         self.assertEqual((item["client_name"], item["departments"]), ("Acme", ["seleccion", "soporte"]))
+
+    # --- La respuesta (Parte 2) ---------------------------------------------------------------------------
+
+    EVALUATION = {
+        "department_id": "soporte",
+        "readability": {"pass": True, "score": 71.2, "details": "Fernández Huerta 71,2"},
+        "relevance": {"pass": True, "missing_aspects": []},
+        "compliance": {"pass": False, "rule_ids": ["support-sla-24h"], "violations": ["Falta el SLA de respuesta de 24 horas."],
+                       "checked_rule_ids": ["support-sla-24h"]},
+        "overall_pass": False,
+        "feedback_for_generator": "- Falta el SLA de respuesta de 24 horas.",
+    }
+
+    def section(self, ticket_id: UUID, **fields: object) -> RfpDepartmentSection:
+        return RfpDepartmentSection(ticket_id=ticket_id, department_id="soporte", key_aspects=[], open_questions=[], source_excerpts=[], **fields)
+
+    def test_a_ticket_in_evaluation_shows_each_draft_with_its_evaluation(self) -> None:
+        ticket_id = self.ticket(status="en_evaluacion", handoff_status="consumed", pipeline_state="running")
+        now = datetime.now(UTC)
+        self.add(self.section(ticket_id, section_status="generating", iteration=2, draft_content="Borrador <b>1</b>", evaluation_results=self.EVALUATION),
+                 *(RfpPipelineRun(run_id=uuid4(), ticket_id=ticket_id, attempt=1, outcome=outcome, started_at=now + timedelta(minutes=minute),
+                                  finished_at=now, pipeline=pipeline, trace={"llm_calls": minute})
+                   for minute, pipeline, outcome in ((5, "rfp_intake", "completed"), (6, "rfp_response", "failed"))))
+        detail = self.client.get(f"{URL}/{ticket_id}").json()
+        # El estado que se publica es el de la Parte 2, no el de la columna de la Parte 1.
+        self.assertEqual((detail["status"], detail["handoff_status"], detail["handoff_p3_status"]), ("en_evaluacion", "consumed", None))
+        draft = detail["department_sections"][0]["draft"]
+        self.assertEqual((draft["section_status"], draft["iteration"], draft["max_iterations"], draft["content"]),
+                         ("generating", 2, 3, "Borrador <b>1</b>"))
+        self.assertEqual(draft["evaluation"], self.EVALUATION)
+        self.assertEqual((detail["last_run"]["llm_calls"], detail["last_response_run"]["llm_calls"]), (5, 6))
+        [item] = self.client.get(URL).json()
+        self.assertEqual((item["status"], item["handoff_p3_status"]), ("en_evaluacion", None))
+
+    def test_a_section_without_a_draft_says_nothing_about_it(self) -> None:
+        ticket_id = self.ticket(status="analisis_completo")
+        self.add(self.section(ticket_id))
+        detail = self.client.get(f"{URL}/{ticket_id}").json()
+        self.assertIsNone(detail["department_sections"][0]["draft"])
+        self.assertIsNone(detail["last_response_run"])
+        self.assertEqual(self.client.get(f"{URL}/{ticket_id}/iterations").json(), [])
+
+    def test_the_iterations_come_in_order(self) -> None:
+        ticket_id = self.ticket(status="needs_human_review", handoff_p3_status="ready")
+        self.add(self.section(ticket_id, section_status="needs_human_review", iteration=2, draft_content="Dos", evaluation_results=self.EVALUATION))
+        self.add(*(RfpSectionIteration(ticket_id=ticket_id, department_id="soporte", iteration=number, run_id=uuid4(), draft_content=text,
+                                       sources=["service-lines › Soporte"], evaluation_results=self.EVALUATION, overall_pass=False,
+                                       duration_ms=900, llm_calls=2) for number, text in ((2, "Dos"), (1, "Uno"))))
+        response = self.client.get(f"{URL}/{ticket_id}/iterations")
+        self.assertEqual(response.headers["cache-control"], "no-store")
+        self.assertEqual([(item["iteration"], item["draft_content"]) for item in response.json()], [(1, "Uno"), (2, "Dos")])
+        self.assertEqual(response.json()[0]["evaluation"], self.EVALUATION)
+        self.assertEqual(self.client.get(f"{URL}/{ticket_id}").json()["handoff_p3_status"], "ready")
+
+    def test_the_iterations_need_a_session_and_a_ticket(self) -> None:
+        self.assertEqual(self.client.get(f"{URL}/{uuid4()}/iterations").json()["code"], "rfp_ticket_not_found")
+        self.client.headers.pop("Authorization", None)
+        self.assertEqual(self.client.get(f"{URL}/{uuid4()}/iterations").status_code, 401)
 
 
 if __name__ == "__main__":

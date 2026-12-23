@@ -16,7 +16,7 @@ Esta carpeta tiene también `test_sales_forecast.py` (modelo de predicción de v
 Hito 7), que corre con el venv de `services/api`, el único con `openai` y `qdrant-client`
 (`services/api/.venv/Scripts/python -m pytest tests/pipelines/test_rag.py`), y `test_agent_graph.py`,
 `test_agent_tools.py` y `test_agent_evals.py` (agente LangGraph del Hito 8, Partes 1 y 2), que también corren con el venv de `services/api`,
-el único con `langgraph`, y `test_rfp_*.py` (pipeline de recepción de RFPs del Hito 9, con ese mismo
+el único con `langgraph`, y `test_rfp_*.py` (pipelines de RFPs del Hito 9: recepción y respuesta, con ese mismo
 venv, el único con `markitdown` y `readability`; su apoyo, en `rfp_support.py`). El paquete `agent` vive en `services/agent/`, así que `services/` se añade al
 final de `sys.path` (detrás del código de `data/`). Cada
 entorno tiene solo las dependencias de su archivo, así que aquí no se recoge el archivo cuyo entorno
@@ -63,6 +63,10 @@ _NOT_COLLECTED = {
     "test_rfp_agents.py": (HAS_RFP_ENV, "sin markitdown/readability; usa el venv de services/api"),
     "test_rfp_graph.py": (HAS_RFP_ENV, "sin markitdown/readability; usa el venv de services/api"),
     "test_rfp_runner.py": (HAS_RFP_ENV, "sin markitdown/readability; usa el venv de services/api"),
+    "test_rfp_evaluators.py": (HAS_RFP_ENV, "sin markitdown/readability; usa el venv de services/api"),
+    "test_rfp_generators.py": (HAS_RFP_ENV, "sin markitdown/readability; usa el venv de services/api"),
+    "test_rfp_response_graph.py": (HAS_RFP_ENV, "sin markitdown/readability; usa el venv de services/api"),
+    "test_rfp_response_runner.py": (HAS_RFP_ENV, "sin markitdown/readability; usa el venv de services/api"),
 }
 collect_ignore = [name for name, (available, _) in _NOT_COLLECTED.items() if not available]
 

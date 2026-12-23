@@ -8,7 +8,7 @@ import {
 } from '@/lib/rfp-format';
 import type { RfpClassification, RfpDepartmentSection, RfpDocument, RfpMetadata, RfpRun, RfpWorkstream } from '@/types/rfp';
 
-const CARD = 'flex flex-col gap-3 rounded-lg border border-border bg-surface p-4';
+export const CARD = 'flex flex-col gap-3 rounded-lg border border-border bg-surface p-4';
 const MISSING = 'No lo indica';
 
 export function Section({ id, title, children }: { id: string; title: string; children: ReactNode }) {
