@@ -6,7 +6,10 @@ from nexova_shared.rfp import (
     CURRENCY_BY_HQ,
     DEPARTMENTS,
     INITIAL_STATUS,
+    INTAKE_STATUSES,
+    MAX_ITERATIONS,
     OTHER_ASPECT,
+    RESPONSE_STATUSES,
     ClientHq,
     Currency,
     DepartmentId,
@@ -24,6 +27,7 @@ OWNERS = ("Javier Almeida", "Elena Vargas", "Roberto Díaz")
 RFP_CODE = (
     REPO_ROOT / "services" / "api" / "app" / "modules" / "rfp",
     REPO_ROOT / "data" / "pipelines" / "rfp_intake",
+    REPO_ROOT / "data" / "pipelines" / "rfp_response",
     REPO_ROOT / "services" / "task_queue",
     REPO_ROOT / "packages" / "shared" / "nexova_shared" / "rfp",
 )
@@ -60,27 +64,40 @@ class DepartmentTests(unittest.TestCase):
 
     def test_the_owners_are_written_only_once_in_the_code(self):
         for owner in OWNERS:
-            files = [path.relative_to(REPO_ROOT).as_posix() for folder in RFP_CODE for path in folder.glob("*.py")
+            files = [path.relative_to(REPO_ROOT).as_posix() for folder in RFP_CODE for path in folder.rglob("*.py")
                      if owner in path.read_text(encoding="utf-8")]
             with self.subTest(owner=owner):
                 self.assertEqual(files, ["packages/shared/nexova_shared/rfp/vocabulary.py"])
 
 
 class StatusTests(unittest.TestCase):
-    def test_only_the_statuses_of_part_1(self):
-        self.assertEqual([status.value for status in TicketStatus], ["analizando", "descartado", "analisis_completo"])
+    ALLOWED = {
+        ("analizando", "descartado"),
+        ("analizando", "analisis_completo"),
+        ("analisis_completo", "generando_borrador"),
+        ("generando_borrador", "en_evaluacion"),
+        ("en_evaluacion", "needs_human_review"),
+    }
+
+    def test_the_iteration_limit(self):
+        self.assertEqual(MAX_ITERATIONS, 3)
+
+    def test_only_the_statuses_of_parts_1_and_2(self):
+        self.assertEqual([status.value for status in INTAKE_STATUSES], ["analizando", "descartado", "analisis_completo"])
+        self.assertEqual([status.value for status in RESPONSE_STATUSES], ["generando_borrador", "en_evaluacion", "needs_human_review"])
+        self.assertEqual([*INTAKE_STATUSES, *RESPONSE_STATUSES], list(TicketStatus))
         self.assertEqual(INITIAL_STATUS, TicketStatus.ANALIZANDO)
         self.assertEqual([state.value for state in PipelineState], ["queued", "running", "failed"])
 
     def test_transitions(self):
-        for target in ("descartado", "analisis_completo"):
-            with self.subTest(target=target):
-                self.assertEqual(validate_transition("analizando", target), target)
+        for current, target in self.ALLOWED:
+            with self.subTest(current=current, target=target):
+                self.assertEqual(validate_transition(current, target), target)
 
     def test_everything_else_is_rejected(self):
         for current in TicketStatus:
             for target in TicketStatus:
-                if current == TicketStatus.ANALIZANDO and target != TicketStatus.ANALIZANDO:
+                if (current.value, target.value) in self.ALLOWED:
                     continue
                 with self.subTest(current=current, target=target), self.assertRaises(InvalidTransitionError):
                     validate_transition(current, target)

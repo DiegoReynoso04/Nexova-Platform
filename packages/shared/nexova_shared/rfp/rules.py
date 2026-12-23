@@ -7,11 +7,15 @@ from typing import Final
 from .vocabulary import CURRENCY_BY_HQ, ClientHq, Currency, TicketStatus
 
 INITIAL_STATUS: Final = TicketStatus.ANALIZANDO
-# En la Parte 1, `descartado` y `analisis_completo` son finales.
+# `analisis_completo` es el final de la Parte 1 y la entrada de la Parte 2. Si todas las secciones pasan,
+# el ticket se queda en `en_evaluacion` con el handoff a la Parte 3 listo.
 ALLOWED_TRANSITIONS: Final[Mapping[TicketStatus, frozenset[TicketStatus]]] = MappingProxyType({
     TicketStatus.ANALIZANDO: frozenset({TicketStatus.DESCARTADO, TicketStatus.ANALISIS_COMPLETO}),
     TicketStatus.DESCARTADO: frozenset(),
-    TicketStatus.ANALISIS_COMPLETO: frozenset(),
+    TicketStatus.ANALISIS_COMPLETO: frozenset({TicketStatus.GENERANDO_BORRADOR}),
+    TicketStatus.GENERANDO_BORRADOR: frozenset({TicketStatus.EN_EVALUACION}),
+    TicketStatus.EN_EVALUACION: frozenset({TicketStatus.NEEDS_HUMAN_REVIEW}),
+    TicketStatus.NEEDS_HUMAN_REVIEW: frozenset(),
 })
 
 

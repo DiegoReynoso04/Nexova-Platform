@@ -6,8 +6,9 @@ estados de negocio y la regla de moneda son los del BRIEFING del Hito 9 (§2.1, 
 §5); el estado técnico y las causas de fallo son decisiones de implementación
 (`docs/rfp/analysis.es.md` §3 E).
 
-Solo los estados de la Parte 1: los de las Partes 2 y 3 se añaden con ellas (aquí y en el
-`CHECK` de `rfp_tickets`, con su migración).
+Los estados de la Parte 1 se guardan en `rfp_tickets.status` y los de la Parte 2, en
+`rfp_tickets.response_status`: la primera columna tiene un `CHECK` cerrado en una base con datos
+y la Parte 2 solo puede añadir (`docs/rfp/response-analysis.es.md` §2 C). Los de la Parte 3 no están.
 """
 
 from collections.abc import Mapping
@@ -95,15 +96,44 @@ DEPARTMENTS: Final[Mapping[DepartmentId, Department]] = MappingProxyType({
 
 
 class TicketStatus(StrEnum):
-    """Estado de negocio del ticket (BRIEFING §2.3, Parte 1)."""
+    """Estado de negocio del ticket (BRIEFING §2.3, Partes 1 y 2). `en_evaluacion`, sin tilde como los demás."""
 
     ANALIZANDO = "analizando"
     DESCARTADO = "descartado"
     ANALISIS_COMPLETO = "analisis_completo"
+    GENERANDO_BORRADOR = "generando_borrador"
+    EN_EVALUACION = "en_evaluacion"
+    NEEDS_HUMAN_REVIEW = "needs_human_review"
+
+
+# Qué estados guarda cada columna de `rfp_tickets`.
+INTAKE_STATUSES: Final = (TicketStatus.ANALIZANDO, TicketStatus.DESCARTADO, TicketStatus.ANALISIS_COMPLETO)
+RESPONSE_STATUSES: Final = (TicketStatus.GENERANDO_BORRADOR, TicketStatus.EN_EVALUACION, TicketStatus.NEEDS_HUMAN_REVIEW)
+
+
+class SectionStatus(StrEnum):
+    """Estado de la sección de un departamento en el ciclo generador-evaluador."""
+
+    GENERATING = "generating"
+    EVALUATING = "evaluating"
+    PASSED = "passed"
+    NEEDS_HUMAN_REVIEW = "needs_human_review"
+
+
+# Cuántos borradores puede escribir un generador antes de pedir una revisión humana. El BRIEFING §3
+# espera menos de 2 de media: 3 deja dos correcciones y no gasta más en una sección que no converge.
+MAX_ITERATIONS: Final = 3
+
+
+class PipelineName(StrEnum):
+    """A qué pipeline pertenece una corrida de `rfp_pipeline_runs`."""
+
+    INTAKE = "rfp_intake"
+    RESPONSE = "rfp_response"
 
 
 class PipelineState(StrEnum):
-    """Estado técnico de un ticket en `analizando`. Sin valor cuando el pipeline ya terminó bien."""
+    """Estado técnico del pipeline que trabaja en el ticket (el de recepción o el de respuesta). Sin valor si no hay ninguno."""
 
     QUEUED = "queued"
     RUNNING = "running"
@@ -122,6 +152,13 @@ class HandoffStatus(StrEnum):
     """El paso a la Parte 2: `pending` al terminar el análisis; `consumed` lo pone la Parte 2."""
 
     PENDING = "pending"
+    CONSUMED = "consumed"
+
+
+class ResponseHandoffStatus(StrEnum):
+    """El paso a la Parte 3: `ready` al terminar la evaluación; `consumed` lo pondrá la Parte 3."""
+
+    READY = "ready"
     CONSUMED = "consumed"
 
 

@@ -1,4 +1,4 @@
-"""Crea las tablas `rfp_*` (Hito 9, Parte 1). Solo añade; nunca altera ni borra nada existente.
+"""Crea las tablas `rfp_*` y las columnas que falten (Hito 9, Partes 1 y 2). Solo añade: nunca cambia ni borra lo que existe.
 
 Ejecución (desde `services/api`, con el venv del servicio, o en el contenedor `api`):
 
@@ -9,7 +9,8 @@ Ejecución (desde `services/api`, con el venv del servicio, o en el contenedor `
 demo) se niega salvo con `--allow-demo`, que solo se usa con la autorización del usuario.
 
 - El DDL se compila de los modelos (`models.py`), para que no diverjan.
-- RLS sin políticas en las cuatro tablas y `REVOKE ALL` a `PUBLIC` y a los roles de la Data
+- Una columna nueva lleva dentro su `CHECK`: así no hace falta tocar una restricción que ya existe.
+- RLS sin políticas en todas las tablas y `REVOKE ALL` a `PUBLIC` y a los roles de la Data
   API de Supabase que existan: solo entra la API, que conecta como dueña. Antes de confirmar
   se comprueba que ninguno de esos roles conserva privilegios; si no, se deshace todo.
 - Idempotente: solo emite lo que falta. Una segunda ejecución dice «Nada que migrar».
@@ -22,10 +23,11 @@ import sys
 from collections.abc import Sequence
 from dataclasses import dataclass
 
-from sqlalchemy import Connection, Engine, Table, text
+from sqlalchemy import CheckConstraint, Column, Connection, Engine, Table, text
 from sqlalchemy.dialects import postgresql
 from sqlalchemy.exc import SQLAlchemyError
-from sqlalchemy.schema import CreateIndex, CreateTable
+from sqlalchemy.schema import CreateColumn, CreateIndex, CreateTable
+from sqlalchemy.sql import visitors
 
 from app.core.config import ConfigError, Settings
 from app.modules.inventory.database import build_engine
@@ -50,13 +52,30 @@ class TableState:
     """Lo que ya existe de una tabla. `granted`: `PUBLIC` o un rol de Supabase tiene privilegios."""
 
     exists: bool = False
+    columns: frozenset[str] = frozenset()
     indexes: frozenset[str] = frozenset()
     row_level_security: bool = False
     granted: bool = False
 
 
-def _compiled(element: CreateTable | CreateIndex) -> str:
+def _compiled(element: CreateTable | CreateIndex | CreateColumn | CheckConstraint) -> str:
     return " ".join(str(element.compile(dialect=postgresql.dialect())).split())
+
+
+def _columns_of(constraint: CheckConstraint) -> set[str]:
+    return {str(element.name) for element in visitors.iterate(constraint.sqltext) if element.__visit_name__ == "column"}
+
+
+def _check(constraint: CheckConstraint) -> str:
+    condition = constraint.sqltext.compile(dialect=postgresql.dialect(), compile_kwargs={"literal_binds": True})
+    return f"CONSTRAINT {constraint.name} CHECK ({condition})"
+
+
+def add_column_statement(table: Table, column: Column) -> str:
+    """La columna, con las restricciones `CHECK` que solo hablan de ella."""
+    checks = sorted((item for item in table.constraints if isinstance(item, CheckConstraint) and _columns_of(item) == {column.name}),
+                    key=lambda item: str(item.name))
+    return " ".join([f"ALTER TABLE {table.name} ADD COLUMN IF NOT EXISTS {_compiled(CreateColumn(column))}", *map(_check, checks)])
 
 
 def revoke_statement(table: str, supabase_roles: Sequence[str]) -> str:
@@ -64,12 +83,14 @@ def revoke_statement(table: str, supabase_roles: Sequence[str]) -> str:
 
 
 def pending_statements(states: dict[str, TableState], supabase_roles: Sequence[str] = ()) -> list[str]:
-    """La SQL que falta, en orden: por cada tabla, la tabla, sus índices, RLS y permisos."""
+    """La SQL que falta, en orden: por cada tabla, la tabla o sus columnas nuevas, sus índices, RLS y permisos."""
     statements: list[str] = []
     for table in RFP_TABLES:
         state = states.get(table.name, TableState())
         if not state.exists:
             statements.append(_compiled(CreateTable(table, if_not_exists=True)))
+        else:
+            statements += [add_column_statement(table, column) for column in table.columns if column.name not in state.columns]
         for index in sorted(table.indexes, key=lambda item: str(item.name)):
             if index.name not in state.indexes:
                 statements.append(_compiled(CreateIndex(index, if_not_exists=True)))
@@ -107,11 +128,14 @@ def _state_of(connection: Connection, table: Table, roles: Sequence[str]) -> Tab
     qualified = {"table": f"public.{table.name}"}
     if not connection.execute(text("SELECT to_regclass(:table) IS NOT NULL"), qualified).scalar_one():
         return TableState()
+    columns = connection.execute(
+        text("SELECT column_name FROM information_schema.columns WHERE table_schema = 'public' AND table_name = :table"), {"table": table.name}
+    ).scalars().all()
     indexes = connection.execute(
         text("SELECT indexname FROM pg_indexes WHERE schemaname = 'public' AND tablename = :table"), {"table": table.name}
     ).scalars()
     security = connection.execute(text("SELECT relrowsecurity FROM pg_class WHERE oid = to_regclass(:table)"), qualified).scalar_one()
-    return TableState(True, frozenset(indexes), bool(security), _granted(connection, table.name, roles))
+    return TableState(True, frozenset(columns), frozenset(indexes), bool(security), _granted(connection, table.name, roles))
 
 
 def migrate(engine: Engine, *, dry_run: bool) -> list[str]:
@@ -131,7 +155,7 @@ def migrate(engine: Engine, *, dry_run: bool) -> list[str]:
 
 def run(argv: Sequence[str] | None = None, settings: Settings | None = None) -> int:
     parser = argparse.ArgumentParser(
-        prog="python -m app.modules.rfp.migrate", description="Crea las tablas rfp_* en la base de DATABASE_URL."
+        prog="python -m app.modules.rfp.migrate", description="Crea las tablas rfp_* y sus columnas nuevas en la base de DATABASE_URL."
     )
     parser.add_argument("--dry-run", action="store_true", help="Solo imprime la SQL pendiente; no escribe nada")
     parser.add_argument("--allow-demo", action="store_true",
@@ -178,7 +202,7 @@ def run(argv: Sequence[str] | None = None, settings: Settings | None = None) -> 
         return DATABASE_UNAVAILABLE_EXIT
 
     if not statements:
-        print("Nada que migrar: las tablas rfp_*, sus índices, RLS y los permisos ya están.")
+        print("Nada que migrar: las tablas rfp_*, sus columnas, sus índices, RLS y los permisos ya están.")
         return 0
     print("SQL pendiente (no se ha aplicado):" if args.dry_run else "Aplicado en una transacción:")
     for statement in statements:

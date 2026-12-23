@@ -505,6 +505,13 @@ Decisiones del usuario en `docs/telemetry/capture-analysis.md` y en el plan, §1
 - **El modelo propone y el código comprueba:** cifras y datos literales contra los fragmentos citados, moneda por sede, responsables del vocabulario compartido y departamentos cerrados a los tres del BRIEFING.
 - **`RetryableTaskError(retry_after=…)`** en `task_queue`: cualquier tarea puede pedir una espera mayor que la de la cola (el 429 del gateway pide 60 s).
 
+### Generación y evaluación de respuestas a RFP (Hito 9, Parte 2; rama `feature/rfp-response-generation`)
+
+**Fuentes:** el master prompt del usuario del 2026-12-23 y el BRIEFING del Hito 9 (`contexts/`, ignorado por git). Análisis en [`docs/rfp/response-analysis.es.md`](../docs/rfp/response-analysis.es.md). No se duplican aquí.
+
+- **Los estados de la Parte 2 van en una columna propia, `rfp_tickets.response_status`:** el `CHECK` de `status` solo admite los de la Parte 1 y en Supabase solo se añade. El estado del ticket lo da `business_status()` (`app/modules/rfp/models.py`). La Parte 3 tendrá la misma restricción.
+- **`migrate.py` de `rfp` añade columnas además de tablas**, cada una con su `CHECK` en el mismo `ADD COLUMN`. Nunca toca una restricción existente.
+
 ### Docker (#infra-40)
 
 **Implementación (2026-10-22/25, rama `feature/docker-dev-env`; guía en [`docs/local-development.md`](../docs/local-development.md), revisión en [`docs/infra-40-review.md`](../docs/infra-40-review.md)):** decisiones técnicas permanentes, tomadas por el usuario (D1–D7 y posteriores) y pendientes de revisión por el tech lead.
