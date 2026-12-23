@@ -166,7 +166,7 @@ class TicketStore:
             if ticket is None:
                 raise NotReprocessableError("no existe ningún ticket con ese id")
             if ticket.status != TicketStatus.ANALIZANDO:
-                raise NotReprocessableError(f"el ticket ya está en «{ticket.status}», que es un estado final")
+                raise NotReprocessableError(f"el ticket ya está en «{ticket.status}»: su análisis terminó")
             if ticket.pipeline_state == PipelineState.RUNNING and not _is_stale(ticket):
                 raise NotReprocessableError("el ticket se está analizando ahora mismo")
             ticket.pipeline_state = PipelineState.QUEUED

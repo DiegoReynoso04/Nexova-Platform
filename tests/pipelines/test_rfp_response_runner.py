@@ -53,7 +53,7 @@ def test_only_one_run_can_take_the_ticket(engine):
     store = ResponseStore(engine)
     assert store.claim_response(TICKET, "task-1") is not None
     ticket = read_ticket(engine)
-    assert (ticket.response_status, ticket.handoff_status, ticket.pipeline_state) == ("generando_borrador", "consumed", "running")
+    assert (ticket.status, ticket.handoff_status, ticket.pipeline_state) == ("generando_borrador", "consumed", "running")
     assert store.claim_response(TICKET, "task-2") is None
     assert read_ticket(engine).pipeline_task_id == "task-1"
 
@@ -63,8 +63,8 @@ def test_only_one_run_can_take_the_ticket(engine):
     {"status": "descartado", "handoff_status": None, "pipeline_state": None},
     {"handoff_status": "consumed"},
     {"pipeline_state": None},  # de antes de la Parte 2: solo entra con el script
-    {"handoff_status": "consumed", "response_status": "en_evaluacion", "handoff_p3_status": "ready"},
-    {"handoff_status": "consumed", "response_status": "needs_human_review", "handoff_p3_status": "ready"},
+    {"handoff_status": "consumed", "status": "en_evaluacion", "handoff_p3_status": "ready"},
+    {"handoff_status": "consumed", "status": "needs_human_review", "handoff_p3_status": "ready"},
 ])
 def test_a_ticket_that_is_not_waiting_is_left_alone(engine, fields):
     add_ticket(engine, handoff(SOPORTE), **fields)
@@ -109,8 +109,7 @@ def test_a_transient_failure_waits_for_its_retry_without_a_new_business_status(e
     assert (caught.value.transient, caught.value.retry_after) == (True, 30)
     assert "secreto" not in str(caught.value)
     ticket = read_ticket(engine)
-    assert (ticket.status, ticket.response_status, ticket.pipeline_state, ticket.last_error_cause) == (
-        "analisis_completo", "generando_borrador", "queued", "rate_limited")
+    assert (ticket.status, ticket.pipeline_state, ticket.last_error_cause) == ("generando_borrador", "queued", "rate_limited")
     assert respond(engine) == "completed"
     ticket = read_ticket(engine)
     assert (ticket.pipeline_attempts, ticket.pipeline_state, ticket.last_error_cause) == (2, None, None)
@@ -139,11 +138,11 @@ def test_the_soft_time_limit_reaches_the_queue(engine):
 
 def test_a_run_that_died_becomes_failed_and_can_be_relaunched(engine):
     started = utc_now() - timedelta(seconds=STALE_AFTER_SECONDS + 60)
-    add_ticket(engine, handoff(SOPORTE), response_status="en_evaluacion", handoff_status="consumed", pipeline_state="running",
+    add_ticket(engine, handoff(SOPORTE), status="en_evaluacion", handoff_status="consumed", pipeline_state="running",
                pipeline_task_id="muerta", pipeline_run_id=uuid4(), pipeline_started_at=started)
     assert ResponseStore(engine).recover_stale() == [TICKET]
     ticket = read_ticket(engine)
-    assert (ticket.response_status, ticket.pipeline_state, ticket.last_error_cause) == ("en_evaluacion", "failed", "stale")
+    assert (ticket.status, ticket.pipeline_state, ticket.last_error_cause) == ("en_evaluacion", "failed", "stale")
     ResponseStore(engine).queue_response(TICKET)
     assert respond(engine) == "completed"
 
@@ -193,7 +192,7 @@ def test_a_finished_analysis_leaves_the_ticket_queued_for_the_response(engine, t
     analyser = type("WithText", (Analyser,), {"_read": lambda self, _ticket_id: FORMAL_RFP})(TicketStore(engine), tmp_path, ScriptedModel(ANSWERS))
     assert analyser.process(ticket_id, task_id="a", retries_left=True) == "completed"
     ticket = read_ticket(engine)
-    assert (ticket.status, ticket.pipeline_state, ticket.response_status) == ("analisis_completo", "queued", None)
+    assert (ticket.status, ticket.pipeline_state, ticket.handoff_status) == ("analisis_completo", "queued", "pending")
     store = ResponseStore(engine)
     assert store.is_queued(ticket_id) is True
     # Con los mismos departamentos que decidió el análisis, aunque sus borradores no pasen.
@@ -208,7 +207,7 @@ def test_a_message_that_cannot_be_published_is_a_visible_failure(engine):
     store = ResponseStore(engine)
     store.launch_failed(TICKET, "OperationalError")
     ticket = read_ticket(engine)
-    assert (ticket.pipeline_state, ticket.last_error_class, ticket.response_status) == ("failed", "OperationalError", None)
+    assert (ticket.pipeline_state, ticket.last_error_class, ticket.status) == ("failed", "OperationalError", "analisis_completo")
     store.queue_response(TICKET)
     assert respond(engine) == "completed"
 

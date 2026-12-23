@@ -1,4 +1,4 @@
-"""Crea las tablas `rfp_*` y las columnas que falten (Hito 9, Partes 1 y 2). Solo añade: nunca cambia ni borra lo que existe.
+"""Crea las tablas `rfp_*` y lo que les falte (Hito 9, Partes 1 y 2). Solo añade, con una excepción: `rfp_tickets.status`.
 
 Ejecución (desde `services/api`, con el venv del servicio, o en el contenedor `api`):
 
@@ -10,6 +10,9 @@ demo) se niega salvo con `--allow-demo`, que solo se usa con la autorización de
 
 - El DDL se compila de los modelos (`models.py`), para que no diverjan.
 - Una columna nueva lleva dentro su `CHECK`: así no hace falta tocar una restricción que ya existe.
+- **La excepción, autorizada por el usuario:** `status` es la única fuente del estado de negocio. Si su
+  `CHECK` no admite los estados de la Parte 2, se sustituye; si queda la columna `response_status` de
+  una versión anterior de esa parte, su valor se copia a `status` y la columna se borra.
 - RLS sin políticas en todas las tablas y `REVOKE ALL` a `PUBLIC` y a los roles de la Data
   API de Supabase que existan: solo entra la API, que conecta como dueña. Antes de confirmar
   se comprueba que ninguno de esos roles conserva privilegios; si no, se deshace todo.
@@ -32,12 +35,19 @@ from sqlalchemy.sql import visitors
 from app.core.config import ConfigError, Settings
 from app.modules.inventory.database import build_engine
 
-from .models import RFP_TABLES
+from nexova_shared.rfp import TicketStatus
+
+from .models import RFP_TABLES, RfpTicket
 
 POSTGRESQL_BACKEND = "postgresql"
 LOCAL_HOSTS = frozenset({"localhost", "127.0.0.1", "::1"})
 SUPABASE_ROLES = ("anon", "authenticated", "service_role")
 TABLE_PRIVILEGES = ("SELECT", "INSERT", "UPDATE", "DELETE", "TRUNCATE", "REFERENCES", "TRIGGER")
+
+TICKETS = RfpTicket.__tablename__
+STATUS_CHECK = "ck_rfp_tickets_status"
+# Donde una versión anterior de la Parte 2 guardaba su estado, con su propio `CHECK`.
+OLD_STATUS_COLUMN = "response_status"
 
 CONFIG_ERROR_EXIT = 1
 DATABASE_UNAVAILABLE_EXIT = 2
@@ -56,6 +66,8 @@ class TableState:
     indexes: frozenset[str] = frozenset()
     row_level_security: bool = False
     granted: bool = False
+    # Solo de `rfp_tickets`: los estados que admite su `CHECK` (vacío si no lo tiene).
+    statuses: frozenset[str] = frozenset()
 
 
 def _compiled(element: CreateTable | CreateIndex | CreateColumn | CheckConstraint) -> str:
@@ -78,6 +90,18 @@ def add_column_statement(table: Table, column: Column) -> str:
     return " ".join([f"ALTER TABLE {table.name} ADD COLUMN IF NOT EXISTS {_compiled(CreateColumn(column))}", *map(_check, checks)])
 
 
+def status_statements(state: TableState) -> list[str]:
+    """Lo que falta para que `status` guarde todos los estados. El `CHECK`, primero: la copia ya usa los nuevos."""
+    statements = []
+    if not state.statuses.issuperset(TicketStatus):
+        check = next(item for item in RfpTicket.__table__.constraints if item.name == STATUS_CHECK)  # type: ignore[attr-defined]
+        statements.append(f"ALTER TABLE {TICKETS} DROP CONSTRAINT IF EXISTS {STATUS_CHECK}, ADD {_check(check)}")
+    if OLD_STATUS_COLUMN in state.columns:  # su CHECK se borra con ella
+        statements += [f"UPDATE {TICKETS} SET status = {OLD_STATUS_COLUMN} WHERE {OLD_STATUS_COLUMN} IS NOT NULL",
+                       f"ALTER TABLE {TICKETS} DROP COLUMN {OLD_STATUS_COLUMN}"]
+    return statements
+
+
 def revoke_statement(table: str, supabase_roles: Sequence[str]) -> str:
     return f"REVOKE ALL ON {table} FROM {', '.join(('PUBLIC', *supabase_roles))}"
 
@@ -91,6 +115,8 @@ def pending_statements(states: dict[str, TableState], supabase_roles: Sequence[s
             statements.append(_compiled(CreateTable(table, if_not_exists=True)))
         else:
             statements += [add_column_statement(table, column) for column in table.columns if column.name not in state.columns]
+            if table.name == TICKETS:
+                statements += status_statements(state)
         for index in sorted(table.indexes, key=lambda item: str(item.name)):
             if index.name not in state.indexes:
                 statements.append(_compiled(CreateIndex(index, if_not_exists=True)))
@@ -135,7 +161,12 @@ def _state_of(connection: Connection, table: Table, roles: Sequence[str]) -> Tab
         text("SELECT indexname FROM pg_indexes WHERE schemaname = 'public' AND tablename = :table"), {"table": table.name}
     ).scalars()
     security = connection.execute(text("SELECT relrowsecurity FROM pg_class WHERE oid = to_regclass(:table)"), qualified).scalar_one()
-    return TableState(True, frozenset(columns), frozenset(indexes), bool(security), _granted(connection, table.name, roles))
+    check = connection.execute(
+        text("SELECT pg_get_constraintdef(oid) FROM pg_constraint WHERE conrelid = to_regclass(:table) AND conname = :name"),
+        qualified | {"name": STATUS_CHECK},
+    ).scalar_one_or_none()
+    return TableState(True, frozenset(columns), frozenset(indexes), bool(security), _granted(connection, table.name, roles),
+                      frozenset((check or "").split("'")[1::2]))  # los literales van entre comillas
 
 
 def migrate(engine: Engine, *, dry_run: bool) -> list[str]:
@@ -202,7 +233,7 @@ def run(argv: Sequence[str] | None = None, settings: Settings | None = None) -> 
         return DATABASE_UNAVAILABLE_EXIT
 
     if not statements:
-        print("Nada que migrar: las tablas rfp_*, sus columnas, sus índices, RLS y los permisos ya están.")
+        print("Nada que migrar: las tablas rfp_*, sus columnas, sus estados, sus índices, RLS y los permisos ya están.")
         return 0
     print("SQL pendiente (no se ha aplicado):" if args.dry_run else "Aplicado en una transacción:")
     for statement in statements:

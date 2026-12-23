@@ -15,7 +15,7 @@ from task_queue.names import RFP_INTAKE_TASK
 from app.core.errors import ApiError, TaskQueueUnavailableError
 
 from .files import RAW_PDF_PREFIX, clean_filename, delete_pdf, pdf_name, read_pdf, save_pdf
-from .models import RfpDepartmentSection, RfpMetadata, RfpPipelineRun, RfpSectionIteration, RfpTicket, business_status
+from .models import RfpDepartmentSection, RfpMetadata, RfpPipelineRun, RfpSectionIteration, RfpTicket
 from .schemas import (
     PipelineStatus,
     RfpAnalysisSummary,
@@ -93,7 +93,7 @@ def _summary_fields(ticket: RfpTicket, metadata: RfpMetadata | None) -> dict[str
     return {
         "ticket_id": ticket.ticket_id,
         "original_filename": ticket.original_filename,
-        "status": business_status(ticket),
+        "status": ticket.status,
         "pipeline": _pipeline(ticket),
         "client_name": metadata.client_name if metadata else None,
         "departments": _departments(metadata.departments_needed if metadata else None),

@@ -6,9 +6,8 @@ estados de negocio y la regla de moneda son los del BRIEFING del Hito 9 (§2.1, 
 §5); el estado técnico y las causas de fallo son decisiones de implementación
 (`docs/rfp/analysis.es.md` §3 E).
 
-Los estados de la Parte 1 se guardan en `rfp_tickets.status` y los de la Parte 2, en
-`rfp_tickets.response_status`: la primera columna tiene un `CHECK` cerrado en una base con datos
-y la Parte 2 solo puede añadir (`docs/rfp/response-analysis.es.md` §2 C). Los de la Parte 3 no están.
+Los estados de las Partes 1 y 2 se guardan en `rfp_tickets.status`, la única fuente del estado de
+negocio. Los de la Parte 3 no están.
 """
 
 from collections.abc import Mapping
@@ -105,10 +104,6 @@ class TicketStatus(StrEnum):
     EN_EVALUACION = "en_evaluacion"
     NEEDS_HUMAN_REVIEW = "needs_human_review"
 
-
-# Qué estados guarda cada columna de `rfp_tickets`.
-INTAKE_STATUSES: Final = (TicketStatus.ANALIZANDO, TicketStatus.DESCARTADO, TicketStatus.ANALISIS_COMPLETO)
-RESPONSE_STATUSES: Final = (TicketStatus.GENERANDO_BORRADOR, TicketStatus.EN_EVALUACION, TicketStatus.NEEDS_HUMAN_REVIEW)
 
 
 class SectionStatus(StrEnum):

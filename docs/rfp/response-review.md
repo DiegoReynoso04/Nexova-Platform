@@ -8,7 +8,7 @@ How to try Part 2 of Milestone 9 end to end. Design in [`response-design.md`](./
 
 1. The Part 1 `.env`. `QDRANT_URL` is optional: without it, drafts are written without the knowledge base.
 2. `docker compose up -d --build` and `docker compose ps`: `api`, `worker`, `redis`, `qdrant` and `flower` `healthy`, and `ui` running. The worker does not reload by itself: after changing the pipeline, `docker compose restart worker`.
-3. The new tables and columns. In the demo database **they are already there**. In another one:
+3. The tables, the new columns and the statuses. In the demo database **they are already there**. In another one:
 
 ```powershell
 docker compose exec api python -m app.modules.rfp.migrate --dry-run
@@ -107,4 +107,4 @@ Through the API, `GET /rfp/tickets/{ticket_id}/iterations` returns every draft w
 
 ## 7. Data a test leaves behind
 
-Every upload creates rows in the `DATABASE_URL` database (the demo) and two files in `data/raw/rfp/`. This branch left three new tickets and answered seven that already existed. Nothing was deleted.
+Every upload creates rows in the `DATABASE_URL` database (the demo) and two files in `data/raw/rfp/`. This branch left four new tickets and answered seven that already existed. Nothing was deleted.

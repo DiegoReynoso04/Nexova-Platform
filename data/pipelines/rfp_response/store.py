@@ -18,7 +18,7 @@ from typing import Any
 from uuid import UUID, uuid4
 
 from app.modules.rfp.evaluation import EvaluationResult
-from app.modules.rfp.models import RfpDepartmentSection, RfpPipelineRun, RfpSectionIteration, RfpTicket, business_status, utc_now
+from app.modules.rfp.models import RfpDepartmentSection, RfpPipelineRun, RfpSectionIteration, RfpTicket, utc_now
 from app.modules.rfp.response_handoff import ResponseHandoff
 from nexova_shared.rfp import (DepartmentId, FailureCause, HandoffStatus, PipelineName, PipelineState, ResponseHandoffStatus, RunOutcome,
                                SectionStatus, TicketStatus, validate_transition)
@@ -68,8 +68,8 @@ def _has_departments(ticket: RfpTicket) -> bool:
 
 def _waiting(ticket: RfpTicket) -> bool:
     """El análisis terminó y nadie ha empezado la respuesta."""
-    return (ticket.status == TicketStatus.ANALISIS_COMPLETO and ticket.response_status is None
-            and ticket.handoff_status == HandoffStatus.PENDING and _has_departments(ticket))
+    return (ticket.status == TicketStatus.ANALISIS_COMPLETO and ticket.handoff_status == HandoffStatus.PENDING
+            and _has_departments(ticket))
 
 
 class ResponseStore(TicketStore):
@@ -100,8 +100,8 @@ class ResponseStore(TicketStore):
                 raise NotReprocessableError("la respuesta ya está terminada")
             if ticket.status == TicketStatus.ANALISIS_COMPLETO and not _has_departments(ticket):
                 raise NotReprocessableError("la solicitud no necesita a ningún departamento")
-            if not _waiting(ticket) and ticket.response_status not in IN_PROGRESS:
-                raise NotReprocessableError(f"el ticket está en «{business_status(ticket).value}» y hace falta «{TicketStatus.ANALISIS_COMPLETO.value}»")
+            if not _waiting(ticket) and ticket.status not in IN_PROGRESS:
+                raise NotReprocessableError(f"el ticket está en «{ticket.status}» y hace falta «{TicketStatus.ANALISIS_COMPLETO.value}»")
             ticket.pipeline_state = PipelineState.QUEUED
             ticket.pipeline_run_id = None
             ticket.updated_at = utc_now()
@@ -130,10 +130,10 @@ class ResponseStore(TicketStore):
             if ticket.pipeline_state == PipelineState.RUNNING and ticket.pipeline_task_id != task_id and not _is_stale(ticket):
                 return None
             now, first = utc_now(), _waiting(ticket)
-            if not first and (ticket.response_status not in IN_PROGRESS or ticket.handoff_p3_status is not None):
+            if not first and (ticket.status not in IN_PROGRESS or ticket.handoff_p3_status is not None):
                 return None
             if first:
-                ticket.response_status = validate_transition(ticket.status, TicketStatus.GENERANDO_BORRADOR)
+                ticket.status = validate_transition(ticket.status, TicketStatus.GENERANDO_BORRADOR)
                 ticket.handoff_status = HandoffStatus.CONSUMED
                 ticket.last_error_class = ticket.last_error_cause = ticket.last_error_at = None
             run = ResponseRun(self, ticket_id, uuid4(), 1 if first else ticket.pipeline_attempts + 1)
@@ -160,7 +160,7 @@ class ResponseRun:
     def _owned(self) -> Iterator[tuple[Session, RfpTicket]]:
         with self.store._session() as session:
             ticket = session.get(RfpTicket, self.ticket_id, with_for_update=True)
-            if ticket is None or ticket.pipeline_run_id != self.run_id or ticket.response_status not in IN_PROGRESS:
+            if ticket is None or ticket.pipeline_run_id != self.run_id or ticket.status not in IN_PROGRESS:
                 raise LostTicketError("the ticket does not belong to this run")
             yield session, ticket
             ticket.updated_at = utc_now()
@@ -201,8 +201,8 @@ class ResponseRun:
             section = self._section(session, department_id)
             section.iteration, section.section_status = iteration, SectionStatus.EVALUATING
             section.draft_content, section.evaluation_results = draft, None
-            if ticket.response_status == TicketStatus.GENERANDO_BORRADOR:  # el primero que llega; el ticket no vuelve atrás
-                ticket.response_status = validate_transition(ticket.response_status, TicketStatus.EN_EVALUACION)
+            if ticket.status == TicketStatus.GENERANDO_BORRADOR:  # el primero que llega; el ticket no vuelve atrás
+                ticket.status = validate_transition(ticket.status, TicketStatus.EN_EVALUACION)
 
     def save_iteration(self, record: IterationRecord) -> None:
         department_id, document = record.evaluation.department_id, record.evaluation.document()
@@ -218,7 +218,7 @@ class ResponseRun:
     def finish(self, handoff: ResponseHandoff) -> None:
         with self._owned() as (_, ticket):
             if handoff.needs_human_review:
-                ticket.response_status = validate_transition(ticket.response_status or "", TicketStatus.NEEDS_HUMAN_REVIEW)
+                ticket.status = validate_transition(ticket.status, TicketStatus.NEEDS_HUMAN_REVIEW)
             ticket.handoff_p3_payload = handoff.document()
             ticket.handoff_p3_status = ResponseHandoffStatus.READY
             ticket.pipeline_state = None

@@ -509,8 +509,8 @@ Decisiones del usuario en `docs/telemetry/capture-analysis.md` y en el plan, §1
 
 **Fuentes:** el master prompt del usuario del 2026-12-23 y el BRIEFING del Hito 9 (`contexts/`, ignorado por git). Análisis en [`docs/rfp/response-analysis.es.md`](../docs/rfp/response-analysis.es.md), diseño en [`docs/rfp/response-design.es.md`](../docs/rfp/response-design.es.md), contrato en SPECS Parte N. No se duplican aquí.
 
-- **Los estados de la Parte 2 van en una columna propia, `rfp_tickets.response_status`:** el `CHECK` de `status` solo admite los de la Parte 1 y en Supabase solo se añade. El estado del ticket lo da `business_status()` (`app/modules/rfp/models.py`). La Parte 3 tendrá la misma restricción.
-- **`migrate.py` de `rfp` añade columnas además de tablas**, cada una con su `CHECK` en el mismo `ADD COLUMN`. Nunca toca una restricción existente.
+- **`rfp_tickets.status` es la única fuente del estado de negocio** en las Partes 1 y 2 (desde el 2026-12-23; antes, la rama usaba una columna `response_status`, ya borrada). Un estado nuevo en `TicketStatus` hace que `migrate.py` amplíe el `CHECK`; la Parte 3 puede seguir igual. En la demo, cambiar una restricción existente necesita la autorización del usuario.
+- **`migrate.py` de `rfp` añade columnas además de tablas**, cada una con su `CHECK` en el mismo `ADD COLUMN`. La única restricción existente que toca es la de `status`.
 - **Un subgrafo por departamento, llamado desde un nodo que captura su fallo:** así un departamento no bloquea a otro. El progreso está en `rfp_section_iterations`, no en un checkpointer.
 - **El análisis deja el ticket en `queued` para la respuesta en su misma transacción** y después publica el mensaje; si no puede, el ticket queda `failed`, a la vista. Los tickets anteriores a la Parte 2 (`pipeline_state` nulo) solo entran con el script.
 - **El worker tiene ahora `QDRANT_URL`** (la consulta a la base de conocimiento es opcional), pero no `RAG_TOP_K` ni `RAG_MIN_SCORE`.

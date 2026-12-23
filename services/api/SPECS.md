@@ -1212,7 +1212,7 @@ Análisis y decisiones: [`docs/rfp/response-analysis.es.md`](../../docs/rfp/resp
 
 Solo se añaden campos y valores; las rutas y los errores de la Parte M no cambian.
 
-- **`status`** admite además `generando_borrador`, `en_evaluacion` (sin tilde) y `needs_human_review`. Es el estado efectivo: `response_status` si existe y, si no, la columna `status` (`business_status()`).
+- **`status`** admite además `generando_borrador`, `en_evaluacion` (sin tilde) y `needs_human_review`. Es la columna `rfp_tickets.status`, la única fuente del estado de negocio en las Partes 1 y 2.
 - **`handoff_p3_status`** (lista y detalle): `null`, `ready` (todas las secciones han terminado) o `consumed` (lo pondrá la Parte 3). `en_evaluacion` con `ready` significa que todas han pasado.
 - **`pipeline.state`** describe también la respuesta: `queued` en cuanto termina el análisis de un ticket con departamentos, y `null` al acabar.
 - **`department_sections[].draft`:** `null` hasta que se empieza; después, `section_status` (`generating`, `evaluating`, `passed`, `needs_human_review`), `iteration`, `max_iterations`, `content` (texto plano o `null`), `evaluation` (`EvaluationResult` de ese borrador, o `null` mientras se evalúa) y `updated_at`.
@@ -1228,5 +1228,5 @@ Bearer, cualquier rol, `Cache-Control: no-store`. **200** con cada borrador eval
 
 ## 75. Tablas y tests
 
-- Se añaden columnas a `rfp_tickets`, `rfp_department_sections` y `rfp_pipeline_runs`, y la tabla `rfp_section_iterations`, con el mismo `python -m app.modules.rfp.migrate`. Nunca se cambia una restricción existente.
+- Se añaden columnas a `rfp_tickets`, `rfp_department_sections` y `rfp_pipeline_runs`, y la tabla `rfp_section_iterations`, con el mismo `python -m app.modules.rfp.migrate`. La única restricción existente que cambia es `ck_rfp_tickets_status`, que se amplía con los estados de la Parte 2.
 - **Tests:** los tres `tests/test_rfp_*.py`. El ciclo, en `tests/pipelines/test_rfp_{evaluators,generators,response_graph,response_runner}.py`.

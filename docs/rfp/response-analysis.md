@@ -10,7 +10,7 @@ Branch `feature/rfp-response-generation`, created from `main` at `cbd9193` (the 
 
 - **Handoff.** `HandoffPayload` ([`handoff.py`](../../services/api/app/modules/rfp/handoff.py)) forbids unknown fields and fixes `contract_version = "1.0"`; [`handoff-schema.json`](./handoff-schema.json) is generated from that model and a test requires them to match. Validating with the model is validating with the schema, without a new JSON Schema dependency.
 - **Real tickets.** The database has Part 1 tickets in `analisis_completo` with `handoff_status = pending`: from `nexova-request-1` (selection and training, EUR) and `nexova-request-2` (support, USD).
-- **The `CHECK` on `rfp_tickets.status`** only accepts `analizando`, `descartado` and `analisis_completo` (read from `pg_constraint`). Storing `generando_borrador` there fails. Widening it needs a `DROP CONSTRAINT` on an existing table, and the assignment only allows adding tables or columns. See §2 C.
+- **The `CHECK` on `rfp_tickets.status`** only accepts `analizando`, `descartado` and `analisis_completo` (read from `pg_constraint`). Storing `generando_borrador` there fails. Widening it needs a `DROP CONSTRAINT` on an existing table, and the initial brief only allowed adding tables or columns; it was authorised later (§7, change 10).
 - **Technical state.** `pipeline_state`, `pipeline_attempts`, `pipeline_run_id` and `last_error_*` do not depend on the business status, and neither does `TicketStore.recover_stale` ([`store.py`](../../data/pipelines/rfp_intake/store.py)): they work for Part 2 as they are.
 - **`rfp_pipeline_runs`** does not say which pipeline a run belongs to, and the API shows the ticket's latest one. A column is needed to tell them apart.
 - **Queue.** A task is registered in [`tasks.py`](../../services/task_queue/tasks.py) with its own limits. `visibility_timeout` is 600 s: no task may get close to it.
@@ -25,8 +25,8 @@ Branch `feature/rfp-response-generation`, created from `main` at `cbd9193` (the 
 
 - **A.** `memory-bank/progress.md` says Part 1 is in `main` with PR #46.
 - **B. Trigger.** When Part 1 stores an analysis with departments, it leaves the ticket `queued` in the same transaction, and the task publishes `task_queue.rfp_response`. That task claims the ticket in another transaction: `analisis_completo` + `pending` → `consumed` + `generando_borrador`. If it cannot, it does nothing. `scripts/rfp_tickets.py respond <ticket_id>` launches it on a ticket that is already complete.
-- **C. Statuses.** New column **`rfp_tickets.response_status`** with `generando_borrador`, `en_evaluacion` and `needs_human_review`. `status` stays at `analisis_completo`, which is what the ticket asks for ("do not rewrite this status"). The ticket's status is `response_status` when set and `status` otherwise; the rule lives in one function and the API publishes only the result. `en_evaluacion` has **no accent** in the database and the API, like `analisis_completo`; the interface writes "En evaluación". The ticket moves to `en_evaluacion` when the first draft reaches its evaluators and never goes back; the finer detail is in each section. If everything passes, it stays in `en_evaluacion` with `handoff_p3_status = ready`, shown in the interface as "Evaluación completa".
-- **D. Data.** Additions only: columns in `rfp_tickets`, `rfp_department_sections` and `rfp_pipeline_runs` (`pipeline`), and the `rfp_section_iterations` table.
+- **C. Statuses.** `rfp_tickets.status` is the **only source** of the business status in Parts 1 and 2: `analisis_completo` → `generando_borrador` → `en_evaluacion` → `needs_human_review`. Its `CHECK` is widened with the three new statuses. (Until change 10 in §7 they lived in a separate column.) `en_evaluacion` has **no accent** in the database and the API, like `analisis_completo`; the interface writes "En evaluación". The ticket moves to `en_evaluacion` when the first draft reaches its evaluators and never goes back; the finer detail is in each section. If everything passes, it stays in `en_evaluacion` with `handoff_p3_status = ready`, shown in the interface as "Evaluación completa".
+- **D. Data.** Apart from the `CHECK` on `status`, additions only: columns in `rfp_tickets`, `rfp_department_sections` and `rfp_pipeline_runs` (`pipeline`), and the `rfp_section_iterations` table.
 - **E. Graph.** `data/pipelines/rfp_response/`: a main graph and one subgraph per department with its cycle. The limit, `MAX_ITERATIONS = 3`, lives in `nexova_shared.rfp`, because the graph and the interface ("2 de 3") both use it.
 - **F. Trace.** In `rfp_pipeline_runs`, in the Part 1 format plus department, iteration and each evaluator's result.
 - **G. Interface.** In `/rfp` and `/rfp/[ticketId]`, with no new app.
@@ -40,7 +40,7 @@ Branch `feature/rfp-response-generation`, created from `main` at `cbd9193` (the 
 
 ## 4. Decisions taken without asking
 
-1. **`response_status` instead of widening `status`** (see C).
+1. **A `response_status` column instead of widening `status`.** Withdrawn: see §7, change 10.
 2. **A technical failure does not use up iterations.** If the model does not answer for one department, the others run to the end; then the task fails and the queue repeats it. The retry resumes only what is missing, from the last stored iteration.
 3. **The handoff to Part 3 waits for every section.** With one section down for a technical failure it is not published: the ticket is `failed` and is relaunched with the script. Running out of iterations is not a technical failure and does reach the handoff.
 4. **A ticket with no departments does not enter Part 2:** there is nothing to write.
@@ -77,3 +77,4 @@ All from 2026-12-23.
 7. **`--max-iterations 1` was not enough to cause a real human review:** both tickets passed the first time. A rule was forced in one process only (readability threshold at 95).
 8. **There is one new read route**, `GET /rfp/tickets/{ticket_id}/iterations`, and none to launch: Part 2 starts by itself.
 9. **The assumption in §1 holds:** in the real runs, sections ended in one to three iterations and under 35 seconds.
+10. **`status` is again the only source of the business status.** The initial brief only allowed additions, so the new statuses went to `response_status`. With the user's explicit authorisation, the migration widens `ck_rfp_tickets_status` (`DROP` + `ADD` in one statement), copies `response_status` to `status` and drops that column with its `CHECK`, all in one transaction. Tested on an ephemeral PostgreSQL from the Part 1 schema and from this branch's: every other value stays identical, the second run does nothing and a failure halfway undoes it all. In Supabase, the same counts before and after (20 tickets; 10 changed `status`).

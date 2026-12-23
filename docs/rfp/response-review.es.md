@@ -8,7 +8,7 @@ Para probar la Parte 2 del Hito 9 de principio a fin. Diseño en [`response-desi
 
 1. El `.env` de la Parte 1. `QDRANT_URL` es opcional: sin ella, los borradores se escriben sin la base de conocimiento.
 2. `docker compose up -d --build` y `docker compose ps`: `api`, `worker`, `redis`, `qdrant` y `flower` en `healthy`, y `ui` en marcha. El worker no recarga solo: tras cambiar el pipeline, `docker compose restart worker`.
-3. Las tablas y columnas nuevas. En la base de la demo **ya están**. En otra:
+3. Las tablas, las columnas nuevas y los estados. En la base de la demo **ya están**. En otra:
 
 ```powershell
 docker compose exec api python -m app.modules.rfp.migrate --dry-run
@@ -107,4 +107,4 @@ Por la API, `GET /rfp/tickets/{ticket_id}/iterations` devuelve cada borrador con
 
 ## 7. Datos que deja una prueba
 
-Cada subida crea filas en la base de `DATABASE_URL` (la demo) y dos archivos en `data/raw/rfp/`. Esta rama dejó tres tickets nuevos y respondió a otros siete que ya existían. No se borró nada.
+Cada subida crea filas en la base de `DATABASE_URL` (la demo) y dos archivos en `data/raw/rfp/`. Esta rama dejó cuatro tickets nuevos y respondió a otros siete que ya existían. No se borró nada.

@@ -6,10 +6,8 @@ from nexova_shared.rfp import (
     CURRENCY_BY_HQ,
     DEPARTMENTS,
     INITIAL_STATUS,
-    INTAKE_STATUSES,
     MAX_ITERATIONS,
     OTHER_ASPECT,
-    RESPONSE_STATUSES,
     ClientHq,
     Currency,
     DepartmentId,
@@ -83,9 +81,8 @@ class StatusTests(unittest.TestCase):
         self.assertEqual(MAX_ITERATIONS, 3)
 
     def test_only_the_statuses_of_parts_1_and_2(self):
-        self.assertEqual([status.value for status in INTAKE_STATUSES], ["analizando", "descartado", "analisis_completo"])
-        self.assertEqual([status.value for status in RESPONSE_STATUSES], ["generando_borrador", "en_evaluacion", "needs_human_review"])
-        self.assertEqual([*INTAKE_STATUSES, *RESPONSE_STATUSES], list(TicketStatus))
+        self.assertEqual([status.value for status in TicketStatus], [
+            "analizando", "descartado", "analisis_completo", "generando_borrador", "en_evaluacion", "needs_human_review"])
         self.assertEqual(INITIAL_STATUS, TicketStatus.ANALIZANDO)
         self.assertEqual([state.value for state in PipelineState], ["queued", "running", "failed"])
 

@@ -83,7 +83,7 @@ def test_a_response_that_passes_leaves_the_ticket_ready_for_part_3(engine):
     outcome, model = respond(engine, good_answers(SOPORTE))
     ticket, section = read_ticket(engine), read_section(engine, SOPORTE)
     assert outcome == "completed"
-    assert (ticket.status, ticket.response_status, ticket.handoff_status) == ("analisis_completo", "en_evaluacion", "consumed")
+    assert (ticket.status, ticket.handoff_status) == ("en_evaluacion", "consumed")
     assert (ticket.handoff_p3_status, ticket.pipeline_state, ticket.pipeline_attempts) == ("ready", None, 1)
     assert (section.section_status, section.iteration) == ("passed", 1)
     assert section.draft_content.startswith(GOOD_BODY[SOPORTE])
@@ -137,7 +137,7 @@ def test_the_limit_ends_in_human_review_with_the_last_draft_and_its_evaluation(e
     _, model = respond(engine, good_answers(SOPORTE) | {"generate_soporte": drafts})
     assert model.count("generate_soporte") == MAX_ITERATIONS == 3
     ticket, section, history = read_ticket(engine), read_section(engine, SOPORTE), read_iterations(engine, SOPORTE)
-    assert (ticket.response_status, ticket.handoff_p3_status, ticket.pipeline_state) == ("needs_human_review", "ready", None)
+    assert (ticket.status, ticket.handoff_p3_status, ticket.pipeline_state) == ("needs_human_review", "ready", None)
     assert (section.section_status, section.iteration, len(history)) == ("needs_human_review", 3, 3)
     assert "Mes a mes" in section.draft_content
     assert section.evaluation_results["compliance"]["rule_ids"] == ["support-sla-24h"]
@@ -150,7 +150,7 @@ def test_the_limit_ends_in_human_review_with_the_last_draft_and_its_evaluation(e
 def test_the_limit_can_only_be_lowered_for_one_run(engine):
     add_ticket(engine, handoff(SOPORTE))
     respond(engine, good_answers(SOPORTE) | {"generate_soporte": draft(SOPORTE, NO_SLA)}, max_iterations=1)
-    assert read_ticket(engine).response_status == "needs_human_review"
+    assert read_ticket(engine).status == "needs_human_review"
     assert len(read_iterations(engine, SOPORTE)) == 1
 
 
@@ -198,7 +198,7 @@ def test_a_technical_failure_of_one_department_lets_the_other_finish_and_is_resu
     with pytest.raises(ResponseFailedError):
         respond(engine, broken)
     ticket = read_ticket(engine)
-    assert (ticket.response_status, ticket.handoff_p3_status) == ("en_evaluacion", None)
+    assert (ticket.status, ticket.handoff_p3_status) == ("en_evaluacion", None)
     assert ticket.pipeline_state in {"queued", "failed"}
     assert read_section(engine, SOPORTE).section_status == "passed"
     assert len(read_iterations(engine, SELECCION)) == 1
@@ -249,7 +249,7 @@ def test_an_invalid_handoff_fails_without_calling_the_model(engine):
         respond(engine, {})
     assert (caught.value.error_class, caught.value.transient) == ("InvalidHandoffError", False)
     ticket = read_ticket(engine)
-    assert (ticket.response_status, ticket.pipeline_state, ticket.last_error_cause) == ("generando_borrador", "failed", "internal")
+    assert (ticket.status, ticket.pipeline_state, ticket.last_error_cause) == ("generando_borrador", "failed", "internal")
 
 
 def test_the_handoff_to_part_3_follows_its_published_schema(engine):

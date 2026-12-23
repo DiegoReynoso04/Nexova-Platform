@@ -149,7 +149,7 @@ Un modelo dice, para cada aspecto que pide el cliente, si la sección lo cubre y
 
 ## 5. Estados
 
-**Del ticket.** `generando_borrador`, `en_evaluacion` y `needs_human_review` van en la columna nueva `response_status`: el `CHECK` de `status` está cerrado a los estados de la Parte 1 y en Supabase solo se añade. `business_status()` da el estado efectivo y es el único que publica la API.
+**Del ticket.** `rfp_tickets.status` es la única fuente, en las Partes 1 y 2. Los estados de la Parte 2 continúan los de la Parte 1 y `validate_transition` rechaza cualquier otro salto ([`rules.py`](../../packages/shared/nexova_shared/rfp/rules.py)); un `CHECK` cierra los valores en la base.
 
 ```mermaid
 stateDiagram-v2
@@ -169,11 +169,11 @@ stateDiagram-v2
 
 ## 6. Datos
 
-Solo se añade, con `python -m app.modules.rfp.migrate` (idempotente):
+Con `python -m app.modules.rfp.migrate` (idempotente). El único cambio sobre lo que ya existía es el `CHECK` de `rfp_tickets.status`, que ahora admite los estados de la Parte 2:
 
 | Tabla | Qué se añade |
 |---|---|
-| `rfp_tickets` | `response_status`, `handoff_p3_status`, `handoff_p3_payload` |
+| `rfp_tickets` | `handoff_p3_status`, `handoff_p3_payload` |
 | `rfp_department_sections` | `iteration`, `section_status`, `updated_at`. Ya existían y ahora se usan `draft_content` y `evaluation_results` |
 | `rfp_pipeline_runs` | `pipeline` (`rfp_intake` o `rfp_response`) |
 | `rfp_section_iterations` (nueva) | Una fila por ticket, departamento e iteración: borrador, fuentes, evaluación, duración y llamadas al modelo |

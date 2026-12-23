@@ -149,7 +149,7 @@ The Fernández Huerta index, the Spanish adaptation of Flesch, from `py-readabil
 
 ## 5. Statuses
 
-**Ticket.** `generando_borrador`, `en_evaluacion` and `needs_human_review` live in the new `response_status` column: the `CHECK` on `status` is closed to the Part 1 statuses and Supabase only takes additions. `business_status()` gives the effective status, the only one the API publishes.
+**Ticket.** `rfp_tickets.status` is the only source, in Parts 1 and 2. The Part 2 statuses follow on from those of Part 1 and `validate_transition` rejects any other jump ([`rules.py`](../../packages/shared/nexova_shared/rfp/rules.py)); a `CHECK` closes the values in the database.
 
 ```mermaid
 stateDiagram-v2
@@ -169,11 +169,11 @@ stateDiagram-v2
 
 ## 6. Data
 
-Additions only, with `python -m app.modules.rfp.migrate` (idempotent):
+With `python -m app.modules.rfp.migrate` (idempotent). The only change to what already existed is the `CHECK` on `rfp_tickets.status`, which now accepts the Part 2 statuses:
 
 | Table | What is added |
 |---|---|
-| `rfp_tickets` | `response_status`, `handoff_p3_status`, `handoff_p3_payload` |
+| `rfp_tickets` | `handoff_p3_status`, `handoff_p3_payload` |
 | `rfp_department_sections` | `iteration`, `section_status`, `updated_at`. `draft_content` and `evaluation_results` already existed and are now used |
 | `rfp_pipeline_runs` | `pipeline` (`rfp_intake` or `rfp_response`) |
 | `rfp_section_iterations` (new) | One row per ticket, department and iteration: draft, sources, evaluation, duration and model calls |

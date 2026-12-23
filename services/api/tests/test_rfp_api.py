@@ -288,7 +288,7 @@ class ReadTests(RfpApiTestCase):
         return RfpDepartmentSection(ticket_id=ticket_id, department_id="soporte", key_aspects=[], open_questions=[], source_excerpts=[], **fields)
 
     def test_a_ticket_in_evaluation_shows_each_draft_with_its_evaluation(self) -> None:
-        ticket_id = self.ticket(status="analisis_completo", response_status="en_evaluacion", handoff_status="consumed", pipeline_state="running")
+        ticket_id = self.ticket(status="en_evaluacion", handoff_status="consumed", pipeline_state="running")
         now = datetime.now(UTC)
         self.add(self.section(ticket_id, section_status="generating", iteration=2, draft_content="Borrador <b>1</b>", evaluation_results=self.EVALUATION),
                  *(RfpPipelineRun(run_id=uuid4(), ticket_id=ticket_id, attempt=1, outcome=outcome, started_at=now + timedelta(minutes=minute),
@@ -314,7 +314,7 @@ class ReadTests(RfpApiTestCase):
         self.assertEqual(self.client.get(f"{URL}/{ticket_id}/iterations").json(), [])
 
     def test_the_iterations_come_in_order(self) -> None:
-        ticket_id = self.ticket(status="analisis_completo", response_status="needs_human_review", handoff_p3_status="ready")
+        ticket_id = self.ticket(status="needs_human_review", handoff_p3_status="ready")
         self.add(self.section(ticket_id, section_status="needs_human_review", iteration=2, draft_content="Dos", evaluation_results=self.EVALUATION))
         self.add(*(RfpSectionIteration(ticket_id=ticket_id, department_id="soporte", iteration=number, run_id=uuid4(), draft_content=text,
                                        sources=["service-lines › Soporte"], evaluation_results=self.EVALUATION, overall_pass=False,

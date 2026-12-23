@@ -4,9 +4,9 @@ PostgreSQL es la fuente de verdad del ticket, de sus metadatos y de los aspectos
 departamento (BRIEFING del Hito 9 §2.3). Las leen la API (`service.py`) y el pipeline del
 worker (`data/pipelines/rfp_intake/store.py`), que importa este módulo sin cargar FastAPI.
 
-- `rfp_tickets`: una fila por PDF subido. El estado de negocio es `business_status`: `status`
-  (Parte 1) o, cuando empieza la Parte 2, `response_status`. `pipeline_*` y `last_error_*` son el
-  estado técnico, aparte; `handoff_*`, el paso a la Parte 2, y `handoff_p3_*`, a la Parte 3.
+- `rfp_tickets`: una fila por PDF subido. `status` es el estado de negocio, en las Partes 1 y 2;
+  `pipeline_*` y `last_error_*`, el técnico, aparte; `handoff_*`, el paso a la Parte 2, y
+  `handoff_p3_*`, a la Parte 3.
 - `rfp_metadata` (1:1): la clasificación, los metadatos extraídos, la legibilidad y el
   tamaño del Markdown.
 - `rfp_department_sections`: una fila por departamento activo, con su último borrador y su
@@ -28,8 +28,6 @@ from uuid import UUID, uuid4
 from nexova_shared.rfp import (
     CURRENCY_BY_HQ,
     INITIAL_STATUS,
-    INTAKE_STATUSES,
-    RESPONSE_STATUSES,
     ClientHq,
     Currency,
     DepartmentId,
@@ -67,12 +65,11 @@ def _one_of(name: str, vocabulary: Iterable[StrEnum]) -> ColumnElement[bool]:
 class RfpTicket(SQLModel, table=True):
     __tablename__ = "rfp_tickets"
     __table_args__ = (
-        CheckConstraint(_one_of("status", INTAKE_STATUSES), name="ck_rfp_tickets_status"),
+        CheckConstraint(_one_of("status", TicketStatus), name="ck_rfp_tickets_status"),
         CheckConstraint(_one_of("pipeline_state", PipelineState), name="ck_rfp_tickets_pipeline_state"),
         CheckConstraint(_one_of("last_error_cause", FailureCause), name="ck_rfp_tickets_last_error_cause"),
         CheckConstraint(_one_of("handoff_status", HandoffStatus), name="ck_rfp_tickets_handoff_status"),
         CheckConstraint(column("pipeline_attempts") >= 0, name="ck_rfp_tickets_attempts_non_negative"),
-        CheckConstraint(_one_of("response_status", RESPONSE_STATUSES), name="ck_rfp_tickets_response_status"),
         CheckConstraint(_one_of("handoff_p3_status", ResponseHandoffStatus), name="ck_rfp_tickets_handoff_p3_status"),
     )
 
@@ -99,15 +96,9 @@ class RfpTicket(SQLModel, table=True):
     handoff_status: HandoffStatus | None = Field(default=None, sa_type=String(VOCABULARY_MAX_LENGTH))
     handoff_payload: dict[str, Any] | None = Field(default=None, sa_type=_JSON)
 
-    # Parte 2. `status` se queda en `analisis_completo`; ver `business_status`.
-    response_status: TicketStatus | None = Field(default=None, sa_type=String(VOCABULARY_MAX_LENGTH))
+    # Lo que la Parte 2 deja a la Parte 3.
     handoff_p3_status: ResponseHandoffStatus | None = Field(default=None, sa_type=String(VOCABULARY_MAX_LENGTH))
     handoff_p3_payload: dict[str, Any] | None = Field(default=None, sa_type=_JSON)
-
-
-def business_status(ticket: RfpTicket) -> TicketStatus:
-    """El estado del ticket: el de la Parte 2 si ya empezó; si no, el de la Parte 1. Único sitio que lo decide."""
-    return TicketStatus(ticket.response_status or ticket.status)
 
 
 class RfpMetadata(SQLModel, table=True):

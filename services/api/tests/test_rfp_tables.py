@@ -14,6 +14,7 @@ from dataclasses import replace
 from unittest import mock
 from uuid import uuid4
 
+from nexova_shared.rfp import TicketStatus
 from sqlalchemy import inspect
 from sqlalchemy.dialects import postgresql
 from sqlalchemy.exc import IntegrityError, OperationalError
@@ -31,7 +32,6 @@ from app.modules.rfp.models import (
     RfpPipelineRun,
     RfpSectionIteration,
     RfpTicket,
-    business_status,
 )
 
 from .support import SERVICE_ROOT, TEST_DATABASE_URL, capture_logs
@@ -42,17 +42,23 @@ LOCAL_URL = "postgresql://probeuser:probe-secret-value@127.0.0.1:5432/rfp_test"
 NAMES = ["rfp_tickets", "rfp_metadata", "rfp_department_sections", "rfp_pipeline_runs", "rfp_section_iterations"]
 IN_PLACE = {
     table.name: migrate.TableState(True, frozenset(column.name for column in table.columns),
-                                   frozenset(str(index.name) for index in table.indexes), True, False)
+                                   frozenset(str(index.name) for index in table.indexes), True, False,
+                                   frozenset(TicketStatus) if table.name == "rfp_tickets" else frozenset())
     for table in RFP_TABLES
 }
+PART_1_STATUSES = frozenset({"analizando", "descartado", "analisis_completo"})
+WIDEN = ("ALTER TABLE rfp_tickets DROP CONSTRAINT IF EXISTS ck_rfp_tickets_status, ADD CONSTRAINT ck_rfp_tickets_status CHECK "
+         "(status IN ('analizando', 'descartado', 'analisis_completo', 'generando_borrador', 'en_evaluacion', 'needs_human_review'))")
+COPY_AND_DROP = ["UPDATE rfp_tickets SET status = response_status WHERE response_status IS NOT NULL",
+                 "ALTER TABLE rfp_tickets DROP COLUMN response_status"]
 # Lo que la Parte 2 añade a las tablas de la Parte 1.
 PART_2_COLUMNS = {
-    "rfp_tickets": {"response_status", "handoff_p3_status", "handoff_p3_payload"},
+    "rfp_tickets": {"handoff_p3_status", "handoff_p3_payload"},
     "rfp_department_sections": {"iteration", "section_status", "updated_at"},
     "rfp_pipeline_runs": {"pipeline"},
 }
 PART_1 = {
-    name: replace(state, columns=state.columns - PART_2_COLUMNS.get(name, set()))
+    name: replace(state, columns=state.columns - PART_2_COLUMNS.get(name, set()), statuses=state.statuses & PART_1_STATUSES)
     for name, state in IN_PLACE.items() if name != "rfp_section_iterations"
 }
 
@@ -82,10 +88,9 @@ class SchemaTests(unittest.TestCase):
         sql = ddl("rfp_tickets")
         for fragment in (
             "ticket_id UUID NOT NULL",
-            "CHECK (status IN ('analizando', 'descartado', 'analisis_completo'))",
+            "CHECK (status IN ('analizando', 'descartado', 'analisis_completo', 'generando_borrador', 'en_evaluacion', 'needs_human_review'))",
             "CHECK (pipeline_state IN ('queued', 'running', 'failed'))",
             "CHECK (handoff_status IN ('pending', 'consumed'))",
-            "CHECK (response_status IN ('generando_borrador', 'en_evaluacion', 'needs_human_review'))",
             "CHECK (handoff_p3_status IN ('ready', 'consumed'))",
             "handoff_payload JSONB",
             "created_at TIMESTAMP WITH TIME ZONE NOT NULL",
@@ -110,9 +115,9 @@ class SchemaTests(unittest.TestCase):
                 self.assertTrue(columns[name].nullable)
         self.assertIn("CHECK (department_id IN ('seleccion', 'capacitacion', 'soporte'))", ddl("rfp_department_sections"))
 
-    def test_the_status_of_a_ticket_is_the_one_of_the_part_it_is_in(self) -> None:
-        self.assertEqual(business_status(ticket(status="analisis_completo")), "analisis_completo")
-        self.assertEqual(business_status(ticket(status="analisis_completo", response_status="en_evaluacion")), "en_evaluacion")
+    def test_the_business_status_has_one_column(self) -> None:
+        columns = {column.name for column in RfpTicket.__table__.columns if column.name.endswith("status")}  # type: ignore[attr-defined]
+        self.assertEqual(columns, {"status", "handoff_status", "handoff_p3_status"})
 
     def test_the_models_load_without_fastapi(self) -> None:
         """El worker los importa: no pueden arrastrar la aplicación HTTP."""
@@ -153,10 +158,12 @@ class ConstraintTests(unittest.TestCase):
     def test_the_vocabularies_are_closed_in_the_database(self) -> None:
         for changes in ({"status": "esperando_aprobación"}, {"pipeline_state": "lost"}, {"last_error_cause": "texto libre"},
                         {"handoff_status": "done"}, {"pipeline_attempts": -1},
-                        {"status": "generando_borrador"}, {"response_status": "analisis_completo"},
-                        {"response_status": "terminado"}, {"handoff_p3_status": "approved"}):
+                        {"status": "terminado"}, {"handoff_p3_status": "approved"}):
             with self.subTest(changes), self.assertRaises(IntegrityError):
                 self.save(ticket(**changes))
+        for status in TicketStatus:
+            with self.subTest(status):
+                self.save(ticket(status=status))
 
     def test_the_currency_can_only_be_the_one_of_the_headquarters(self) -> None:
         for hq, currency in (("España", "EUR"), ("Miami", "USD"), (None, None)):
@@ -243,7 +250,7 @@ class PendingStatementsTests(unittest.TestCase):
         granted = IN_PLACE | {"rfp_metadata": replace(IN_PLACE["rfp_metadata"], granted=True)}
         self.assertEqual(migrate.pending_statements(granted, ("anon",)), ["REVOKE ALL ON rfp_metadata FROM PUBLIC, anon"])
 
-    def test_a_part_1_database_gets_only_the_new_columns_and_the_new_table(self) -> None:
+    def test_a_part_1_database_gets_the_new_columns_the_new_statuses_and_the_new_table(self) -> None:
         statements = migrate.pending_statements(PART_1, ("anon",))
         added = [statement for statement in statements if " ADD COLUMN IF NOT EXISTS " in statement]
         self.assertEqual({(statement.split()[2], statement.split()[8]) for statement in added},
@@ -252,14 +259,27 @@ class PendingStatementsTests(unittest.TestCase):
                       "CONSTRAINT ck_rfp_tickets_handoff_p3_status CHECK (handoff_p3_status IN ('ready', 'consumed'))", added)
         self.assertIn("ALTER TABLE rfp_pipeline_runs ADD COLUMN IF NOT EXISTS pipeline VARCHAR(32) DEFAULT 'rfp_intake' NOT NULL "
                       "CONSTRAINT ck_rfp_pipeline_runs_pipeline CHECK (pipeline IN ('rfp_intake', 'rfp_response'))", added)
-        self.assertEqual([statement.split("(")[0].strip() for statement in statements if statement not in added], [
+        self.assertIn(WIDEN, statements)
+        self.assertEqual([statement.split("(")[0].strip() for statement in statements if statement not in [*added, WIDEN]], [
             "CREATE TABLE IF NOT EXISTS rfp_section_iterations",
             "ALTER TABLE rfp_section_iterations ENABLE ROW LEVEL SECURITY",
             "REVOKE ALL ON rfp_section_iterations FROM PUBLIC, anon",
         ])
 
-    def test_it_only_adds_and_only_touches_its_own_tables(self) -> None:
-        for statement in [*migrate.pending_statements({}, ("anon",)), *migrate.pending_statements(PART_1, ("anon",))]:
+    def test_the_old_column_is_copied_before_it_is_dropped(self) -> None:
+        columns = IN_PLACE["rfp_tickets"].columns | {"response_status"}
+        old = replace(IN_PLACE["rfp_tickets"], columns=columns, statuses=PART_1_STATUSES)
+        self.assertEqual(migrate.pending_statements(IN_PLACE | {"rfp_tickets": old}), [WIDEN, *COPY_AND_DROP])
+        halfway = replace(old, statuses=frozenset(TicketStatus))
+        self.assertEqual(migrate.pending_statements(IN_PLACE | {"rfp_tickets": halfway}), COPY_AND_DROP)
+
+    def test_a_check_that_already_admits_more_is_left_alone(self) -> None:
+        wider = replace(IN_PLACE["rfp_tickets"], statuses=frozenset({*TicketStatus, "otro"}))
+        self.assertEqual(migrate.pending_statements(IN_PLACE | {"rfp_tickets": wider}), [])
+
+    def test_the_rest_only_adds_and_only_touches_its_own_tables(self) -> None:
+        statements = [*migrate.pending_statements({}, ("anon",)), *migrate.pending_statements(PART_1, ("anon",))]
+        for statement in (item for item in statements if item != WIDEN):
             with self.subTest(statement[:60]):
                 self.assertTrue(statement.startswith(("CREATE TABLE IF NOT EXISTS rfp_", "CREATE INDEX IF NOT EXISTS ix_rfp_",
                                                       "ALTER TABLE rfp_", "REVOKE ALL ON rfp_")))

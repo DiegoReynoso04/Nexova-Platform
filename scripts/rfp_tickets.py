@@ -37,7 +37,6 @@ for path in (ROOT / "services" / "api", ROOT / "services", ROOT / "data" / "pipe
     if path.is_dir() and str(path) not in sys.path:  # en la imagen ya están en PYTHONPATH
         sys.path.insert(0, str(path))
 
-from app.modules.rfp.models import business_status  # noqa: E402
 from nexova_shared.rfp import MAX_ITERATIONS  # noqa: E402
 from rfp_intake.store import NotReprocessableError, TicketStore  # noqa: E402
 from rfp_response.runner import Responder, ResponseFailedError  # noqa: E402
@@ -56,7 +55,7 @@ def list_tickets(store: TicketStore, limit: int) -> int:
     for ticket in store.tickets(limit):
         state = ticket.pipeline_state or "-"
         error = f" error={ticket.last_error_cause}/{ticket.last_error_class}" if ticket.last_error_cause else ""
-        print(f"{ticket.ticket_id}  {ticket.created_at:%Y-%m-%d %H:%M}  {business_status(ticket).value:<18}  {state:<7}  "
+        print(f"{ticket.ticket_id}  {ticket.created_at:%Y-%m-%d %H:%M}  {ticket.status:<18}  {state:<7}  "
               f"intentos={ticket.pipeline_attempts}  {ticket.original_filename}{error}")
     return 0
 
