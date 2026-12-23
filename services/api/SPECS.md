@@ -1194,10 +1194,39 @@ Las tres con Bearer, cualquier rol (la bandeja de Ventas es común: un ticket no
 - `metadata` (`null` si se descartó): cliente, sede, moneda (derivada de la sede), servicios, alcance, plazo (tal como lo escribe el documento) y presupuesto. Lo que la RFP no dice es `null`.
 - `department_sections`: una por departamento activo, con su responsable (BRIEFING §2.1), `key_aspects` (cada uno con los fragmentos que lo sostienen), `open_questions` y `source_excerpts` (referencias a los fragmentos, no el documento).
 - `summary`: `overview`, `workstreams` («qué pedir a quién»), `open_questions`, `conflicts` y `unmapped_requests`.
-- `handoff_status` (`pending` al terminar; `consumed` lo pondrá la Parte 2) y `last_run`: nodos en orden con su duración, departamentos y número de llamadas al modelo.
+- `handoff_status` (`pending` al terminar; `consumed` lo pone la Parte 2, §72) y `last_run`: nodos en orden con su duración, departamentos y número de llamadas al modelo.
 
 ## 71. Tablas y configuración
 
 - `rfp_tickets`, `rfp_metadata` (1:1), `rfp_department_sections` (PK ticket + departamento) y `rfp_pipeline_runs` (una fila por corrida, con su trace). En la base de `DATABASE_URL`, con RLS y sin permisos para los roles de la Data API. Solo las crea `python -m app.modules.rfp.migrate` (`--dry-run` primero; `--allow-demo` para una base que no es local): nunca el arranque.
 - `RFP_UPLOAD_DIR` (opcional; por defecto `data/raw/rfp` de la raíz, ignorada por git). En Docker, la misma carpeta montada en `api` y `worker`.
 - **Tests:** `tests/test_rfp_tables.py`, `tests/test_rfp_api.py` y `tests/test_rfp_architecture.py`. El grafo, en `tests/pipelines/test_rfp_*.py`.
+
+---
+
+# Parte N — Generación y evaluación de respuestas a RFP (Hito 9, Parte 2)
+
+Análisis y decisiones: [`docs/rfp/response-analysis.es.md`](../../docs/rfp/response-analysis.es.md); diseño: [`docs/rfp/response-design.es.md`](../../docs/rfp/response-design.es.md); contrato del paso a la Parte 3: [`docs/rfp/handoff-p3-contract.es.md`](../../docs/rfp/handoff-p3-contract.es.md). La API solo lee: el worker lanza la respuesta al terminar el análisis (`task_queue.rfp_response`) y el grafo vive en [`data/pipelines/rfp_response/`](../../data/pipelines/rfp_response/). No hay ruta para lanzarla; un ticket anterior a la Parte 2 entra con `scripts/rfp_tickets.py respond`.
+
+## 72. Lo que cambia en `/rfp/tickets`
+
+Solo se añaden campos y valores; las rutas y los errores de la Parte M no cambian.
+
+- **`status`** admite además `generando_borrador`, `en_evaluacion` (sin tilde) y `needs_human_review`. Es el estado efectivo: `response_status` si existe y, si no, la columna `status` (`business_status()`).
+- **`handoff_p3_status`** (lista y detalle): `null`, `ready` (todas las secciones han terminado) o `consumed` (lo pondrá la Parte 3). `en_evaluacion` con `ready` significa que todas han pasado.
+- **`pipeline.state`** describe también la respuesta: `queued` en cuanto termina el análisis de un ticket con departamentos, y `null` al acabar.
+- **`department_sections[].draft`:** `null` hasta que se empieza; después, `section_status` (`generating`, `evaluating`, `passed`, `needs_human_review`), `iteration`, `max_iterations`, `content` (texto plano o `null`), `evaluation` (`EvaluationResult` de ese borrador, o `null` mientras se evalúa) y `updated_at`.
+- **`last_response_run`:** la última corrida de la respuesta, con la forma de `last_run`, que sigue siendo la del análisis.
+
+## 73. `GET /rfp/tickets/{ticket_id}/iterations`
+
+Bearer, cualquier rol, `Cache-Control: no-store`. **200** con cada borrador evaluado, por departamento e iteración: borrador, fuentes, evaluación, duración y llamadas al modelo. Lista vacía si la respuesta no ha empezado. 404 `rfp_ticket_not_found`; 422 si no es un UUID.
+
+## 74. `EvaluationResult`
+
+`{department_id, readability: {pass, score, details}, relevance: {pass, missing_aspects}, compliance: {pass, rule_ids, violations, checked_rule_ids}, overall_pass, feedback_for_generator}`, en [`app/modules/rfp/evaluation.py`](./app/modules/rfp/evaluation.py). `rule_ids` son las reglas incumplidas. Reglas y umbrales en el diseño, §4.
+
+## 75. Tablas y tests
+
+- Se añaden columnas a `rfp_tickets`, `rfp_department_sections` y `rfp_pipeline_runs`, y la tabla `rfp_section_iterations`, con el mismo `python -m app.modules.rfp.migrate`. Nunca se cambia una restricción existente.
+- **Tests:** los tres `tests/test_rfp_*.py`. El ciclo, en `tests/pipelines/test_rfp_{evaluators,generators,response_graph,response_runner}.py`.

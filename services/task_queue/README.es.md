@@ -14,6 +14,7 @@ Cola de tareas asíncronas de Nexova (ticket DEV-55): Celery, con Redis como bro
 | `names.py` | Los nombres de las tareas, compartidos por la API y el worker |
 | `reports.py` | `build_telemetry_report(engine, start, end)`: las 5 métricas de `services/telemetry/analysis.py` de `[start, end)`, en una transacción con `SET LOCAL statement_timeout` (`TASK_QUEUE_STATEMENT_TIMEOUT_MS`, 110 000 por defecto) |
 | `rfp.py` | La tarea de recepción de RFPs (Hito 9): ejecuta el grafo de `data/pipelines/rfp_intake` para un ticket, con límites propios (240/300 s), y al arrancar el worker recupera las corridas muertas |
+| `rfp.py` (respuesta) | La tarea `task_queue.rfp_response` (Hito 9, Parte 2): escribe y evalúa los borradores de un ticket, con límites de 360/420 s. La publica la tarea anterior al terminar |
 | `memory.py` | Dobles en memoria para los tests (`MemoryStore`, `EagerBackend`); no los usa producción |
 | `base.py` | `ReliableTask`: registra `started`; ante un error transitorio (`errors.RETRYABLE_EXCEPTIONS`: `OperationalError`, `InterfaceError` y `TimeoutError` de SQLAlchemy) reintenta con `retries.backoff_countdown`; si no, o tras `max_retries=3` (4 ejecuciones), registra `dead_letter`, guarda la fila y lanza `TaskFailedError` (redactada). `DeadLetterRequest` registra los límites duros de tiempo desde el proceso principal del worker |
 | `retries.py` | `base · 2^n + uniforme(0, base)`, con base 2 s: 2–4, 4–6 y 8–10 s. Nunca por debajo de `base · 2^n` (el jitter completo de Celery puede dar 0 s) |

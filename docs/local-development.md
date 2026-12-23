@@ -65,6 +65,7 @@ docker compose exec worker celery -A task_queue.celery_app call task_queue.ping 
 - **Ojo, la base:** el worker usa la misma `DATABASE_URL` que la API (la demo). Solo lee `telemetry_events` y, si una tarea falla del todo, escribe en `ops.task_dead_letters`, que no existe hasta migrarla (`python -m task_queue.migrate`, en la demo con `--allow-demo` y solo con confirmación). Mientras no exista, el fallo queda en el log (`status=dead_letter_not_stored`).
 - **Sin worker,** `/telemetry` se queda en «En cola» (deja de consultar a los 10 minutos); **sin Redis,** muestra «El servicio de cálculo no está disponible».
 - **RFPs (Hito 9):** el worker analiza también las solicitudes subidas en `/rfp`, con las cuatro variables `LLM_*`/`*_MODEL` del `.env`. Los PDF quedan en `data/raw/rfp/` (ignorada por git). Tras cambiar `data/pipelines/rfp_intake`, `docker compose restart worker`. Guía: [`docs/rfp/review.es.md`](./rfp/review.es.md).
+- **Respuestas a RFP (Hito 9, Parte 2):** al acabar el análisis, el mismo worker escribe y evalúa los borradores (`data/pipelines/rfp_response`; también pide `docker compose restart worker` tras un cambio). Usa `QDRANT_URL` si está, y sigue sin ella si no. Guía: [`docs/rfp/response-review.es.md`](./rfp/response-review.es.md).
 
 ## 4. Aplicaciones y puertos
 

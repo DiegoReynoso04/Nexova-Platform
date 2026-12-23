@@ -14,6 +14,7 @@ Asynchronous task queue for Nexova (ticket DEV-55): Celery, with Redis as both b
 | `names.py` | Task names shared by the API and the worker |
 | `reports.py` | `build_telemetry_report(engine, start, end)`: the 5 metrics of `services/telemetry/analysis.py` for `[start, end)`, in a transaction with `SET LOCAL statement_timeout` (`TASK_QUEUE_STATEMENT_TIMEOUT_MS`, default 110 000) |
 | `rfp.py` | The RFP intake task (Milestone 9): runs the graph in `data/pipelines/rfp_intake` for one ticket, with its own limits (240/300 s), and recovers dead runs when the worker starts |
+| `rfp.py` (response) | The `task_queue.rfp_response` task (Milestone 9, Part 2): writes and evaluates a ticket's drafts, with 360/420 s limits. The previous task publishes it when it ends |
 | `memory.py` | In-memory doubles for tests (`MemoryStore`, `EagerBackend`); not used in production |
 | `base.py` | `ReliableTask`: logs `started`; on a transient error (`errors.RETRYABLE_EXCEPTIONS`: SQLAlchemy `OperationalError`, `InterfaceError`, `TimeoutError`) retries with `retries.backoff_countdown`; otherwise, or after `max_retries=3` (4 executions), logs `dead_letter`, records the row and raises `TaskFailedError` (redacted). `DeadLetterRequest` records hard time limits from the worker's main process |
 | `retries.py` | `base · 2^n + uniform(0, base)`, base 2 s: 2–4, 4–6 and 8–10 s. Never below `base · 2^n` (Celery's own full jitter can return 0 s) |

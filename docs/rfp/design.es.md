@@ -141,7 +141,7 @@ erDiagram
     }
 ```
 
-El PDF y su Markdown están en `data/raw/rfp/<ticket_id>.pdf` y `.md`, fuera de git. El contrato con la Parte 2 está en [`handoff-contract.es.md`](./handoff-contract.es.md).
+El PDF y su Markdown están en `data/raw/rfp/<ticket_id>.pdf` y `.md`, fuera de git. El contrato con la Parte 2 está en [`handoff-contract.es.md`](./handoff-contract.es.md), y su diseño, en [`response-design.es.md`](./response-design.es.md).
 
 ## 4. Dos estados, no uno
 

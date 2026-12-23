@@ -65,3 +65,15 @@ Branch `feature/rfp-response-generation`, created from `main` at `cbd9193` (the 
 Approvals, arbitration and the final document (Part 3). `approval_status`, `approver` and `approved_at` stay `NULL`.
 
 ## 7. Changes during the implementation
+
+All from 2026-12-23.
+
+1. **Code appends the open questions**, and the evaluators see only the body. When the model wrote them, it could not fix a failure in a question that came from the client.
+2. **The feedback travels with the previous draft.** Without it, each correction also changed what was already right.
+3. **If the response cannot be queued, the ticket is left `failed`**, not as if nobody had asked for it: it shows in the inbox.
+4. **The worker receives `QDRANT_URL`, but not `RAG_TOP_K` or `RAG_MIN_SCORE`:** it uses the RAG defaults.
+5. **Knowledge-base paragraphs about other guarantees are removed too**, so they are not mistaken for the 90-day one.
+6. **Relevance checks the quote sentence by sentence.** With the real model, a quote that joined two separate verbatim sentences was rejected whole, and a correct NubeSoft draft ran out of its three iterations. Repeated on the same six drafts (three times each), all pass; with the shifts sentence removed, it still detects that it is missing.
+7. **`--max-iterations 1` was not enough to cause a real human review:** both tickets passed the first time. A rule was forced in one process only (readability threshold at 95).
+8. **There is one new read route**, `GET /rfp/tickets/{ticket_id}/iterations`, and none to launch: Part 2 starts by itself.
+9. **The assumption in §1 holds:** in the real runs, sections ended in one to three iterations and under 35 seconds.

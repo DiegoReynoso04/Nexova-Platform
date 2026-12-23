@@ -65,3 +65,15 @@ Rama `feature/rfp-response-generation`, creada desde `main` en `cbd9193` (el mer
 Aprobaciones, arbitraje y documento final (Parte 3). `approval_status`, `approver` y `approved_at` siguen en `NULL`.
 
 ## 7. Cambios durante la implementación
+
+Todos del 2026-12-23.
+
+1. **Las preguntas abiertas las añade el código**, y los evaluadores ven solo el cuerpo. Si las escribía el modelo, un fallo en una pregunta que venía del cliente no lo podía corregir.
+2. **El feedback va con el borrador anterior.** Sin él, cada corrección cambiaba también lo que ya estaba bien.
+3. **Si no se puede encolar la respuesta, el ticket queda `failed`**, no como si nadie la hubiera pedido: así se ve en la bandeja.
+4. **El worker recibe `QDRANT_URL`, pero no `RAG_TOP_K` ni `RAG_MIN_SCORE`:** usa los valores por defecto del RAG.
+5. **Se quitan también los párrafos sobre otras garantías** de la base de conocimiento, para que no se confundan con la de 90 días.
+6. **La pertinencia comprueba la cita frase a frase.** Con el modelo real, una cita que unía dos frases literales separadas se rechazaba entera, y un borrador correcto de NubeSoft agotó sus tres iteraciones. Repetida sobre los mismos seis borradores (tres veces cada uno), todos pasan; quitando la frase de los turnos, sigue detectando que falta.
+7. **`--max-iterations 1` no bastó para provocar una revisión humana real:** los dos tickets pasaron a la primera. Se forzó una regla solo en un proceso (umbral de legibilidad en 95).
+8. **Hay una ruta nueva de lectura**, `GET /rfp/tickets/{ticket_id}/iterations`, y ninguna para lanzar: la Parte 2 empieza sola.
+9. **El supuesto del §1 se cumple:** en las corridas reales, las secciones terminaron en una a tres iteraciones y menos de 35 segundos.

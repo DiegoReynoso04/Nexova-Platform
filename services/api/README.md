@@ -61,6 +61,7 @@ Columna *Auth*: 🔓 pública · 🔒 JWT válido · 👤 propio usuario o admin
 | `POST` | `/rfp/tickets` | 🔒 | Recepción de RFPs: guarda el PDF (`multipart/form-data`, campo `file`), crea el ticket y encola su análisis; **202** `{"ticket_id", "status"}` (`SPECS.md` Parte M) |
 | `GET` | `/rfp/tickets` | 🔒 | Tickets, del más reciente al más antiguo, con su estado (`?limit=`, 50 por defecto) |
 | `GET` | `/rfp/tickets/{ticket_id}` | 🔒 | El análisis de una RFP: metadatos, aspectos clave y responsable por departamento, preguntas abiertas y resumen |
+| `GET` | `/rfp/tickets/{ticket_id}/iterations` | 🔒 | Cada borrador de la respuesta con su evaluación (`SPECS.md` Parte N) |
 
 Sin token válido → **401**; token válido sobre un recurso ajeno o una acción de admin → **403** (`SPECS.md` §21). Ninguna respuesta incluye `password` ni `hashed_password`.
 
@@ -458,9 +459,11 @@ app/
 │   ├── router.py            # APIRouter(prefix="/inventory"): 6 endpoints
 │   └── seed.py              # seed-inventory (en Docker: `python -m app.modules.inventory.seed`)
 ├── modules/rfp/             # Recepción de RFPs, Hito 9 (SPECS Parte M): guarda, encola y lee; el grafo está en data/pipelines/rfp_intake
-│   ├── router.py            # 3 endpoints /rfp/tickets
+│   ├── router.py            # 4 endpoints /rfp/tickets
 │   ├── service.py, files.py # alta del ticket, listado y detalle; validación y guardado del PDF
-│   ├── models.py            # 4 tablas rfp_* (SQLModel); las usa también el worker
+│   ├── models.py            # 5 tablas rfp_* (SQLModel); las usa también el worker
+│   ├── evaluation.py        # EvaluationResult (SPECS Parte N)
+│   ├── response_handoff.py  # contrato del paso a la Parte 3
 │   ├── handoff.py           # contrato versionado con la Parte 2
 │   ├── schemas.py           # respuestas
 │   └── migrate.py           # python -m app.modules.rfp.migrate [--dry-run] [--allow-demo]

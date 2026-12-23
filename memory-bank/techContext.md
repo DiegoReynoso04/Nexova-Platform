@@ -507,7 +507,7 @@ Decisiones del usuario en `docs/telemetry/capture-analysis.md` y en el plan, §1
 
 ### Generación y evaluación de respuestas a RFP (Hito 9, Parte 2; rama `feature/rfp-response-generation`)
 
-**Fuentes:** el master prompt del usuario del 2026-12-23 y el BRIEFING del Hito 9 (`contexts/`, ignorado por git). Análisis en [`docs/rfp/response-analysis.es.md`](../docs/rfp/response-analysis.es.md). No se duplican aquí.
+**Fuentes:** el master prompt del usuario del 2026-12-23 y el BRIEFING del Hito 9 (`contexts/`, ignorado por git). Análisis en [`docs/rfp/response-analysis.es.md`](../docs/rfp/response-analysis.es.md), diseño en [`docs/rfp/response-design.es.md`](../docs/rfp/response-design.es.md), contrato en SPECS Parte N. No se duplican aquí.
 
 - **Los estados de la Parte 2 van en una columna propia, `rfp_tickets.response_status`:** el `CHECK` de `status` solo admite los de la Parte 1 y en Supabase solo se añade. El estado del ticket lo da `business_status()` (`app/modules/rfp/models.py`). La Parte 3 tendrá la misma restricción.
 - **`migrate.py` de `rfp` añade columnas además de tablas**, cada una con su `CHECK` en el mismo `ADD COLUMN`. Nunca toca una restricción existente.
