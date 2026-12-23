@@ -4,9 +4,15 @@ Estado vivo del proyecto. Cada entrada nueva se añade **arriba**, con fecha, y 
 
 ---
 
+## 2026-12-23 — Generación y evaluación de respuestas a RFP, Parte 2 (Hito 9)
+
+**Estado: en curso en la rama `feature/rfp-response-generation` (desde `main` en `cbd9193`, el merge de la PR #46).** Modo desatendido (master prompt del usuario del 2026-12-23). **Ticket y BRIEFING:** `contexts/09-agentics-workflows/` (ignorado por git). Una fase por commit; sin push, PR ni merge.
+
+- **Fase 0 (análisis):** la Parte 1 consta como integrada en `main` con la PR #46; `docs/rfp/response-analysis.md` (+ `.es.md`): lo comprobado en el código y en la base, cómo se aplican las decisiones A–G, las respuestas a las cuatro preguntas de diseño y los riesgos. Hallazgo principal: el `CHECK` de `rfp_tickets.status` solo admite los estados de la Parte 1 y cambiarlo no es «solo añadir», así que los estados nuevos van en una columna nueva (`response_status`). Sin código.
+
 ## 2026-12-18 — Recepción y enrutamiento de RFPs, Parte 1 (Hito 9)
 
-**Estado: hecha en la rama `feature/rfp-intake` (desde `main` en `ebbe027`, el merge de la PR #45), fases 0–9; pendiente de push, PR y merge (los hace el usuario).** Modo desatendido (master prompt del usuario del 2026-12-18). **Ticket y BRIEFING:** `contexts/09-agentics-workflows/` (ignorado por git). Una fase por commit; sin push, PR ni merge.
+**Estado: hecha e integrada en `main` con la PR #46 (merge `cbd9193`).** Rama `feature/rfp-intake` (desde `main` en `ebbe027`, el merge de la PR #45), fases 0–9. Modo desatendido (master prompt del usuario del 2026-12-18). **Ticket y BRIEFING:** `contexts/09-agentics-workflows/` (ignorado por git). Una fase por commit; sin push, PR ni merge.
 
 - **Fase 0 (análisis):** la Parte 2 del agente consta como integrada en `main` con la PR #45; `docs/rfp/analysis.md` (+ `.es.md`): lo comprobado en el código, las dependencias con wheels para Python 3.14, cómo se aplican las decisiones A–J, las respuestas a las cinco preguntas de diseño y los riesgos. Sin código.
 - **Fase 1 (dependencias, modelos y migración):** `markitdown[pdf]` y `py-readability-metrics` en `services/api` (solo adiciones en `uv.lock`; ninguna versión existente cambia). Vocabulario y reglas en `packages/shared` → `nexova_shared.rfp` (departamentos y responsables del BRIEFING, estados, transiciones, moneda por sede, causas de fallo). Cuatro tablas en `services/api` → `app/modules/rfp/models.py`: `rfp_tickets`, `rfp_metadata`, `rfp_department_sections` y `rfp_pipeline_runs`; la moneda solo puede ser la de la sede también por `CHECK`. `python -m app.modules.rfp.migrate` (`--dry-run`; `--allow-demo` para la demo), probada en un Postgres efímero y **aplicada en Supabase el 2026-12-18** (autorizado en el prompt): solo crea las cuatro tablas, RLS y `REVOKE`; los conteos de las demás tablas no cambian y la segunda ejecución no hace nada. `data/raw/rfp/` ignorado por git.
@@ -19,7 +25,7 @@ Estado vivo del proyecto. Cada entrada nueva se añade **arriba**, con fecha, y 
 - **Fase 8 (documentación):** `docs/rfp/design.md`, `handoff-contract.md` y `review.md` (los tres con `.es.md`), el §8 del análisis, SPECS (índice de las Partes L y M), los README afectados, la fila nueva de `AGENTS.md`, `techContext.md` y `projectbrief.md`.
 - **Fase 9 (autoauditoría, 2026-12-18):** todas las filas afectadas, en verde: `packages/shared` 96, `incident-analyzer` 121 (7 omitidos), `services/api` 890 con `unittest` y 1089 con pytest (4 omitidos; corridos aparte con un PostgreSQL efímero, 18 de 18), `task_queue` 124 y `job_runner` 191 en la imagen con PostgreSQL y Redis efímeros (0 omitidos), RFP 102, agente 232, RAG 74, `data/process` 43 y los esquemas de telemetría. Imágenes reconstruidas, servicios `healthy` y variables de cada contenedor comprobadas sin imprimir valores. La migración, aplicada dos veces en el efímero: la segunda no hace nada.
 - **Pendiente o no verificado:** un 429 real del proveedor (la espera está probada con dobles), un PDF real largo o escaneado y el worker en un host Linux (uid 10001 con escritura en `data/raw/rfp/`). Con `ops` sin migrar en la demo, un fallo definitivo queda en el ticket y en el log, pero no en la DLQ. Quedan en la demo 13 tickets de prueba y, en la TinyDB local, un usuario de prueba (`rfp-e2e-…@example.com`).
-- **Siguiente:** push y PR (borrador en `contexts/`, ignorado por git) y, después del merge, la Parte 2, que empieza por `docs/rfp/handoff-contract.es.md`.
+- **Siguiente:** la Parte 2 (entrada del 2026-12-23), que empieza por `docs/rfp/handoff-contract.es.md`.
 
 ## 2026-12-14 — Agente LangGraph, Parte 2 (Hito 8): herramientas fuera del RAG
 

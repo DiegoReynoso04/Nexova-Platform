@@ -494,7 +494,7 @@ Decisiones del usuario en `docs/telemetry/capture-analysis.md` y en el plan, §1
 - **El LLM solo enruta:** propone un JSON que se valida de forma determinista (ids literales en la pregunta, vocabulario de `nexova_shared`); las respuestas de las tools son plantillas. Un criterio que el gestor no tiene nunca recibe el total (`unsupported_filter`). Fallo del enrutador → `incidents` si la pregunta lleva una referencia y, si no, ruta de conocimiento. El prompt del enrutador se mantiene corto (832 tokens): con 1 259, la latencia se dobló y agotaba los 5 s; fallo de una tool → 200 con un texto fijo; el 503 queda para el RAG.
 - **Dependencias:** ninguna nueva.
 
-### Recepción y enrutamiento de RFPs (Hito 9, Parte 1; rama `feature/rfp-intake`)
+### Recepción y enrutamiento de RFPs (Hito 9, Parte 1; en `main` con la PR #46)
 
 **Fuentes:** el master prompt del usuario del 2026-12-18 y el BRIEFING del Hito 9 (`contexts/`, ignorado por git). Análisis en [`docs/rfp/analysis.es.md`](../docs/rfp/analysis.es.md), diseño en [`docs/rfp/design.es.md`](../docs/rfp/design.es.md), contrato en SPECS Parte M. No se duplican aquí.
 
