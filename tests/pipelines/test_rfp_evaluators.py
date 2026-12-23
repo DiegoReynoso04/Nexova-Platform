@@ -192,6 +192,15 @@ def test_the_code_does_not_trust_a_covered_aspect_it_cannot_find():
     assert relevance({"aspects": []})[0].passed is False
 
 
+def test_a_quote_made_of_several_sentences_of_the_draft_counts_only_if_all_are_there():
+    """Visto con el modelo real: une dos frases separadas. Cada una tiene que ser literal."""
+    stitched = "Nexova pondrá en marcha un equipo de 9 agentes para atender a los clientes de Almendra Logística. Trabajamos con un SLA de respuesta de 24 horas."
+    turns = "cubrirá las tardes y fines de semana"
+    assert relevance(covered(stitched, turns))[0].passed is True
+    assert relevance(covered(stitched + " Todos los agentes son bilingües.", turns))[0].passed is False
+    assert relevance(covered("... . …", turns))[0].passed is False
+
+
 def test_without_aspects_there_is_nothing_to_miss_and_no_call():
     model = ScriptedModel({})
     assert evaluate_relevance(model, SOPORTE, "Texto", ()).passed is True
