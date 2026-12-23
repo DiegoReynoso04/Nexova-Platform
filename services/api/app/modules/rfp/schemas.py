@@ -1,4 +1,4 @@
-"""Contrato HTTP de la recepción de RFPs (SPECS Parte M). Pydantic puro: ninguna ruta devuelve un objeto ORM.
+"""Contrato HTTP de los tickets de RFP: su análisis y su respuesta (SPECS Partes M y N). Pydantic puro: ninguna ruta devuelve un objeto ORM.
 
 El estado de negocio (`status`) y el técnico (`pipeline`) van separados. De un fallo solo
 sale la causa, de un vocabulario cerrado; la clase de la excepción se queda en la base
@@ -15,11 +15,14 @@ from nexova_shared.rfp import (
     FailureCause,
     HandoffStatus,
     PipelineState,
+    ResponseHandoffStatus,
     RunOutcome,
+    SectionStatus,
     TicketStatus,
 )
 from pydantic import BaseModel, ConfigDict
 
+from .evaluation import EvaluationResult
 from .handoff import Conflict, ExcerptRef, KeyAspect, UnmappedRequest, Workstream
 
 
@@ -35,7 +38,7 @@ class RfpTicketAccepted(_Read):
 
 
 class PipelineStatus(_Read):
-    """Estado técnico. `state` es `null` cuando el análisis terminó (bien o con descarte)."""
+    """Estado técnico. `state` es `null` cuando no hay ningún pipeline trabajando en el ticket."""
 
     state: PipelineState | None
     attempts: int
@@ -50,6 +53,8 @@ class RfpTicketSummary(_Read):
     pipeline: PipelineStatus
     client_name: str | None
     departments: list[DepartmentId]
+    # `ready`: todas las secciones han terminado su evaluación, también las que esperan a una persona.
+    handoff_p3_status: ResponseHandoffStatus | None
     created_at: datetime
     updated_at: datetime
 
@@ -86,6 +91,34 @@ class RfpMetadataRead(_Read):
     budget_range: str | None
 
 
+class RfpSectionDraft(_Read):
+    """El borrador de una sección y su última evaluación. `null` hasta que el generador empieza."""
+
+    section_status: SectionStatus
+    iteration: int
+    max_iterations: int
+    # `null` mientras se escribe el primero. Texto plano.
+    content: str | None
+    # La del borrador que se ve; `null` mientras se evalúa.
+    evaluation: EvaluationResult | None
+    updated_at: datetime | None
+
+
+class RfpSectionIterationRead(_Read):
+    """Una vuelta del ciclo generador-evaluador, tal como quedó."""
+
+    department_id: DepartmentId
+    iteration: int
+    draft_content: str
+    evaluation: EvaluationResult
+    overall_pass: bool
+    # Los apartados de la base de conocimiento que el generador dice haber usado.
+    sources: list[str]
+    duration_ms: int
+    llm_calls: int
+    created_at: datetime
+
+
 class RfpDepartmentRead(_Read):
     department_id: DepartmentId
     name: str
@@ -93,6 +126,7 @@ class RfpDepartmentRead(_Read):
     key_aspects: list[KeyAspect]
     open_questions: list[str]
     source_excerpts: list[ExcerptRef]
+    draft: RfpSectionDraft | None
 
 
 class RfpAnalysisSummary(_Read):
@@ -132,4 +166,6 @@ class RfpTicketDetail(RfpTicketSummary):
     department_sections: list[RfpDepartmentRead]
     summary: RfpAnalysisSummary | None
     handoff_status: HandoffStatus | None
+    # La última del análisis y la última de la respuesta.
     last_run: RfpRunSummary | None
+    last_response_run: RfpRunSummary | None

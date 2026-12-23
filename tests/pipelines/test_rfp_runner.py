@@ -19,6 +19,7 @@ from billiard.exceptions import SoftTimeLimitExceeded
 from openai import APITimeoutError, AuthenticationError, RateLimitError
 from rfp_intake.runner import SKIPPED, Analyser, AnalysisFailedError
 from rfp_intake.store import STALE_AFTER_SECONDS, NotReprocessableError, TicketStore
+from rfp_response.store import ResponseStore
 from rfp_support import FORMAL_RFP, ScriptedModel, make_pdf
 from sqlmodel import Session, select
 from test_rfp_graph import ANSWERS
@@ -235,7 +236,7 @@ def script():
 
 
 def test_the_script_lists_shows_and_reprocesses(engine, tmp_path, new_ticket, script, capsys):
-    store, sent = TicketStore(engine), []
+    store, sent = ResponseStore(engine), []
     queue = SimpleNamespace(submit=lambda name, kwargs, owner_id: sent.append((name, kwargs)) or SimpleNamespace(task_id="nueva"))
     ticket_id = new_ticket()
     with pytest.raises(AnalysisFailedError):

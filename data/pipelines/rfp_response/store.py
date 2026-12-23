@@ -75,6 +75,13 @@ def _waiting(ticket: RfpTicket) -> bool:
 class ResponseStore(TicketStore):
     """La misma base y las mismas sesiones que la recepción, con el reclamo de la respuesta."""
 
+    def iterations(self, ticket_id: UUID) -> list[RfpSectionIteration]:
+        with self._session() as session:
+            rows = list(session.exec(select(RfpSectionIteration).where(RfpSectionIteration.ticket_id == ticket_id)
+                                     .order_by(col(RfpSectionIteration.department_id), col(RfpSectionIteration.iteration))).all())
+            session.expunge_all()
+            return rows
+
     def is_queued(self, ticket_id: UUID) -> bool:
         """El análisis lo dejó listo para la respuesta: falta publicar su mensaje (o repetirlo, que no hace daño)."""
         with self._session() as session:

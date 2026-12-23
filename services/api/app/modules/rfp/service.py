@@ -6,7 +6,7 @@ from pathlib import Path
 from typing import Any, BinaryIO
 from uuid import UUID, uuid4
 
-from nexova_shared.rfp import DEPARTMENTS, INITIAL_STATUS, DepartmentId
+from nexova_shared.rfp import DEPARTMENTS, INITIAL_STATUS, MAX_ITERATIONS, DepartmentId, PipelineName
 from sqlmodel import Session, col, select
 from task_queue.client import TaskQueueClient
 from task_queue.client import TaskQueueUnavailableError as QueueDownError
@@ -15,7 +15,7 @@ from task_queue.names import RFP_INTAKE_TASK
 from app.core.errors import ApiError, TaskQueueUnavailableError
 
 from .files import RAW_PDF_PREFIX, clean_filename, delete_pdf, pdf_name, read_pdf, save_pdf
-from .models import RfpDepartmentSection, RfpMetadata, RfpPipelineRun, RfpTicket
+from .models import RfpDepartmentSection, RfpMetadata, RfpPipelineRun, RfpSectionIteration, RfpTicket, business_status
 from .schemas import (
     PipelineStatus,
     RfpAnalysisSummary,
@@ -25,6 +25,8 @@ from .schemas import (
     RfpMetadataRead,
     RfpReadability,
     RfpRunSummary,
+    RfpSectionDraft,
+    RfpSectionIterationRead,
     RfpTicketAccepted,
     RfpTicketDetail,
     RfpTicketSummary,
@@ -91,10 +93,11 @@ def _summary_fields(ticket: RfpTicket, metadata: RfpMetadata | None) -> dict[str
     return {
         "ticket_id": ticket.ticket_id,
         "original_filename": ticket.original_filename,
-        "status": ticket.status,
+        "status": business_status(ticket),
         "pipeline": _pipeline(ticket),
         "client_name": metadata.client_name if metadata else None,
         "departments": _departments(metadata.departments_needed if metadata else None),
+        "handoff_p3_status": ticket.handoff_p3_status,
         "created_at": ticket.created_at,
         "updated_at": ticket.updated_at,
     }
@@ -121,6 +124,19 @@ def _document(metadata: RfpMetadata) -> RfpDocument:
     )
 
 
+def _draft(section: RfpDepartmentSection) -> RfpSectionDraft | None:
+    if section.section_status is None:
+        return None
+    return RfpSectionDraft.model_validate({
+        "section_status": section.section_status,
+        "iteration": section.iteration,
+        "max_iterations": MAX_ITERATIONS,
+        "content": section.draft_content,
+        "evaluation": section.evaluation_results,
+        "updated_at": section.updated_at,
+    })
+
+
 def _sections(session: Session, ticket_id: UUID) -> list[RfpDepartmentRead]:
     rows = session.exec(select(RfpDepartmentSection).where(RfpDepartmentSection.ticket_id == ticket_id)).all()
     sections = {DepartmentId(row.department_id): row for row in rows}
@@ -132,6 +148,7 @@ def _sections(session: Session, ticket_id: UUID) -> list[RfpDepartmentRead]:
             "key_aspects": sections[department].key_aspects,
             "open_questions": sections[department].open_questions,
             "source_excerpts": sections[department].source_excerpts,
+            "draft": _draft(sections[department]),
         })
         for department in _DEPARTMENT_ORDER
         if department in sections
@@ -144,9 +161,10 @@ def _analysis_summary(payload: dict[str, Any] | None) -> RfpAnalysisSummary | No
     return RfpAnalysisSummary.model_validate({name: payload[name] for name in RfpAnalysisSummary.model_fields})
 
 
-def _last_run(session: Session, ticket_id: UUID) -> RfpRunSummary | None:
+def _last_run(session: Session, ticket_id: UUID, pipeline: PipelineName) -> RfpRunSummary | None:
     run = session.exec(
-        select(RfpPipelineRun).where(RfpPipelineRun.ticket_id == ticket_id).order_by(col(RfpPipelineRun.started_at).desc()).limit(1)
+        select(RfpPipelineRun).where(RfpPipelineRun.ticket_id == ticket_id, RfpPipelineRun.pipeline == pipeline)
+        .order_by(col(RfpPipelineRun.started_at).desc()).limit(1)
     ).first()
     if run is None:
         return None
@@ -186,5 +204,25 @@ def get_ticket(session: Session, ticket_id: UUID) -> RfpTicketDetail:
         department_sections=_sections(session, ticket_id),
         summary=_analysis_summary(ticket.handoff_payload),
         handoff_status=ticket.handoff_status,
-        last_run=_last_run(session, ticket_id),
+        last_run=_last_run(session, ticket_id, PipelineName.INTAKE),
+        last_response_run=_last_run(session, ticket_id, PipelineName.RESPONSE),
     )
+
+
+def list_iterations(session: Session, ticket_id: UUID) -> list[RfpSectionIterationRead]:
+    """La historia del ciclo, por departamento y en orden. Vacía si la respuesta no ha terminado ninguna vuelta."""
+    if session.get(RfpTicket, ticket_id) is None:
+        raise RfpTicketNotFoundError()
+    rows = session.exec(select(RfpSectionIteration).where(RfpSectionIteration.ticket_id == ticket_id)).all()
+    rows = sorted(rows, key=lambda row: (_DEPARTMENT_ORDER.index(DepartmentId(row.department_id)), row.iteration))
+    return [RfpSectionIterationRead.model_validate({
+        "department_id": row.department_id,
+        "iteration": row.iteration,
+        "draft_content": row.draft_content,
+        "evaluation": row.evaluation_results,
+        "overall_pass": row.overall_pass,
+        "sources": row.sources,
+        "duration_ms": row.duration_ms,
+        "llm_calls": row.llm_calls,
+        "created_at": row.created_at,
+    }) for row in rows]

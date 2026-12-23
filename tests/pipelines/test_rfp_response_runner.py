@@ -3,7 +3,10 @@
     services/api/.venv/Scripts/python -m pytest tests/pipelines/test_rfp_response_runner.py -W error
 """
 
+import importlib.util
 from datetime import timedelta
+from pathlib import Path
+from types import SimpleNamespace
 from uuid import UUID, uuid4
 
 import httpx
@@ -21,6 +24,7 @@ from rfp_support import FORMAL_RFP, ScriptedModel
 from sqlmodel import Session
 from test_rfp_graph import ANSWERS
 
+ROOT = Path(__file__).resolve().parents[2]
 REQUEST = httpx.Request("POST", "https://gateway.secreto.example/v1/chat/completions")
 
 
@@ -229,3 +233,55 @@ def test_what_cannot_be_queued_says_why(engine, fields, departments):
     add_ticket(engine, handoff(*departments), **fields)
     with pytest.raises(NotReprocessableError):
         ResponseStore(engine).queue_response(TICKET)
+
+
+# --- El script -----------------------------------------------------------------------------------------------------------------
+
+
+@pytest.fixture
+def script():
+    spec = importlib.util.spec_from_file_location("rfp_tickets_script", ROOT / "scripts" / "rfp_tickets.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def test_the_script_queues_the_response_of_an_old_ticket(engine, script, capsys):
+    add_ticket(engine, handoff(SOPORTE), pipeline_state=None)
+    store, sent = ResponseStore(engine), []
+    queue = SimpleNamespace(submit=lambda name, kwargs, owner_id: sent.append((name, kwargs)) or SimpleNamespace(task_id="nueva"))
+    assert script.respond(store, TICKET, queue=queue) == 0
+    assert sent == [("task_queue.rfp_response", {"ticket_id": str(TICKET)})]
+    assert respond(engine) == "completed"
+    assert script.respond(store, TICKET, queue=queue) == 1
+    assert "la respuesta ya está terminada" in capsys.readouterr().out and len(sent) == 1
+
+
+def test_the_script_runs_it_here_with_a_lower_limit_and_shows_the_cycle(engine, script, capsys):
+    add_ticket(engine, handoff(SOPORTE), pipeline_state=None)
+    store = ResponseStore(engine)
+    body = GOOD_BODY[SOPORTE].replace("SLA de respuesta de 24 horas", "servicio rápido")
+    responder = Responder(store, ScriptedModel(good_answers(SOPORTE) | {"generate_soporte": draft(SOPORTE, body)}), lambda _question: [], 1)
+    assert script.respond(store, TICKET, responder=responder) == 0
+    assert script.list_tickets(store, 5) == 0
+    assert script.show_ticket(store, TICKET) == 0
+    printed = capsys.readouterr().out
+    assert "needs_human_review" in printed and "generate_soporte" in printed and "support-sla-24h" in printed
+    assert "iteración 1, no pasa" in printed
+    assert "Almendra" not in printed and "Nexova" not in printed
+
+
+def test_the_script_reports_a_failure_without_its_message(engine, script, capsys):
+    add_ticket(engine, handoff(SOPORTE), pipeline_state=None)
+    store = ResponseStore(engine)
+    responder = Responder(store, ScriptedModel({"generate_soporte": provider_error(AuthenticationError, 401)}), lambda _question: [])
+    assert script.respond(store, TICKET, responder=responder) == 1
+    printed = capsys.readouterr().out
+    assert "causa: config" in printed and "secreto" not in printed
+    assert read_ticket(engine).pipeline_state == "failed"
+
+
+def test_the_limit_can_only_be_lowered_inline(script):
+    for arguments in (["--max-iterations", "1"], ["--inline", "--max-iterations", "4"]):
+        with pytest.raises(SystemExit):
+            script.main(["respond", str(TICKET), *arguments])
