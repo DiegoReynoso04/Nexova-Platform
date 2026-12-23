@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import re
 from collections.abc import Callable, Iterator, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from app.modules.rfp.evaluation import ComplianceResult
 from nexova_shared.rfp import DEPARTMENTS, Currency, DepartmentId
@@ -241,3 +241,10 @@ def evaluate_compliance(section: ComplianceInput) -> ComplianceResult:
             broken.append(rule.rule_id)
             violations += found
     return ComplianceResult(passed=not broken, rule_ids=broken, violations=violations, checked_rule_ids=checked)
+
+
+def is_safe_question(question: str, section: ComplianceInput) -> bool:
+    """Una pregunta que propone el generador no puede colar una cifra, otra moneda, un cierre corto ni un cliente."""
+    asked = replace(section, text=question)
+    foreign = [code for code in mentioned_currencies(question) if section.currency is None or code != section.currency.value]
+    return not (foreign or _closing_time(asked) or _client_names(asked) or _invented_figures(asked))

@@ -42,15 +42,28 @@ class SectionOrder:
         return (*(value for value in known if value), *(aspect.value for aspect in self.key_aspects), *self.open_questions)
 
 
+PENDING_TITLE = "Pendiente de confirmar:"
+
+
 class Draft(BaseModel):
-    """Un borrador terminado: el texto completo, con sus preguntas abiertas."""
+    """Un borrador terminado. Los evaluadores leen `body`; se guarda y se muestra `text`.
+
+    Las preguntas van aparte porque las pone el código: el generador no podría corregirlas.
+    """
 
     model_config = ConfigDict(frozen=True)
 
-    text: str
+    body: str
+    open_questions: list[str] = []
     # Citas de la base de conocimiento que el generador dice haber usado, y sus textos.
     sources: list[str] = []
     source_texts: list[str] = []
+
+    @property
+    def text(self) -> str:
+        if not self.open_questions:
+            return self.body
+        return "\n".join([self.body, "", PENDING_TITLE, *(f"- {question}" for question in self.open_questions)])
 
 
 def section_orders(payload: HandoffPayload) -> list[SectionOrder]:
