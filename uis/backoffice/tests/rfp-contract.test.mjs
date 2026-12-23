@@ -7,9 +7,11 @@ import { readFileSync } from 'node:fs';
 import { describe, test } from 'node:test';
 
 import { routeAccess } from '../lib/auth-routes.ts';
-import { DEPARTMENT_NAMES } from '../lib/rfp-format.ts';
+import { DEPARTMENT_NAMES, RULE_LABELS } from '../lib/rfp-format.ts';
 import { RFP_PATH, rfpTicketHref } from '../lib/rfp-routes.ts';
-import { CLIENT_HQS, DEPARTMENT_IDS, FAILURE_CAUSES, PIPELINE_STATES, RFP_CURRENCIES, TICKET_STATUSES } from '../types/rfp.ts';
+import {
+  CLIENT_HQS, DEPARTMENT_IDS, FAILURE_CAUSES, PIPELINE_STATES, RESPONSE_HANDOFF_STATUSES, RFP_CURRENCIES, SECTION_STATUSES, TICKET_STATUSES,
+} from '../types/rfp.ts';
 
 const VOCABULARY = readFileSync(new URL('../../../packages/shared/nexova_shared/rfp/vocabulary.py', import.meta.url), 'utf8').replaceAll('\r\n', '\n');
 
@@ -23,7 +25,9 @@ function sharedEnum(name) {
 describe('vocabulario de /rfp = nexova_shared.rfp', () => {
   for (const [name, values] of [
     ['TicketStatus', TICKET_STATUSES],
+    ['SectionStatus', SECTION_STATUSES],
     ['PipelineState', PIPELINE_STATES],
+    ['ResponseHandoffStatus', RESPONSE_HANDOFF_STATUSES],
     ['FailureCause', FAILURE_CAUSES],
     ['DepartmentId', DEPARTMENT_IDS],
     ['ClientHq', CLIENT_HQS],
@@ -36,6 +40,13 @@ describe('vocabulario de /rfp = nexova_shared.rfp', () => {
     const names = [...VOCABULARY.matchAll(/^ {8}name="([^"]+)",$/gm)].map((match) => match[1]);
     assert.deepEqual(Object.values(DEPARTMENT_NAMES), names);
   });
+});
+
+test('cada regla del evaluador de cumplimiento tiene su etiqueta', () => {
+  const source = readFileSync(new URL('../../../data/pipelines/rfp_response/compliance.py', import.meta.url), 'utf8');
+  const rules = [...source.matchAll(/^ {4}Rule\("([^"]+)"/gm)].map((match) => match[1]);
+  assert.equal(rules.length, 6);
+  assert.deepEqual(Object.keys(RULE_LABELS), rules);
 });
 
 test('la bandeja y el detalle son rutas protegidas', () => {

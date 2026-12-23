@@ -1,13 +1,28 @@
-// Recepción de RFPs (Hito 9, Parte 1): `/rfp/tickets` (services/api/SPECS.md Parte M).
+// Recepción y respuesta de RFPs (Hito 9): `/rfp/tickets` (services/api/SPECS.md Partes M y N).
 //
 // Vocabulario en el frontend (excepción, como en /suppliers y /inventory): la API no lo publica y los
 // estados, las sedes y los departamentos necesitan su etiqueta. `tests/rfp-contract.test.mjs` exige
 // que coincida con packages/shared/nexova_shared/rfp/vocabulary.py.
 
-export const TICKET_STATUSES = ['analizando', 'descartado', 'analisis_completo'] as const;
+export const TICKET_STATUSES = [
+  'analizando',
+  'descartado',
+  'analisis_completo',
+  'generando_borrador',
+  'en_evaluacion',
+  'needs_human_review',
+] as const;
 export type TicketStatus = (typeof TICKET_STATUSES)[number];
 
-/** Estado técnico, aparte del de negocio. `null` en la API cuando el análisis ya terminó. */
+/** Estado de la sección de un departamento en el ciclo generador-evaluador. */
+export const SECTION_STATUSES = ['generating', 'evaluating', 'passed', 'needs_human_review'] as const;
+export type SectionStatus = (typeof SECTION_STATUSES)[number];
+
+/** `ready`: todas las secciones han terminado su evaluación. */
+export const RESPONSE_HANDOFF_STATUSES = ['ready', 'consumed'] as const;
+export type ResponseHandoffStatus = (typeof RESPONSE_HANDOFF_STATUSES)[number];
+
+/** Estado técnico, aparte del de negocio. `null` en la API cuando no hay ningún proceso trabajando en el ticket. */
 export const PIPELINE_STATES = ['queued', 'running', 'failed'] as const;
 export type PipelineState = (typeof PIPELINE_STATES)[number];
 
@@ -49,6 +64,7 @@ export interface RfpTicketSummary {
   pipeline: PipelineStatus;
   client_name: string | null;
   departments: DepartmentId[];
+  handoff_p3_status: ResponseHandoffStatus | null;
   created_at: string;
   updated_at: string;
 }
@@ -97,6 +113,24 @@ export interface SourceExcerpt {
   preview: string;
 }
 
+/** Lo que dijeron los tres evaluadores de un borrador. */
+export interface SectionEvaluation {
+  readability: { pass: boolean; score: number | null; details: string };
+  relevance: { pass: boolean; missing_aspects: string[] };
+  compliance: { pass: boolean; rule_ids: string[]; violations: string[] };
+  overall_pass: boolean;
+}
+
+export interface SectionDraft {
+  section_status: SectionStatus;
+  iteration: number;
+  max_iterations: number;
+  /** Texto plano. `null` mientras se escribe el primero. */
+  content: string | null;
+  /** La del borrador que se ve; `null` mientras se evalúa. */
+  evaluation: SectionEvaluation | null;
+}
+
 export interface RfpDepartmentSection {
   department_id: DepartmentId;
   name: string;
@@ -104,6 +138,8 @@ export interface RfpDepartmentSection {
   key_aspects: KeyAspect[];
   open_questions: string[];
   source_excerpts: SourceExcerpt[];
+  /** `null` hasta que se empieza a escribir. */
+  draft: SectionDraft | null;
 }
 
 export interface RfpWorkstream {
@@ -133,7 +169,7 @@ export interface RfpAnalysisSummary {
   unmapped_requests: UnmappedRequest[];
 }
 
-/** La última corrida del análisis, resumida. */
+/** La última corrida del análisis o de la respuesta, resumida. */
 export interface RfpRun {
   attempt: number;
   duration_ms: number;
@@ -149,6 +185,7 @@ export interface RfpTicketDetail extends RfpTicketSummary {
   department_sections: RfpDepartmentSection[];
   summary: RfpAnalysisSummary | null;
   last_run: RfpRun | null;
+  last_response_run: RfpRun | null;
 }
 
 /** Por qué falló una petición. La vista elige el texto por el tipo; nunca muestra el `detail` ni el código. */
