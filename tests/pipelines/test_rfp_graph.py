@@ -281,7 +281,7 @@ def run(engine, text: str, answers: dict):
 def test_a_complete_analysis_is_saved_with_its_handoff(engine):
     final, model, ticket, metadata, sections = run(engine, FORMAL_RFP, ANSWERS)
     assert final["outcome"] == "completed"
-    assert (ticket.status, ticket.pipeline_state, ticket.rfp_id, ticket.handoff_status) == ("analisis_completo", None, "ALM-77/B", "pending")
+    assert (ticket.status, ticket.pipeline_state, ticket.rfp_id, ticket.handoff_status) == ("analisis_completo", "queued", "ALM-77/B", "pending")
     assert (metadata.client_hq, metadata.currency, metadata.departments_needed) == ("España", "EUR", ["seleccion", "capacitacion"])
     assert set(sections) == {"seleccion", "capacitacion"}
     assert model.count("worker_soporte") == 0

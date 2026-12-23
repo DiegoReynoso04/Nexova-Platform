@@ -511,6 +511,9 @@ Decisiones del usuario en `docs/telemetry/capture-analysis.md` y en el plan, §1
 
 - **Los estados de la Parte 2 van en una columna propia, `rfp_tickets.response_status`:** el `CHECK` de `status` solo admite los de la Parte 1 y en Supabase solo se añade. El estado del ticket lo da `business_status()` (`app/modules/rfp/models.py`). La Parte 3 tendrá la misma restricción.
 - **`migrate.py` de `rfp` añade columnas además de tablas**, cada una con su `CHECK` en el mismo `ADD COLUMN`. Nunca toca una restricción existente.
+- **Un subgrafo por departamento, llamado desde un nodo que captura su fallo:** así un departamento no bloquea a otro. El progreso está en `rfp_section_iterations`, no en un checkpointer.
+- **El análisis deja el ticket en `queued` para la respuesta en su misma transacción** y después publica el mensaje; si no puede, el ticket queda `failed`, a la vista. Los tickets anteriores a la Parte 2 (`pipeline_state` nulo) solo entran con el script.
+- **El worker tiene ahora `QDRANT_URL`** (la consulta a la base de conocimiento es opcional), pero no `RAG_TOP_K` ni `RAG_MIN_SCORE`.
 
 ### Docker (#infra-40)
 

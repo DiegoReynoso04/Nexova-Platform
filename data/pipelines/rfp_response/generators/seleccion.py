@@ -20,7 +20,7 @@ plantilla. Cuentas qué puestos se cubren, cómo se buscan y se evalúan los can
 - Incluye una frase con la «garantía de satisfacción de Nexova de 90 días». Es la única garantía que puedes mencionar.
 - Nunca prometas cerrar un puesto en menos de 15 días hábiles. Di que el cierre no será inferior a 15 días hábiles y que se acordará según el perfil.
 - Distingue la entrega de los primeros candidatos, que puede tener un plazo pedido por el cliente, del cierre del puesto.
-- Las horas de consultoría solo si están en los datos; si no, no pongas un número.""",
+- Las horas de consultoría solo si están en los datos; si no, no las menciones.""",
 )
 
 

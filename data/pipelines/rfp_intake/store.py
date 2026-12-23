@@ -121,7 +121,9 @@ class TicketStore:
                 ticket.rfp_id = payload.rfp_id
                 ticket.handoff_status = HandoffStatus.PENDING
                 ticket.handoff_payload = payload.model_dump(mode="json")
-            ticket.pipeline_state = None
+            # Con algún departamento, el ticket queda ya en cola para la Parte 2 (`rfp_response`): en la misma
+            # transacción, para que nadie lo vea parado entre un pipeline y el otro. El mensaje lo publica la tarea.
+            ticket.pipeline_state = PipelineState.QUEUED if payload is not None and payload.departments else None
             ticket.last_error_class = ticket.last_error_cause = ticket.last_error_at = None
             ticket.updated_at = utc_now()
             session.add(ticket)

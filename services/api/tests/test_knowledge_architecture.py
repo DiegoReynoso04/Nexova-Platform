@@ -4,8 +4,8 @@
   misma minor que `qdrant-client`; solo publica el 6333 en `127.0.0.1`, sin `env_file`.
 - La API no depende de Qdrant para arrancar (sin `depends_on: qdrant`).
 - Las variables del RAG llegan solo a `api` (su `env_file`): ni `ui`, ni `flower` ni `qdrant` las
-  declaran. El `worker` recibe las cuatro del modelo (Hito 9: pipeline de RFPs), nunca las de
-  Qdrant ni las de la consulta; su lista exacta la fija `test_rfp_architecture.py`.
+  declaran. El `worker` recibe las cuatro del modelo y `QDRANT_URL` (Hito 9: pipelines de RFPs),
+  nunca las de la consulta; su lista exacta la fija `test_rfp_architecture.py`.
 - `.env.example` declara sus nombres comentados y sin valores secretos.
 
 Lo que entra de `data/` en la imagen de la API lo sigue fijando `test_reporting_architecture.py`.
@@ -102,9 +102,9 @@ class RagVariablesIsolationTests(unittest.TestCase):
         self.assertIn("env_file:", api)
         self.assertNotIn("qdrant", api)
 
-    def test_ui_and_flower_never_declare_them_and_the_worker_only_the_model_ones(self) -> None:
-        retrieval = ("QDRANT_URL", "RAG_TOP_K", "RAG_MIN_SCORE")
-        for service, forbidden in (("ui", RAG_VARIABLES), ("flower", RAG_VARIABLES), ("worker", retrieval)):
+    def test_ui_and_flower_never_declare_them_and_the_worker_not_the_query_ones(self) -> None:
+        query = ("RAG_TOP_K", "RAG_MIN_SCORE")
+        for service, forbidden in (("ui", RAG_VARIABLES), ("flower", RAG_VARIABLES), ("worker", query)):
             text = "\n".join(setting_lines(service_block(service)))
             with self.subTest(service=service):
                 self.assertNotIn("env_file", text)

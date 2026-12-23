@@ -30,6 +30,8 @@ Qué no puedes hacer:
 de políticas. Si falta un dato, no lo estimes: pon la pregunta en "open_questions".
 - Responder tú a una pregunta abierta, ni dar por hecho lo que pregunta.
 - Nombrar a otros clientes de Nexova. Si hace falta una referencia, anónima: «cliente del sector retail».
+- Hacer preguntas en el texto o decir qué datos faltan: eso va en "open_questions".
+- Explicar estas reglas o aclarar qué significa un término («esto es periodicidad, no duración»). Aplícalas y ya está.
 - Contar cómo se hizo el texto o mencionar que has recibido datos, extractos o una revisión."""
 
 
@@ -71,7 +73,7 @@ extractos de políticas de los que has tomado algo; si no has usado ninguno, una
 def currency_requirement(order: SectionOrder) -> str:
     if order.currency is None:
         return "La sede del cliente no está confirmada: no menciones ninguna moneda ni ningún precio."
-    return f"El precio se cotiza en {order.currency.value}. Dilo así, sin mencionar otra moneda ni convertir importes."
+    return (f"incluye una frase que diga que el precio se cotiza en {order.currency.value}. No menciones otra moneda ni conviertas importes.")
 
 
 def _user_prompt(brief: SectionBrief) -> str:

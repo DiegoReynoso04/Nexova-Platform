@@ -6,8 +6,11 @@ El cliente, las cifras y los textos son ficticios; las reglas son las del BRIEFI
 from uuid import UUID
 
 from app.modules.rfp.handoff import DepartmentAnalysis, HandoffMetadata, HandoffPayload, KeyAspect
+from app.modules.rfp.models import RFP_TABLES, RfpDepartmentSection, RfpSectionIteration, RfpTicket
 from nexova_shared.rfp import DEPARTMENTS, ClientHq, DepartmentId, currency_for
-from rfp_response.section import Aspect, SectionOrder, section_orders
+from rfp_response.section import SectionOrder, section_orders
+from sqlalchemy import NullPool, create_engine, event
+from sqlmodel import Session, select
 
 TICKET = UUID("0a6b4f5e-3c1d-4f55-9a53-6f0d9b1c7e10")
 CLIENT = "Almendra Logística S.L."
@@ -88,4 +91,78 @@ GOOD_QUOTES = {
     SOPORTE: covered("un equipo de 9 agentes", "cubrirá las tardes y fines de semana"),
 }
 
-__all__ = ["ASPECTS", "Aspect", "CAPACITACION", "CLIENT", "GOOD_BODY", "GOOD_QUOTES", "SELECCION", "SOPORTE", "TICKET", "covered", "handoff", "order_for"]
+# --- Base de datos y modelo de las corridas completas ---------------------------------------------------
+
+
+def draft(department: DepartmentId, body: str | None = None, **more: object) -> dict:
+    """La respuesta de un generador."""
+    return {"body": body or GOOD_BODY[department], "open_questions": [], "used_sources": [], **more}
+
+
+def good_answers(*departments: DepartmentId) -> dict:
+    """Un modelo con el que cada sección pasa a la primera."""
+    answers: dict = {}
+    for item in departments:
+        answers[f"generate_{item.value}"] = draft(item)
+        answers[f"relevance_{item.value}"] = GOOD_QUOTES[item]
+    return answers
+
+
+def file_engine(path):
+    """SQLite en un archivo: las secciones escriben desde varios hilos, cada uno con su conexión.
+
+    `BEGIN IMMEDIATE` hace de `SELECT ... FOR UPDATE`, que SQLite no tiene: una transacción espera a la otra.
+    """
+    engine = create_engine(f"sqlite:///{path}", poolclass=NullPool, connect_args={"timeout": 20})
+
+    @event.listens_for(engine, "connect")
+    def _manual(connection, _record):
+        connection.isolation_level = None
+        connection.execute("PRAGMA foreign_keys=ON")
+
+    @event.listens_for(engine, "begin")
+    def _immediate(connection):
+        connection.exec_driver_sql("BEGIN IMMEDIATE")
+
+    for table in RFP_TABLES:
+        table.create(engine)
+    return engine
+
+
+def add_ticket(engine, payload: HandoffPayload, **fields: object) -> UUID:
+    """Un ticket tal como lo deja la Parte 1: análisis completo y en cola para la respuesta."""
+    values = {"status": "analisis_completo", "handoff_status": "pending", "pipeline_state": "queued", "pipeline_attempts": 1} | fields
+    with Session(engine) as session:
+        ticket = RfpTicket(ticket_id=payload.ticket_id, original_filename="rfp.pdf", raw_pdf_path="x", rfp_id=payload.rfp_id,
+                           handoff_payload=payload.model_dump(mode="json"), **values)
+        session.add(ticket)
+        session.flush()
+        ticket.pipeline_state = values["pipeline_state"]  # al insertar, un `None` se cambia por el valor por defecto (`queued`)
+        for item in payload.departments:
+            row = item.model_dump(mode="json")
+            session.add(RfpDepartmentSection(ticket_id=payload.ticket_id, department_id=item.department_id, key_aspects=row["key_aspects"],
+                                             open_questions=row["open_questions"], source_excerpts=[]))
+        session.commit()
+    return payload.ticket_id
+
+
+def read_ticket(engine, ticket_id: UUID = TICKET) -> RfpTicket:
+    with Session(engine) as session:
+        ticket = session.get(RfpTicket, ticket_id)
+        session.expunge_all()
+        return ticket
+
+
+def read_section(engine, department: DepartmentId) -> RfpDepartmentSection:
+    with Session(engine) as session:
+        section = session.get(RfpDepartmentSection, (TICKET, department.value))
+        session.expunge_all()
+        return section
+
+
+def read_iterations(engine, department: DepartmentId) -> list[RfpSectionIteration]:
+    with Session(engine) as session:
+        rows = session.exec(select(RfpSectionIteration).where(RfpSectionIteration.department_id == department)
+                            .order_by(RfpSectionIteration.iteration)).all()
+        session.expunge_all()
+        return list(rows)

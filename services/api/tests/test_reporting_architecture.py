@@ -100,7 +100,9 @@ class ApiImageTests(unittest.TestCase):
             # RAG (Hito 7): embed() y la consulta (docs/rag/analysis.md §4 C).
             "COPY --from=pipelines knowledge_index.py knowledge_rag.py /pipelines/",
             # Recepción de RFPs (Hito 9): el grafo que ejecuta el worker (misma imagen).
-            "COPY --from=pipelines rfp_intake /pipelines/rfp_intake"])
+            "COPY --from=pipelines rfp_intake /pipelines/rfp_intake",
+            # Y el de la respuesta (Parte 2).
+            "COPY --from=pipelines rfp_response /pipelines/rfp_response"])
 
     def test_compose_mounts_only_the_trigger_in_the_api(self):
         compose = (REPO_ROOT / "docker-compose.yml").read_text(encoding="utf-8")
